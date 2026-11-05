@@ -4,6 +4,9 @@ add_library(pulse_ui STATIC
     NavId.h
     theme/Theme.h
     theme/Theme.cpp
+    pages/Page.h
+    pages/OverviewPage.h
+    pages/OverviewPage.cpp
     widgets/BarMeter.h
     widgets/BarMeter.cpp
     widgets/MetricTile.h
@@ -16,6 +19,10 @@ add_library(pulse_ui STATIC
     widgets/SectionPanel.cpp
     widgets/KeyValueTable.h
     widgets/KeyValueTable.cpp
+    widgets/LineChart.h
+    widgets/LineChart.cpp
+    widgets/MetricCard.h
+    widgets/MetricCard.cpp
     mainwindow/TopBar.h
     mainwindow/TopBar.cpp
     mainwindow/SideNav.h

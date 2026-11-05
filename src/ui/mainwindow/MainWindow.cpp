@@ -9,6 +9,8 @@
 
 #include "ui/mainwindow/SideNav.h"
 #include "ui/mainwindow/TopBar.h"
+#include "ui/pages/OverviewPage.h"
+#include "ui/pages/Page.h"
 #include "ui/theme/Theme.h"
 
 namespace pulse::ui {
@@ -77,7 +79,11 @@ void MainWindow::buildUi()
     m_stack = new QStackedWidget(content);
     m_stack->setObjectName(QStringLiteral("pageStack"));
     for (int i = 0; i < kNavCount; ++i) {
-        m_stack->addWidget(makePlaceholderPage(static_cast<NavId>(i), m_stack));
+        const auto id = static_cast<NavId>(i);
+        QWidget *page = (id == NavId::Overview)
+                            ? static_cast<QWidget *>(new OverviewPage(m_stack))
+                            : makePlaceholderPage(id, m_stack);
+        m_stack->addWidget(page);
     }
     contentLayout->addWidget(m_stack);
 
@@ -108,6 +114,15 @@ void MainWindow::showPage(NavId id)
 NavId MainWindow::currentPage() const
 {
     return static_cast<NavId>(m_stack->currentIndex());
+}
+
+void MainWindow::setSnapshot(const core::SystemSnapshot &snapshot)
+{
+    for (int i = 0; i < m_stack->count(); ++i) {
+        if (auto *page = qobject_cast<Page *>(m_stack->widget(i))) {
+            page->setSnapshot(snapshot);
+        }
+    }
 }
 
 } // namespace pulse::ui

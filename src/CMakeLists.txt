@@ -3,7 +3,11 @@
 add_subdirectory(core)
 add_subdirectory(ui)
 
-qt_add_executable(pulse main.cpp)
+qt_add_executable(pulse
+    main.cpp
+    app/DemoSnapshot.h
+    app/DemoSnapshot.cpp
+)
 
 target_include_directories(pulse PRIVATE ${PROJECT_SOURCE_DIR}/src)
 

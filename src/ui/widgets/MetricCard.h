@@ -1,0 +1,51 @@
+﻿#pragma once
+
+#include <vector>
+
+#include <QWidget>
+
+#include "core/model/DataStatus.h"
+#include "ui/NavId.h"
+#include "ui/widgets/LineChart.h"
+
+class QLabel;
+class QVBoxLayout;
+
+namespace pulse::ui {
+
+/// Overview 卡片：标题 + 主值 + 次值 + 可选迷你趋势；整卡可点击。
+class MetricCard : public QWidget
+{
+    Q_OBJECT
+
+public:
+    MetricCard(QString title, NavId target, QWidget *parent = nullptr);
+
+    void setPrimary(const core::Metric<double> &value, QString unit, int decimals = 0);
+    void setSecondaryText(QString text);
+    void setSecondaryMeter(const core::Metric<double> &percent);
+    void setFooter(QString text);
+    void setSpark(std::vector<Series> series);
+
+    QString primaryText() const;
+    NavId target() const { return m_target; }
+
+signals:
+    void navigateRequested(pulse::ui::NavId id);
+
+protected:
+    void mouseReleaseEvent(QMouseEvent *event) override;
+
+private:
+    NavId m_target;
+    QLabel *m_title = nullptr;
+    QLabel *m_primary = nullptr;
+    QLabel *m_unit = nullptr;
+    QLabel *m_secondary = nullptr;
+    QWidget *m_meterHost = nullptr;
+    QLabel *m_footer = nullptr;
+    LineChart *m_spark = nullptr;
+    QVBoxLayout *m_layout = nullptr;
+};
+
+} // namespace pulse::ui

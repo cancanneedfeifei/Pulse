@@ -22,4 +22,10 @@ endfunction()
 pulse_add_test(tst_theme)
 pulse_add_test(tst_shell)
 pulse_add_test(tst_widgets)
+pulse_add_test(tst_linechart)
+pulse_add_test(tst_overview)
+target_sources(tst_overview PRIVATE ${PROJECT_SOURCE_DIR}/src/app/DemoSnapshot.cpp)
+
+
+
 
