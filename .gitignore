@@ -72,8 +72,9 @@ ui_*.h
 *.rej
 *.swp
 *~
-core
-core.*
+# core dump（必须锚定根目录，否则会误伤 src/core/）
+/core
+/core.*
 
 # ---------- VS Code（保留团队共享配置，忽略个人缓存）----------
 .vscode/*

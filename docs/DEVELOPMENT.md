@@ -421,6 +421,7 @@ D:\PulseBuild\mingw-debug\bin\Pulse.exe
 | `PdhAddEnglishCounterW` 失败 | 误用本地化计数器名 | 一律用 English 计数器 API |
 | 重复 `cmake --preset` 崩溃（`0xC0000409`，仅第二次起） | CMake 3.30.5 + Qt 6.12 组件包在复用缓存时退出阶段崩溃（与中文路径无关，ASCII 目录同样复现） | 配置一律加 `--fresh`：`cmake --preset mingw-debug --fresh`；改了 CMake 文件后先 `--fresh` 再 `--build` |
 | 中文文档变乱码（如 `妗岄潰纭欢`） | Windows PowerShell 5.1 的 `Get-Content` 把无 BOM 的 UTF-8 当 GBK 解码，再 `Set-Content -Encoding utf8` 存回，形成双重编码 | 读写含中文的文件一律用 .NET：`[IO.File]::ReadAllText($p,[Text.Encoding]::UTF8)` + `[IO.File]::WriteAllText($p,$s,(New-Object Text.UTF8Encoding($false)))`；不要用 `Get-Content`/`Set-Content` 做读-改-写 |
+| 新写的 `src/core/**.{h,cpp}` 提交后不在仓库里 | `.gitignore` 的 `core` / `core.*` 规则（本意是 Linux core dump）匹配了 `src/core/` 目录 | 规则必须锚定根目录：`/core`、`/core.*`；改动后 `git check-ignore -v <文件>` 复核 |
 
 ---
 

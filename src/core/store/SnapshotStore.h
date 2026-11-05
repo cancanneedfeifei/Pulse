@@ -1,0 +1,46 @@
+#pragma once
+
+#include <deque>
+#include <optional>
+#include <vector>
+
+#include <QObject>
+
+#include "core/model/SystemSnapshot.h"
+
+namespace pulse::core {
+
+/// 有界环形历史缓存。容量固定，写入即覆盖最旧样本。
+class SnapshotStore : public QObject
+{
+    Q_OBJECT
+
+public:
+    static constexpr int kDefaultCapacity = 300;
+
+    explicit SnapshotStore(int capacity = kDefaultCapacity, QObject *parent = nullptr);
+
+    int capacity() const { return m_capacity; }
+    int count() const { return static_cast<int>(m_history.size()); }
+    bool isEmpty() const { return m_history.empty(); }
+
+    /// 追加一份快照；超过容量时丢弃最旧样本。
+    void append(const SystemSnapshot &snapshot);
+
+    const std::deque<SystemSnapshot> &history() const { return m_history; }
+    std::optional<SystemSnapshot> latest() const;
+
+    /// 供曲线使用：按时间顺序提取 CPU 使用率，缺失点保留为 nullopt（断线）。
+    std::vector<std::optional<double>> cpuUsageSeries() const;
+
+signals:
+    void snapshotAppended(const pulse::core::SystemSnapshot &snapshot);
+
+private:
+    int m_capacity = kDefaultCapacity;
+    std::deque<SystemSnapshot> m_history;
+};
+
+} // namespace pulse::core
+
+Q_DECLARE_METATYPE(pulse::core::SystemSnapshot)

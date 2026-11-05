@@ -1,0 +1,21 @@
+# Phase 2 起 pulse_core 具备真实实现（store / format），从 INTERFACE 升级为 STATIC。
+
+add_library(pulse_core STATIC
+    model/DataStatus.h
+    model/SystemSnapshot.h
+    provider/ICpuProvider.h
+    provider/IMemoryProvider.h
+    store/SnapshotStore.h
+    store/SnapshotStore.cpp
+    format/UnitFormat.h
+    format/UnitFormat.cpp
+)
+
+target_include_directories(pulse_core PUBLIC ${PROJECT_SOURCE_DIR}/src)
+
+target_link_libraries(pulse_core
+    PUBLIC
+        Qt6::Core
+    PRIVATE
+        pulse_compile_options
+)
