@@ -164,6 +164,8 @@ Pulse/
 | [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | 功能 / 数据可用性 / UI / 非功能需求与验收口径 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 系统架构、模块职责、数据模型、数据流、线程模型 |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Phase 1–5 路线与验收、环境、构建、测试、排错 |
+| [docs/UI_DESIGN.md](docs/UI_DESIGN.md) | 界面布局、设计 token、组件规范（Phase 1B 冻结版） |
+| [docs/PLAN_1B.md](docs/PLAN_1B.md) | Phase 1B 实施计划与任务分解 |
 
 ---
 
