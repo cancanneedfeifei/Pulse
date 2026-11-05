@@ -76,3 +76,37 @@ QWidget {
 #statusDot { color: @secondaryText; background: transparent; }
 #statusDot[active="true"] { color: @primary; }
 #statusText { color: @secondaryText; font-size: 12px; background: transparent; }
+
+/* ---------- 表单控件 ---------- */
+#settingsNote {
+    color: @secondaryText;
+    font-size: 12px;
+    background: transparent;
+}
+
+QComboBox {
+    background: @secondarySurface;
+    border: 1px solid @border;
+    border-radius: 4px;
+    padding: 4px 10px;
+    color: @text;
+    min-width: 140px;
+}
+
+QComboBox:hover {
+    border: 1px solid rgba(163, 255, 95, 0.25);
+}
+
+QComboBox::drop-down {
+    border: none;
+    width: 20px;
+}
+
+QComboBox QAbstractItemView {
+    background: @surface;
+    border: 1px solid @border;
+    color: @text;
+    selection-background-color: @secondarySurface;
+    selection-color: @text;
+    outline: none;
+}

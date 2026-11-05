@@ -9,7 +9,14 @@
 
 #include "ui/mainwindow/SideNav.h"
 #include "ui/mainwindow/TopBar.h"
+#include "ui/pages/CpuPage.h"
+#include "ui/pages/GpuPage.h"
+#include "ui/pages/MemoryPage.h"
+#include "ui/pages/NetworkPage.h"
 #include "ui/pages/OverviewPage.h"
+#include "ui/pages/PowerPage.h"
+#include "ui/pages/SettingsPage.h"
+#include "ui/pages/StoragePage.h"
 #include "ui/pages/Page.h"
 #include "ui/theme/Theme.h"
 
@@ -80,9 +87,18 @@ void MainWindow::buildUi()
     m_stack->setObjectName(QStringLiteral("pageStack"));
     for (int i = 0; i < kNavCount; ++i) {
         const auto id = static_cast<NavId>(i);
-        QWidget *page = (id == NavId::Overview)
-                            ? static_cast<QWidget *>(new OverviewPage(m_stack))
-                            : makePlaceholderPage(id, m_stack);
+        QWidget *page = nullptr;
+        switch (id) {
+        case NavId::Overview: page = new OverviewPage(m_stack); break;
+        case NavId::Cpu:      page = new CpuPage(m_stack); break;
+        case NavId::Gpu:      page = new GpuPage(m_stack); break;
+        case NavId::Memory:   page = new MemoryPage(m_stack); break;
+        case NavId::Storage:  page = new StoragePage(m_stack); break;
+        case NavId::Network:  page = new NetworkPage(m_stack); break;
+        case NavId::Power:    page = new PowerPage(m_stack); break;
+        case NavId::Settings: page = new SettingsPage(m_stack); break;
+        case NavId::Count:    page = makePlaceholderPage(id, m_stack); break;
+        }
         m_stack->addWidget(page);
     }
     contentLayout->addWidget(m_stack);
@@ -126,3 +142,4 @@ void MainWindow::setSnapshot(const core::SystemSnapshot &snapshot)
 }
 
 } // namespace pulse::ui
+

@@ -1,0 +1,28 @@
+﻿#pragma once
+
+#include "ui/pages/Page.h"
+
+namespace pulse::ui {
+
+class KeyValueTable;
+class LineChart;
+class MetricTile;
+
+class MemoryPage : public Page
+{
+    Q_OBJECT
+
+public:
+    explicit MemoryPage(QWidget *parent = nullptr);
+    void setSnapshot(const core::SystemSnapshot &snapshot) override;
+
+private:
+    MetricTile *m_a = nullptr;
+    MetricTile *m_b = nullptr;
+    MetricTile *m_c = nullptr;
+    MetricTile *m_d = nullptr;
+    LineChart *m_chart = nullptr;
+    KeyValueTable *m_table = nullptr;
+};
+
+} // namespace pulse::ui

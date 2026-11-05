@@ -7,6 +7,20 @@ add_library(pulse_ui STATIC
     pages/Page.h
     pages/OverviewPage.h
     pages/OverviewPage.cpp
+    pages/CpuPage.h
+    pages/CpuPage.cpp
+    pages/GpuPage.h
+    pages/GpuPage.cpp
+    pages/MemoryPage.h
+    pages/MemoryPage.cpp
+    pages/StoragePage.h
+    pages/StoragePage.cpp
+    pages/NetworkPage.h
+    pages/NetworkPage.cpp
+    pages/PowerPage.h
+    pages/PowerPage.cpp
+    pages/SettingsPage.h
+    pages/SettingsPage.cpp
     widgets/BarMeter.h
     widgets/BarMeter.cpp
     widgets/MetricTile.h
@@ -40,3 +54,4 @@ target_link_libraries(pulse_ui
     PRIVATE
         pulse_compile_options
 )
+

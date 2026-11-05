@@ -35,9 +35,15 @@ void MetricTile::setValue(const core::Metric<double> &value, QString unit, int d
     m_value->setText(text);
 }
 
+void MetricTile::setText(QString text)
+{
+    m_value->setText(text.isEmpty() ? QStringLiteral("N/A") : text);
+}
+
 QString MetricTile::displayedValue() const
 {
     return m_value->text();
 }
 
 } // namespace pulse::ui
+

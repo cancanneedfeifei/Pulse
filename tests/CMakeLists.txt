@@ -24,7 +24,10 @@ pulse_add_test(tst_shell)
 pulse_add_test(tst_widgets)
 pulse_add_test(tst_linechart)
 pulse_add_test(tst_overview)
+pulse_add_test(tst_pages)
+pulse_add_test(tst_settings)
 target_sources(tst_overview PRIVATE ${PROJECT_SOURCE_DIR}/src/app/DemoSnapshot.cpp)
+
 
 
 

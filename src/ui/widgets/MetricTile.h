@@ -17,6 +17,7 @@ public:
     explicit MetricTile(QString label, QWidget *parent = nullptr);
 
     void setValue(const core::Metric<double> &value, QString unit, int decimals = 0);
+    void setText(QString text);
 
     /// 用于测试：当前显示的数值文本（含单位，或 N/A）。
     QString displayedValue() const;
@@ -27,3 +28,4 @@ private:
 };
 
 } // namespace pulse::ui
+
