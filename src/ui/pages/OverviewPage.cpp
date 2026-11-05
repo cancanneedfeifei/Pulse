@@ -69,26 +69,25 @@ OverviewPage::OverviewPage(QWidget *parent)
     m_storage = new MetricCard(QStringLiteral("STORAGE"), NavId::Storage, this);
     m_power = new MetricCard(QStringLiteral("POWER"), NavId::Power, this);
 
-    m_cpu->setMinimumHeight(168);
-    m_gpu->setMinimumHeight(168);
-    m_memory->setMinimumHeight(168);
-    m_network->setMinimumHeight(196);
-    m_storage->setMinimumHeight(112);
-    m_power->setMinimumHeight(112);
-
-    grid->addWidget(m_cpu, 0, 0, 1, 2);
-    grid->addWidget(m_gpu, 0, 2, 1, 2);
-    grid->addWidget(m_memory, 0, 4, 1, 2);
-    grid->addWidget(m_network, 1, 0, 1, 6);
-    grid->addWidget(m_storage, 2, 0, 1, 3);
-    grid->addWidget(m_power, 2, 3, 1, 3);
-
-    for (int column = 0; column < 6; ++column) {
-        grid->setColumnStretch(column, 1);
+    for (auto *card : cards()) {
+        card->setMinimumHeight(200);
+        card->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     }
 
-    outer->addLayout(grid);
-    outer->addStretch(1);
+    grid->addWidget(m_cpu, 0, 0);
+    grid->addWidget(m_gpu, 0, 1);
+    grid->addWidget(m_memory, 0, 2);
+    grid->addWidget(m_network, 1, 0);
+    grid->addWidget(m_storage, 1, 1);
+    grid->addWidget(m_power, 1, 2);
+
+    for (int column = 0; column < 3; ++column) {
+        grid->setColumnStretch(column, 1);
+    }
+    grid->setRowStretch(0, 1);
+    grid->setRowStretch(1, 1);
+
+    outer->addLayout(grid, 1);
 }
 
 std::vector<MetricCard *> OverviewPage::cards() const
@@ -167,5 +166,7 @@ void OverviewPage::setSnapshot(const core::SystemSnapshot &snapshot)
 }
 
 } // namespace pulse::ui
+
+
 
 

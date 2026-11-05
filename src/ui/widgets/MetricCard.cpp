@@ -65,7 +65,7 @@ MetricCard::MetricCard(QString title, NavId target, QWidget *parent)
     m_footer->setObjectName(QStringLiteral("cardFooter"));
     m_layout->addWidget(m_footer);
 
-    m_layout->addStretch(0);
+    m_layout->addStretch(1);
 }
 
 void MetricCard::setPrimary(const core::Metric<double> &value, QString unit, int decimals)
@@ -123,3 +123,4 @@ void MetricCard::mouseReleaseEvent(QMouseEvent *event)
 }
 
 } // namespace pulse::ui
+
