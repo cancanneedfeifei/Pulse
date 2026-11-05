@@ -1,0 +1,18 @@
+﻿/* Pulse — 全局样式表（token 占位符由 Theme::loadStyleSheet 替换） */
+
+QWidget {
+    background: @background;
+    color: @text;
+    font-family: "Segoe UI Variable", "Segoe UI", sans-serif;
+    font-size: 13px;
+}
+
+#topBar {
+    background: @background;
+    border-bottom: 1px solid @border;
+}
+
+#sideNav {
+    background: @background;
+    border-right: 1px solid @border;
+}

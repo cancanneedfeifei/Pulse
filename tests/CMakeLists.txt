@@ -1,0 +1,22 @@
+﻿# 每个测试一个可执行文件；资源随测试目标一起编译，避免静态库资源被裁剪。
+
+function(pulse_add_test name)
+    qt_add_executable(${name} ${name}.cpp)
+    target_link_libraries(${name}
+        PRIVATE
+            pulse_ui
+            pulse_core
+            Qt6::Widgets
+            Qt6::Test
+            pulse_compile_options
+    )
+    qt_add_resources(${name} "${name}_assets"
+        PREFIX "/"
+        BASE "${PROJECT_SOURCE_DIR}/resources"
+        FILES "${PROJECT_SOURCE_DIR}/resources/qss/pulse.qss"
+    )
+    add_test(NAME ${name} COMMAND ${name})
+    set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endfunction()
+
+pulse_add_test(tst_theme)

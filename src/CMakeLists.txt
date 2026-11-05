@@ -1,6 +1,6 @@
-﻿# Phase 1A：pulse_ui（静态库） + pulse（可执行程序）。
-# pulse_core / pulse_platform / pulse_hardware 等到有真实源码的阶段再创建。
+﻿# Phase 1B：core（数据模型）+ ui + 可执行程序。
 
+add_subdirectory(core)
 add_subdirectory(ui)
 
 qt_add_executable(pulse main.cpp)
@@ -14,9 +14,14 @@ target_link_libraries(pulse
         pulse_compile_options
 )
 
+qt_add_resources(pulse "pulse_assets"
+    PREFIX "/"
+    BASE "${PROJECT_SOURCE_DIR}/resources"
+    FILES "${PROJECT_SOURCE_DIR}/resources/qss/pulse.qss"
+)
+
 set_target_properties(pulse PROPERTIES OUTPUT_NAME "Pulse")
 
-# Debug 保留控制台便于看日志；Release 为 Windows 子系统，不弹出控制台窗口。
 if(CMAKE_BUILD_TYPE STREQUAL "Release")
     set_target_properties(pulse PROPERTIES WIN32_EXECUTABLE TRUE)
 endif()
