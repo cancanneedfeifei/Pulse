@@ -8,7 +8,7 @@
 
 ## 当前状态
 
-> **Phase 1B 已完成（待用户验收）：8 个页面、组件库、自绘图表与深色主题均已就绪，全部数值为 `DEMO` 占位数据。**
+> **Phase 2 已完成（待用户验收）：Overview / CPU / MEMORY 接入真实数据（1 s 采样、300 点历史、五态），其余硬件保持 `N/A`。**
 
 | 阶段 | 主题 | 状态 |
 |---|---|---|
@@ -30,9 +30,10 @@
 - Overview 为 **3 列 × 2 行、六张等宽等高卡片**，整页高度均分，点击卡片跳转详情页。
 - 组件库：`MetricCard` / `MetricTile` / `BarMeter` / `LineChart`（Axis + Spark 双模式）/ `StatusPill` / `PageHeader` / `SectionPanel` / `KeyValueTable`。
 - 深色主题：7 个颜色 token 驱动的单一 QSS（无内联样式、无渐变、无动画），数字使用等宽字体。
-- 7 个 Qt Test 测试套件（theme / shell / widgets / linechart / overview / pages / settings），`ctest` 全绿。
+- 真实数据链路：MonitorService（专用采样线程）+ SnapshotStore（300 点环形缓存）+ CPU（PDH % Processor Utility / % Processor Performance）与 Memory（GlobalMemoryStatusEx）两个 provider。
+- 12 个 Qt Test 测试套件（含 provider 契约测试与采样线程测试），ctest 全绿。
 
-**尚未实现**：真实硬件采集链路（WMI / PDH / IP Helper / 厂商 SDK），即 Phase 2 起的全部内容。当前界面上的所有数值都是 `DEMO` 占位（TopBar 常驻 `DEMO` 徽标），Phase 2 接入真实数据时必须整体删除。
+**尚未实现**：GPU / 存储 / 网络 / 电源的采集（Phase 3–5），这些卡片当前显示 `N/A`。CPU 温度无可靠通用来源（需内核驱动），按规则保持 `N/A` 而不是编造数值。
 
 ### 后续计划（按阶段交付）
 

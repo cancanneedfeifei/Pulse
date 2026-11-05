@@ -20,28 +20,6 @@ QString formatRate(double bytesPerSecond)
     return QStringLiteral("%1 MB/s").arg(QString::number(mb, 'f', mb >= 100 ? 0 : 1));
 }
 
-/// Phase 1B 的 DEMO 波形（固定数组，非随机）。Phase 2 接入真实数据后删除。
-std::vector<Series> demoNetworkSeries()
-{
-    std::vector<std::optional<double>> down;
-    std::vector<std::optional<double>> up;
-    down.reserve(60);
-    up.reserve(60);
-
-    for (int i = 0; i < 60; ++i) {
-        const double t = static_cast<double>(i) / 59.0;
-        const double d = 60.0 + 35.0 * std::sin(t * 6.2831 * 2.0) + 12.0 * std::sin(t * 6.2831 * 7.0);
-        const double u = 6.0 + 4.0 * std::sin(t * 6.2831 * 3.0 + 1.0);
-        down.emplace_back(d > 0.0 ? d : 0.0);
-        up.emplace_back(u > 0.0 ? u : 0.0);
-    }
-
-    return {
-        Series{theme::colors().primary, down},
-        Series{theme::colors().secondaryText, up},
-    };
-}
-
 } // namespace
 
 OverviewPage::OverviewPage(QWidget *parent)
@@ -99,9 +77,16 @@ void OverviewPage::setSnapshot(const core::SystemSnapshot &snapshot)
 {
     using core::Metric;
 
-    // CPU
-    m_cpu->setPrimary(snapshot.cpu.temperatureC, QStringLiteral("°C"), 0);
-    m_cpu->setSecondaryMeter(snapshot.cpu.usagePercent);
+    // CPU：温度优先，Phase 2 无温度来源时回落到使用率
+    if (snapshot.cpu.temperatureC.value.has_value()) {
+        m_cpu->setPrimary(snapshot.cpu.temperatureC, QStringLiteral("°C"), 0);
+        m_cpu->setSecondaryMeterVisible(true);
+        m_cpu->setSecondaryMeter(snapshot.cpu.usagePercent);
+    } else {
+        // 没有温度来源时用使用率当主值，进度条会重复，故隐藏
+        m_cpu->setPrimary(snapshot.cpu.usagePercent, QStringLiteral("%"), 0);
+        m_cpu->setSecondaryMeterVisible(false);
+    }
     m_cpu->setFooter(snapshot.cpu.modelName.isEmpty() ? QStringLiteral("N/A") : snapshot.cpu.modelName);
 
     // GPU
@@ -112,8 +97,9 @@ void OverviewPage::setSnapshot(const core::SystemSnapshot &snapshot)
         m_gpu->setFooter(gpu->name);
     } else {
         m_gpu->setPrimary(Metric<double>::unavailable(QStringLiteral("no gpu")), QString(), 0);
-        m_gpu->setSecondaryText(QStringLiteral("N/A"));
-        m_gpu->setFooter(QStringLiteral("N/A"));
+        m_gpu->setSecondaryText(QString());
+        m_gpu->setFooter(QStringLiteral("not collected in phase 2"));
+        m_gpu->setSecondaryMeterVisible(false);
     }
 
     // MEMORY
@@ -125,6 +111,7 @@ void OverviewPage::setSnapshot(const core::SystemSnapshot &snapshot)
     } else {
         m_memory->setPrimary(Metric<double>::unavailable(), QString(), 0);
     }
+    m_memory->setSecondaryMeterVisible(true);
     m_memory->setSecondaryMeter(snapshot.memory.usagePercent);
 
     // NETWORK
@@ -138,7 +125,7 @@ void OverviewPage::setSnapshot(const core::SystemSnapshot &snapshot)
         m_network->setSecondaryText(QStringLiteral("↑ %1").arg(
             net.txBytesPerSec.value.has_value() ? formatRate(*net.txBytesPerSec.value) : QStringLiteral("N/A")));
         m_network->setFooter(net.name);
-        m_network->setSpark(demoNetworkSeries());
+        m_network->setSpark({});
     }
 
     // STORAGE
@@ -161,8 +148,17 @@ void OverviewPage::setSnapshot(const core::SystemSnapshot &snapshot)
         m_power->setSecondaryText(snapshot.power.isOnAcPower ? QStringLiteral("On AC") : QStringLiteral("On battery"));
     } else {
         m_power->setPrimary(Metric<double>::unavailable(), QString(), 0);
-        m_power->setSecondaryText(QStringLiteral("No battery"));
+        m_power->setSecondaryText(QString()); // Phase 2 未采集电源，不做 "无电池" 的结论
     }
+}
+
+void OverviewPage::setHistory(const std::vector<std::optional<double>> &cpuUsage)
+{
+    if (cpuUsage.size() < 2) {
+        m_cpu->setSpark({});
+        return;
+    }
+    m_cpu->setSpark({Series{theme::colors().primary, cpuUsage}});
 }
 
 } // namespace pulse::ui

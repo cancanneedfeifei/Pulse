@@ -1,5 +1,8 @@
 ﻿#pragma once
 
+#include <optional>
+#include <vector>
+
 #include "ui/pages/Page.h"
 
 class QLabel;
@@ -17,6 +20,9 @@ class CpuPage : public Page
 public:
     explicit CpuPage(QWidget *parent = nullptr);
     void setSnapshot(const core::SystemSnapshot &snapshot) override;
+
+    /// 由 SnapshotStore 的历史序列驱动曲线（空值即断线）。
+    void setHistory(const std::vector<std::optional<double>> &usagePercent);
 
 private:
     MetricTile *m_usage = nullptr;

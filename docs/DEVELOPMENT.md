@@ -10,7 +10,7 @@
 
 | 项 | 状态 |
 |---|---|
-| 当前阶段 | **Phase 2 进行中**：CPU & Memory 真实数据链路（T1 已完成，见 [PLAN_2.md](PLAN_2.md)） |
+| 当前阶段 | **Phase 2 已完成（待用户验收）**；Phase 3 未开始 |
 | 代码 | `src/core/model/`（数据模型头）、`src/ui/`（theme / widgets / pages / mainwindow）、`src/app/DemoSnapshot.{h,cpp}`、`resources/qss/pulse.qss`、`tests/`（7 个 Qt Test 套件） |
 | 可运行产物 | `D:/PulseBuild/<preset>/bin/Pulse.exe`（8 页界面，DEMO 数据，标题 `Pulse`） |
 | 下一步 | 等待用户验收 1A；通过后再授权 1B |

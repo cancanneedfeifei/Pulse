@@ -36,10 +36,6 @@ TopBar::TopBar(QWidget *parent)
 
     layout->addStretch(1);
 
-    auto *demo = new QLabel(QStringLiteral("DEMO"), this);
-    demo->setObjectName(QStringLiteral("demoChip"));
-    layout->addWidget(demo);
-
     m_clock = new QLabel(this);
     m_clock->setObjectName(QStringLiteral("clockLabel"));
     m_clock->setText(QTime::currentTime().toString(QStringLiteral("hh:mm:ss")));

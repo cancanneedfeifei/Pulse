@@ -20,7 +20,7 @@ private slots:
     void defaultPageIsOverview();
     void showPageSwitchesCurrentPage();
     void clickingNavItemEmitsRequest();
-    void topBarShowsDemoChipAndClock();
+    void topBarShowsClockWithoutDemoBadge();
 };
 
 void TestShell::sideNavHasEightItems()
@@ -71,7 +71,7 @@ void TestShell::clickingNavItemEmitsRequest()
     QCOMPARE(spy.at(0).at(0).value<pulse::ui::NavId>(), pulse::ui::NavId::Gpu);
 }
 
-void TestShell::topBarShowsDemoChipAndClock()
+void TestShell::topBarShowsClockWithoutDemoBadge()
 {
     qApp->setStyleSheet(pulse::ui::theme::loadStyleSheet());
 
@@ -80,15 +80,13 @@ void TestShell::topBarShowsDemoChipAndClock()
     window.show();
     QVERIFY(QTest::qWaitForWindowExposed(&window));
 
-    auto *demo = window.findChild<QLabel *>(QStringLiteral("demoChip"));
     auto *clock = window.findChild<QLabel *>(QStringLiteral("clockLabel"));
-    QVERIFY(demo != nullptr);
     QVERIFY(clock != nullptr);
-    QCOMPARE(demo->text(), QStringLiteral("DEMO"));
     QVERIFY(!clock->text().isEmpty());
-    QVERIFY(demo->isVisible());
-    QVERIFY(demo->width() > 0);
     QVERIFY(clock->width() > 0);
+
+    // Phase 2 起界面不允许再有 DEMO 占位徽标
+    QVERIFY(window.findChild<QLabel *>(QStringLiteral("demoChip")) == nullptr);
 
     qApp->setStyleSheet(QString());
 }

@@ -37,4 +37,14 @@ std::vector<std::optional<double>> SnapshotStore::cpuUsageSeries() const
     return series;
 }
 
+std::vector<std::optional<double>> SnapshotStore::memoryUsageSeries() const
+{
+    std::vector<std::optional<double>> series;
+    series.reserve(m_history.size());
+    for (const auto &snapshot : m_history) {
+        series.push_back(snapshot.memory.usagePercent.value);
+    }
+    return series;
+}
+
 } // namespace pulse::core

@@ -1,5 +1,6 @@
 ﻿#pragma once
 
+#include <optional>
 #include <vector>
 
 #include "ui/pages/Page.h"
@@ -19,6 +20,9 @@ public:
     explicit OverviewPage(QWidget *parent = nullptr);
 
     void setSnapshot(const core::SystemSnapshot &snapshot) override;
+
+    /// Overview 只展示 CPU 使用率迷你趋势。
+    void setHistory(const std::vector<std::optional<double>> &cpuUsage);
 
     std::vector<MetricCard *> cards() const;
 

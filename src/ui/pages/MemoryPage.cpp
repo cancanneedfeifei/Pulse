@@ -8,6 +8,7 @@
 #include "ui/widgets/LineChart.h"
 #include "ui/widgets/MetricTile.h"
 #include "ui/widgets/PageHeader.h"
+#include "ui/theme/Theme.h"
 #include "ui/widgets/SectionPanel.h"
 
 namespace pulse::ui {
@@ -78,6 +79,15 @@ void MemoryPage::setSnapshot(const core::SystemSnapshot &snapshot)
     m_table->addRow(QStringLiteral("Total"), mem.totalBytes > 0 ? gb(mem.totalBytes) : QStringLiteral("N/A"));
     m_table->addRow(QStringLiteral("Committed"), mem.committedBytes.value.has_value() ? gb(*mem.committedBytes.value) : QStringLiteral("N/A"));
     m_table->addRow(QStringLiteral("Cached"), mem.cachedBytes.value.has_value() ? gb(*mem.cachedBytes.value) : QStringLiteral("N/A"));
+}
+
+void MemoryPage::setHistory(const std::vector<std::optional<double>> &usagePercent)
+{
+    if (usagePercent.empty()) {
+        m_chart->setSeries({});
+        return;
+    }
+    m_chart->setSeries({Series{theme::colors().primary, usagePercent}});
 }
 
 } // namespace pulse::ui

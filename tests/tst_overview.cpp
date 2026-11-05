@@ -2,11 +2,28 @@
 
 #include <QSignalSpy>
 
-#include "app/DemoSnapshot.h"
 #include "core/model/SystemSnapshot.h"
 #include "ui/NavId.h"
 #include "ui/pages/OverviewPage.h"
 #include "ui/widgets/MetricCard.h"
+
+namespace {
+
+pulse::core::SystemSnapshot sampleSnapshot()
+{
+    pulse::core::SystemSnapshot snapshot;
+    snapshot.cpu.modelName = QStringLiteral("Test CPU");
+    snapshot.cpu.physicalCores = 4;
+    snapshot.cpu.logicalCores = 8;
+    snapshot.cpu.usagePercent = pulse::core::Metric<double>::available(30.0);
+    snapshot.cpu.temperatureC = pulse::core::Metric<double>::unavailable(QStringLiteral("n/a"));
+    snapshot.memory.totalBytes = 16ull * 1024 * 1024 * 1024;
+    snapshot.memory.usedBytes = pulse::core::Metric<quint64>::available(8ull * 1024 * 1024 * 1024);
+    snapshot.memory.usagePercent = pulse::core::Metric<double>::available(50.0);
+    return snapshot;
+}
+
+} // namespace
 
 class TestOverview : public QObject
 {
@@ -61,7 +78,7 @@ void TestOverview::allUnavailableDoesNotCrashAndKeepsCards()
 void TestOverview::unavailablePrimaryRendersNa()
 {
     pulse::ui::OverviewPage page;
-    page.setSnapshot(pulse::app::demoSnapshot());
+    page.setSnapshot(sampleSnapshot());
     page.setSnapshot(pulse::core::SystemSnapshot{});
     QCOMPARE(page.cards().front()->primaryText(), QStringLiteral("N/A"));
 }

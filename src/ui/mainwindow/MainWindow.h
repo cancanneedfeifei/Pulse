@@ -1,5 +1,8 @@
 ﻿#pragma once
 
+#include <optional>
+#include <vector>
+
 #include <QMainWindow>
 
 #include "core/model/SystemSnapshot.h"
@@ -8,6 +11,10 @@
 class QStackedWidget;
 
 namespace pulse::ui {
+
+class CpuPage;
+class MemoryPage;
+class OverviewPage;
 
 class SideNav;
 class TopBar;
@@ -27,12 +34,19 @@ public:
     /// 把同一份快照下发给所有页面。
     void setSnapshot(const core::SystemSnapshot &snapshot);
 
+    /// 历史序列（来自 SnapshotStore），用于详情页与 Overview 的曲线。
+    void setHistory(const std::vector<std::optional<double>> &cpuUsage,
+                    const std::vector<std::optional<double>> &memoryUsage);
+
 private:
     void buildUi();
 
     TopBar *m_topBar = nullptr;
     SideNav *m_sideNav = nullptr;
     QStackedWidget *m_stack = nullptr;
+    class OverviewPage *m_overview = nullptr;
+    class CpuPage *m_cpuPage = nullptr;
+    class MemoryPage *m_memoryPage = nullptr;
 };
 
 } // namespace pulse::ui

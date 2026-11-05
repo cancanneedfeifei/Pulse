@@ -109,3 +109,17 @@ pulse_platform::MemoryProvider ─┤
 4. 采集失败（模拟 provider 返回 unavailable）→ 页面显示 `N/A`，无 0、无崩溃。
 5. 运行 10 分钟，进程内存无持续增长（环形缓存有界）。
 6. Debug / Release 双构建 0 warning，`ctest` 全绿。
+---
+
+## 7. 执行状态（2026-11-06）
+
+| Task | 结果 |
+|---|---|
+| T1 | ✅ pulse_core 升为 STATIC；provider 契约、SnapshotStore、UnitFormat；	st_store 6 例、	st_format 4 例 |
+| T2 | ✅ pulse_platform + PdhQuery + CpuProvider；实测 i5-11260H 6C/12T、使用率 11%、频率 3879 MHz，WMI 同源交叉验证一致 |
+| T3 | ✅ MemoryProvider；实测 15.8 GB / 已用 8.8 GB / 56%，与 WMI 一致 |
+| T4 | ✅ SamplerWorker + MonitorService（QThread、QueuedConnection、优雅停止）；	st_monitor_service 4 例 |
+| T5 | ✅ Overview / CPU / MEMORY 接真实快照与历史曲线；五态生效；DEMO 徽标与 DemoSnapshot 已删除 |
+| T6 | ⬜ 长跑与对照验收（需人工确认） |
+
+补充决定：Overview 的 CPU 卡在温度不可用时改用使用率作主值并隐藏重复的进度条；GPU/电源卡显示 N/A 与"not collected in phase 2"，不再输出"无电池"这类未经采集的结论。

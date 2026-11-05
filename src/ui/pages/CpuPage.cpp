@@ -29,17 +29,6 @@ QHBoxLayout *makeTileRow(std::initializer_list<MetricTile *> tiles, QWidget *par
     return row;
 }
 
-std::vector<Series> demoSeries(double base, double amplitude)
-{
-    std::vector<std::optional<double>> points;
-    points.reserve(60);
-    for (int i = 0; i < 60; ++i) {
-        const double t = static_cast<double>(i) / 59.0;
-        points.emplace_back(base + amplitude * (std::sin(t * 6.2831 * 3.0) * 0.5 + 0.5));
-    }
-    return {Series{theme::colors().primary, points}};
-}
-
 } // namespace
 
 CpuPage::CpuPage(QWidget *parent)
@@ -89,9 +78,7 @@ void CpuPage::setSnapshot(const core::SystemSnapshot &snapshot)
     m_clock->setValue(cpu.currentClockMHz, QStringLiteral("MHz"), 0);
     m_power->setValue(cpu.packagePowerW, QStringLiteral("W"), 1);
 
-    m_chart->setSeries(cpu.usagePercent.value.has_value()
-                           ? demoSeries(*cpu.usagePercent.value, 25.0)
-                           : std::vector<Series>{});
+    // 曲线由 setHistory() 驱动，这里不造数据
 
     const auto meters = m_coreHost->findChildren<BarMeter *>(QStringLiteral("coreMeter"));
     for (auto *meter : meters) {
@@ -101,6 +88,15 @@ void CpuPage::setSnapshot(const core::SystemSnapshot &snapshot)
                     && i < meters.size(); ++i) {
         meters.at(i)->setValue(cpu.perCoreUsagePercent.at(static_cast<size_t>(i)));
     }
+}
+
+void CpuPage::setHistory(const std::vector<std::optional<double>> &usagePercent)
+{
+    if (usagePercent.empty()) {
+        m_chart->setSeries({});
+        return;
+    }
+    m_chart->setSeries({Series{theme::colors().primary, usagePercent}});
 }
 
 } // namespace pulse::ui

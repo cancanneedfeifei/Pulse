@@ -97,6 +97,11 @@ void MetricCard::setSecondaryMeter(const core::Metric<double> &percent)
     }
 }
 
+void MetricCard::setSecondaryMeterVisible(bool visible)
+{
+    m_meterHost->setVisible(visible);
+}
+
 void MetricCard::setFooter(QString text)
 {
     m_footer->setText(text);

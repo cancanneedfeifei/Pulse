@@ -95,7 +95,15 @@ void MainWindow::buildUi()
     m_stack = new QStackedWidget(content);
     m_stack->setObjectName(QStringLiteral("pageStack"));
     for (int i = 0; i < kNavCount; ++i) {
-        m_stack->addWidget(wrapScrollable(makePage(static_cast<NavId>(i), nullptr), m_stack));
+        const auto id = static_cast<NavId>(i);
+        QWidget *page = makePage(id, nullptr);
+        switch (id) {
+        case NavId::Overview: m_overview = static_cast<OverviewPage *>(page); break;
+        case NavId::Cpu:      m_cpuPage = static_cast<CpuPage *>(page); break;
+        case NavId::Memory:   m_memoryPage = static_cast<MemoryPage *>(page); break;
+        default: break;
+        }
+        m_stack->addWidget(wrapScrollable(page, m_stack));
     }
     contentLayout->addWidget(m_stack);
 
@@ -138,6 +146,20 @@ void MainWindow::setSnapshot(const core::SystemSnapshot &snapshot)
         if (auto *page = qobject_cast<Page *>(area->widget())) {
             page->setSnapshot(snapshot);
         }
+    }
+}
+
+void MainWindow::setHistory(const std::vector<std::optional<double>> &cpuUsage,
+                            const std::vector<std::optional<double>> &memoryUsage)
+{
+    if (m_overview != nullptr) {
+        m_overview->setHistory(cpuUsage);
+    }
+    if (m_cpuPage != nullptr) {
+        m_cpuPage->setHistory(cpuUsage);
+    }
+    if (m_memoryPage != nullptr) {
+        m_memoryPage->setHistory(memoryUsage);
     }
 }
 

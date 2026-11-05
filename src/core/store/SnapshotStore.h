@@ -32,6 +32,7 @@ public:
 
     /// 供曲线使用：按时间顺序提取 CPU 使用率，缺失点保留为 nullopt（断线）。
     std::vector<std::optional<double>> cpuUsageSeries() const;
+    std::vector<std::optional<double>> memoryUsageSeries() const;
 
 signals:
     void snapshotAppended(const pulse::core::SystemSnapshot &snapshot);

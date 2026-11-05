@@ -6,8 +6,6 @@ add_subdirectory(ui)
 
 qt_add_executable(pulse
     main.cpp
-    app/DemoSnapshot.h
-    app/DemoSnapshot.cpp
     app/SamplerWorker.h
     app/SamplerWorker.cpp
     app/MonitorService.h

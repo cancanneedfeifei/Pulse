@@ -24,6 +24,7 @@ public:
     void setPrimary(const core::Metric<double> &value, QString unit, int decimals = 0);
     void setSecondaryText(QString text);
     void setSecondaryMeter(const core::Metric<double> &percent);
+    void setSecondaryMeterVisible(bool visible);
     void setFooter(QString text);
     void setSpark(std::vector<Series> series);
 

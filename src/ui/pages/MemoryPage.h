@@ -1,5 +1,8 @@
 ﻿#pragma once
 
+#include <optional>
+#include <vector>
+
 #include "ui/pages/Page.h"
 
 namespace pulse::ui {
@@ -15,6 +18,8 @@ class MemoryPage : public Page
 public:
     explicit MemoryPage(QWidget *parent = nullptr);
     void setSnapshot(const core::SystemSnapshot &snapshot) override;
+
+    void setHistory(const std::vector<std::optional<double>> &usagePercent);
 
 private:
     MetricTile *m_a = nullptr;
