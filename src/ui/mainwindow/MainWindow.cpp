@@ -2,6 +2,7 @@
 
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QScrollArea>
 #include <QShortcut>
 #include <QStackedWidget>
 #include <QVBoxLayout>
@@ -14,34 +15,42 @@
 #include "ui/pages/MemoryPage.h"
 #include "ui/pages/NetworkPage.h"
 #include "ui/pages/OverviewPage.h"
+#include "ui/pages/Page.h"
 #include "ui/pages/PowerPage.h"
 #include "ui/pages/SettingsPage.h"
 #include "ui/pages/StoragePage.h"
-#include "ui/pages/Page.h"
 #include "ui/theme/Theme.h"
 
 namespace pulse::ui {
 namespace {
 
-QWidget *makePlaceholderPage(NavId id, QWidget *parent)
+QWidget *makePage(NavId id, QWidget *parent)
 {
-    auto *page = new QWidget(parent);
-    page->setObjectName(navPageObjectName(id));
+    switch (id) {
+    case NavId::Overview: return new OverviewPage(parent);
+    case NavId::Cpu:      return new CpuPage(parent);
+    case NavId::Gpu:      return new GpuPage(parent);
+    case NavId::Memory:   return new MemoryPage(parent);
+    case NavId::Storage:  return new StoragePage(parent);
+    case NavId::Network:  return new NetworkPage(parent);
+    case NavId::Power:    return new PowerPage(parent);
+    case NavId::Settings: return new SettingsPage(parent);
+    case NavId::Count:    break;
+    }
+    return nullptr;
+}
 
-    auto *layout = new QVBoxLayout(page);
-    layout->setContentsMargins(0, 0, 0, 0);
-    layout->setSpacing(8);
-
-    auto *title = new QLabel(navLabel(id), page);
-    title->setObjectName(QStringLiteral("pageTitle"));
-    layout->addWidget(title);
-
-    auto *hint = new QLabel(QStringLiteral("N/A"), page);
-    hint->setObjectName(QStringLiteral("pagePlaceholder"));
-    layout->addWidget(hint);
-    layout->addStretch(1);
-
-    return page;
+/// 页面套一层滚动区：窗口缩到最小时内容可滚动，不裁切。
+QScrollArea *wrapScrollable(QWidget *page, QWidget *parent)
+{
+    auto *area = new QScrollArea(parent);
+    area->setObjectName(QStringLiteral("pageScroll"));
+    area->setWidget(page);
+    area->setWidgetResizable(true);
+    area->setFrameShape(QFrame::NoFrame);
+    area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    area->viewport()->setAutoFillBackground(false);
+    return area;
 }
 
 } // namespace
@@ -86,20 +95,7 @@ void MainWindow::buildUi()
     m_stack = new QStackedWidget(content);
     m_stack->setObjectName(QStringLiteral("pageStack"));
     for (int i = 0; i < kNavCount; ++i) {
-        const auto id = static_cast<NavId>(i);
-        QWidget *page = nullptr;
-        switch (id) {
-        case NavId::Overview: page = new OverviewPage(m_stack); break;
-        case NavId::Cpu:      page = new CpuPage(m_stack); break;
-        case NavId::Gpu:      page = new GpuPage(m_stack); break;
-        case NavId::Memory:   page = new MemoryPage(m_stack); break;
-        case NavId::Storage:  page = new StoragePage(m_stack); break;
-        case NavId::Network:  page = new NetworkPage(m_stack); break;
-        case NavId::Power:    page = new PowerPage(m_stack); break;
-        case NavId::Settings: page = new SettingsPage(m_stack); break;
-        case NavId::Count:    page = makePlaceholderPage(id, m_stack); break;
-        }
-        m_stack->addWidget(page);
+        m_stack->addWidget(wrapScrollable(makePage(static_cast<NavId>(i), nullptr), m_stack));
     }
     contentLayout->addWidget(m_stack);
 
@@ -135,11 +131,14 @@ NavId MainWindow::currentPage() const
 void MainWindow::setSnapshot(const core::SystemSnapshot &snapshot)
 {
     for (int i = 0; i < m_stack->count(); ++i) {
-        if (auto *page = qobject_cast<Page *>(m_stack->widget(i))) {
+        auto *area = qobject_cast<QScrollArea *>(m_stack->widget(i));
+        if (area == nullptr) {
+            continue;
+        }
+        if (auto *page = qobject_cast<Page *>(area->widget())) {
             page->setSnapshot(snapshot);
         }
     }
 }
 
 } // namespace pulse::ui
-
