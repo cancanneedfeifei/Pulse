@@ -1,0 +1,22 @@
+# Phase 2：Windows 原生采集层。对外只暴露 core 的类型，不暴露 Win32。
+
+add_library(pulse_platform STATIC
+    win/PdhQuery.h
+    win/PdhQuery.cpp
+    win/CpuProvider.h
+    win/CpuProvider.cpp
+    win/MemoryProvider.h
+    win/MemoryProvider.cpp
+)
+
+target_include_directories(pulse_platform PUBLIC ${PROJECT_SOURCE_DIR}/src)
+
+target_link_libraries(pulse_platform
+    PUBLIC
+        pulse_core
+        Qt6::Core
+    PRIVATE
+        pulse_compile_options
+        pdh
+        advapi32
+)

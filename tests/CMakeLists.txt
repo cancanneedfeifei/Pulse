@@ -28,6 +28,10 @@ pulse_add_test(tst_pages)
 pulse_add_test(tst_settings)
 pulse_add_test(tst_store)
 pulse_add_test(tst_format)
+pulse_add_test(tst_cpu_provider)
+target_link_libraries(tst_cpu_provider PRIVATE pulse_platform)
+pulse_add_test(tst_memory_provider)
+target_link_libraries(tst_memory_provider PRIVATE pulse_platform)
 target_sources(tst_overview PRIVATE ${PROJECT_SOURCE_DIR}/src/app/DemoSnapshot.cpp)
 
 

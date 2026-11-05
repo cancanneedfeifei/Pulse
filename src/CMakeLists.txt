@@ -1,6 +1,7 @@
 ﻿# Phase 1B：core（数据模型）+ ui + 可执行程序。
 
 add_subdirectory(core)
+add_subdirectory(platform)
 add_subdirectory(ui)
 
 qt_add_executable(pulse
@@ -14,6 +15,7 @@ target_include_directories(pulse PRIVATE ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(pulse
     PRIVATE
         pulse_ui
+        pulse_platform
         Qt6::Widgets
         pulse_compile_options
 )
