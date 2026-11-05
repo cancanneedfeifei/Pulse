@@ -21,3 +21,5 @@ endfunction()
 
 pulse_add_test(tst_theme)
 pulse_add_test(tst_shell)
+pulse_add_test(tst_widgets)
+
