@@ -1,4 +1,4 @@
-﻿/* Pulse — 全局样式表（token 占位符由 Theme::loadStyleSheet 替换） */
+﻿/* Pulse — 全局样式表。@token 由 Theme::loadStyleSheet() 替换为实际色值。 */
 
 QWidget {
     background: @background;
@@ -7,12 +7,86 @@ QWidget {
     font-size: 13px;
 }
 
+/* ---------- 顶部栏 ---------- */
 #topBar {
     background: @background;
     border-bottom: 1px solid @border;
 }
 
+#brandLabel {
+    color: @primary;
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: 2px;
+}
+
+#hostLabel {
+    color: @secondaryText;
+    font-size: 12px;
+}
+
+#demoChip {
+    color: @primary;
+    border: 1px solid @border;
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-size: 10px;
+    letter-spacing: 1px;
+}
+
+#clockLabel {
+    color: @secondaryText;
+    font-family: "Cascadia Mono", "Consolas", monospace;
+    font-size: 12px;
+}
+
+/* ---------- 左侧导航 ---------- */
 #sideNav {
     background: @background;
     border-right: 1px solid @border;
+}
+
+#navButton {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    color: @secondaryText;
+    text-align: left;
+    padding-left: 16px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 1px;
+}
+
+#navButton:hover {
+    background: @secondarySurface;
+    color: @text;
+}
+
+#navButton:checked {
+    background: @secondarySurface;
+    color: @text;
+    border-left: 2px solid @primary;
+    padding-left: 14px;
+}
+
+#navSeparator {
+    background: @border;
+    border: none;
+}
+
+/* ---------- 内容区 ---------- */
+#contentArea {
+    background: @background;
+}
+
+#pageTitle {
+    color: @text;
+    font-size: 20px;
+    font-weight: 600;
+}
+
+#pagePlaceholder {
+    color: @secondaryText;
+    font-size: 13px;
 }

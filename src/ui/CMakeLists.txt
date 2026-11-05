@@ -1,8 +1,13 @@
 ﻿# Phase 1B：pulse_ui = 主题 + 组件 + 页面 + 主窗口。
 
 add_library(pulse_ui STATIC
+    NavId.h
     theme/Theme.h
     theme/Theme.cpp
+    mainwindow/TopBar.h
+    mainwindow/TopBar.cpp
+    mainwindow/SideNav.h
+    mainwindow/SideNav.cpp
     mainwindow/MainWindow.h
     mainwindow/MainWindow.cpp
 )
