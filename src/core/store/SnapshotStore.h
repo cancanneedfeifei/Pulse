@@ -42,5 +42,3 @@ private:
 };
 
 } // namespace pulse::core
-
-Q_DECLARE_METATYPE(pulse::core::SystemSnapshot)

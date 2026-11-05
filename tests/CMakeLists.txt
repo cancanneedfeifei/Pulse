@@ -32,6 +32,11 @@ pulse_add_test(tst_cpu_provider)
 target_link_libraries(tst_cpu_provider PRIVATE pulse_platform)
 pulse_add_test(tst_memory_provider)
 target_link_libraries(tst_memory_provider PRIVATE pulse_platform)
+pulse_add_test(tst_monitor_service)
+target_sources(tst_monitor_service PRIVATE
+    ${PROJECT_SOURCE_DIR}/src/app/MonitorService.cpp
+    ${PROJECT_SOURCE_DIR}/src/app/SamplerWorker.cpp
+)
 target_sources(tst_overview PRIVATE ${PROJECT_SOURCE_DIR}/src/app/DemoSnapshot.cpp)
 
 

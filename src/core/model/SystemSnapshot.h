@@ -2,6 +2,7 @@
 
 #include <vector>
 
+#include <QMetaType>
 #include <QString>
 #include <QtGlobal>
 
@@ -92,3 +93,5 @@ struct SystemSnapshot {
 };
 
 } // namespace pulse::core
+
+Q_DECLARE_METATYPE(pulse::core::SystemSnapshot)
