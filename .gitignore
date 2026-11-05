@@ -1,0 +1,103 @@
+﻿# ============================================================
+# Pulse .gitignore
+# 技术栈：C++20 / Qt 6.12 / CMake / Ninja / MinGW-w64 / VS Code
+# 说明：构建产物默认位于仓库外 D:\PulseBuild\<preset>，
+#       因此本文件不需要、也不应该为它添加规则。
+# ============================================================
+
+# ---------- 构建目录 ----------
+/build/
+/out/
+cmake-build-*/
+/CMakeFiles/
+
+# ---------- CMake ----------
+CMakeCache.txt
+CMakeUserPresets.json
+cmake_install.cmake
+install_manifest.txt
+CPackConfig.cmake
+CPackSourceConfig.cmake
+CTestTestfile.cmake
+compile_commands.json
+
+# ---------- Ninja ----------
+*.ninja
+.ninja_deps
+.ninja_log
+.ninja_log.*
+
+# ---------- 编译中间产物 ----------
+*.o
+*.obj
+*.iobj
+*.ipdb
+*.pdb
+*.ilk
+*.idb
+*.sbr
+*.bsc
+*.gch
+*.pch
+*.d
+*.map
+*.exp
+*.res
+
+# ---------- 链接产物 ----------
+*.a
+*.lib
+*.dll
+*.dll.a
+*.exe
+*.so
+*.dylib
+
+# ---------- Qt 生成文件 ----------
+*_autogen/
+moc_*.cpp
+moc_*.h
+qrc_*.cpp
+ui_*.h
+*.qmlc
+*.jsc
+.qmake.stash
+
+# ---------- 调试 / 临时文件 ----------
+*.log
+*.tmp
+*.temp
+*.bak
+*.orig
+*.rej
+*.swp
+*~
+core
+core.*
+
+# ---------- VS Code（保留团队共享配置，忽略个人缓存）----------
+.vscode/*
+!.vscode/settings.json
+!.vscode/launch.json
+!.vscode/tasks.json
+!.vscode/extensions.json
+.vscode/ipch/
+*.code-workspace
+
+# ---------- 操作系统 ----------
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+._*
+
+# ---------- 个人配置 / 敏感文件 ----------
+.idea/
+*.local
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+secrets.*
