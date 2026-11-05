@@ -1,69 +1,94 @@
-﻿# Pulse
+# Pulse
 
-**Windows 妗岄潰纭欢瀹炴椂鐩戞帶杞欢** 鈥?娣辫壊銆佸厠鍒躲€佸彧璇昏娴嬨€?
-涓€鐪肩湅娓?CPU / GPU / 鍐呭瓨 / 纭洏 / 缃戠粶 / 鐢垫簮鐨勫疄鏃剁姸鎬侊紱姣忎釜纭欢閮芥湁鐙珛璇︽儏椤点€傝兘璇诲埌灏辩粰鐪熷疄鏁板瓧锛岃涓嶅埌灏辨槑纭樉绀?`N/A`銆?
+**Windows 桌面硬件实时监控软件** — 深色、克制、只读观测。
+
+一眼看清 CPU / GPU / 内存 / 硬盘 / 网络 / 电源的实时状态；每个硬件都有独立详情页。能读到就给真实数字，读不到就明确显示 `N/A`。
+
 ---
 
-## 褰撳墠鐘舵€?
-> **Phase 1A 宸插畬鎴愶紙寰呯敤鎴烽獙鏀讹級锛氶」鐩彲閰嶇疆銆佸彲鏋勫缓銆佸彲鍚姩绌虹獥鍙ｃ€侾hase 1B 灏氭湭寮€濮嬨€?*
+## 当前状态
 
-| 闃舵 | 涓婚 | 鐘舵€?|
+> **Phase 1B 已完成（待用户验收）：8 个页面、组件库、自绘图表与深色主题均已就绪，全部数值为 `DEMO` 占位数据。**
+
+| 阶段 | 主题 | 状态 |
 |---|---|---|
-| Phase 0 | 椤圭洰鍒濆鍖栵細瑙勮寖銆佹灦鏋勩€侀渶姹傘€佽矾绾?| 鉁?宸插畬鎴?|
-| Phase 1A | Foundation锛氭瀯寤洪鏋?+ 鏈€灏忎富绐楀彛 | 鉁?宸插畬鎴愶紙寰呴獙鏀讹級 |
-| Phase 1B | UI锛歋idebar / TopBar / Overview / 璇︽儏椤?/ 鍥捐〃 | 猬?鏈紑濮?|
-| Phase 2 | CPU & Memory Monitoring | 猬?|
-| Phase 3 | GPU Monitoring | 猬?|
-| Phase 4 | Storage & Network Monitoring | 猬?|
-| Phase 5 | Power Monitoring | 猬?|
+| Phase 0 | 项目初始化：规范、架构、需求、路线 | ✅ 已完成 |
+| Phase 1A | Foundation：构建骨架 + 最小主窗口 | ✅ 已完成（待验收） |
+| Phase 1B | UI：Sidebar / TopBar / Overview / 详情页 / 图表 | ✅ 已完成（待验收） |
+| Phase 2 | CPU & Memory Monitoring | ⬜ |
+| Phase 3 | GPU Monitoring | ⬜ |
+| Phase 4 | Storage & Network Monitoring | ⬜ |
+| Phase 5 | Power Monitoring | ⬜ |
 
-### 宸插疄鐜板姛鑳?
-- CMake 宸ョ▼锛圡inGW-w64 GCC 13.1.0 + Ninja 1.12.1 + Qt 6.12.0 Widgets锛夛紝`mingw-debug` / `mingw-release` 鍙岄璁俱€?- 鏈€灏忎富绐楀彛 `pulse::ui::MainWindow`锛氭爣棰?`Pulse`锛?280脳720锛堟渶灏?960脳600锛夛紝灞呬腑 `PULSE` 鍗犱綅鏂囧瓧銆?- 鍙甯稿惎鍔ㄤ笌鍏抽棴锛汥ebug 涓烘帶鍒跺彴瀛愮郴缁燂紝Release 涓?GUI 瀛愮郴缁燂紙涓嶅脊鎺у埗鍙帮級銆?- 鏋勫缓鏈熷伐鍏烽摼鏍￠獙锛氭嫆缁?MSVC 涓庨潪 GCC 13.x銆?
-**灏氭湭瀹炵幇**锛氫晶杈瑰鑸€侀《閮ㄦ爮銆佷换浣曢〉闈€佷换浣曞浘琛ㄣ€佷换浣曚富棰?/ QSS銆佷换浣曠‖浠舵暟鎹噰闆嗐€?
-### 鍚庣画璁″垝锛堟寜闃舵浜や粯锛?
-| 闃舵 | 鍔熻兘 |
+### 已实现功能
+
+- CMake 工程（MinGW-w64 GCC 13.1.0 + Ninja 1.12.1 + Qt 6.12.0 Widgets），`mingw-debug` / `mingw-release` 双预设。
+- 主窗口 `pulse::ui::MainWindow`：标题 `Pulse`，默认 1280×720（最小 1024×640），顶部栏 + 左侧导航 + 页面栈，页面超高时滚动而非裁切。
+- 可正常启动与关闭；Debug 为控制台子系统，Release 为 GUI 子系统（不弹控制台）。
+- 构建期工具链校验：拒绝 MSVC 与非 GCC 13.x。
+- 8 个页面：Overview 仪表盘 + CPU / GPU / MEMORY / STORAGE / NETWORK / POWER 详情页 + Settings。
+- Overview 为 **3 列 × 2 行、六张等宽等高卡片**，整页高度均分，点击卡片跳转详情页。
+- 组件库：`MetricCard` / `MetricTile` / `BarMeter` / `LineChart`（Axis + Spark 双模式）/ `StatusPill` / `PageHeader` / `SectionPanel` / `KeyValueTable`。
+- 深色主题：7 个颜色 token 驱动的单一 QSS（无内联样式、无渐变、无动画），数字使用等宽字体。
+- 7 个 Qt Test 测试套件（theme / shell / widgets / linechart / overview / pages / settings），`ctest` 全绿。
+
+**尚未实现**：真实硬件采集链路（WMI / PDH / IP Helper / 厂商 SDK），即 Phase 2 起的全部内容。当前界面上的所有数值都是 `DEMO` 占位（TopBar 常驻 `DEMO` 徽标），Phase 2 接入真实数据时必须整体删除。
+
+### 后续计划（按阶段交付）
+
+| 阶段 | 功能 |
 |---|---|
-| Phase 1B | 椤堕儴鐘舵€佹爮銆佸乏渚у鑸€丱verview 浠〃鐩樸€? 涓‖浠惰鎯呴〉銆丼ettings銆丮etricCard / ChartWidget 缁勪欢銆佸崱鐗囪烦杞€佷富棰樹笌 QSS |
-| Phase 2 | CPU 浣跨敤鐜?/ 鍨嬪彿 / 鏍稿績鏁?/ 绾跨▼鏁?/ 棰戠巼锛涘唴瀛樻€婚噺 / 宸茬敤 / 鍙敤 / 浣跨敤鐜囷紱鐪熷疄鏁版嵁鎺ュ叆 Overview 涓庤鎯呴〉 |
-| Phase 3 | GPU 鍨嬪彿 / 浣跨敤鐜?/ 娓╁害 / 鏄惧瓨 / 棰戠巼 / 鍔熻€?/ 椋庢墖锛堟敮鎸佹椂锛?|
-| Phase 4 | 纭洏鍨嬪彿 / 绫诲瀷 / 瀹归噺 / 璇诲啓閫熷害 / 娓╁害 / SMART锛涚綉缁滀笂涓嬭閫熺巼 / 绱娴侀噺 / 杩炴帴鐘舵€?|
-| Phase 5 | 鐢垫睜鐢甸噺 / 鍏呯數鐘舵€?/ 澶栨帴鐢垫簮 / 鍔熺巼 / 鍋ュ悍搴︼紙鏀寔鏃讹級 |
+| Phase 2 | CPU 使用率 / 型号 / 核心数 / 线程数 / 频率；内存总量 / 已用 / 可用 / 使用率；真实数据接入 Overview 与详情页 |
+| Phase 3 | GPU 型号 / 使用率 / 温度 / 显存 / 频率 / 功耗 / 风扇（支持时） |
+| Phase 4 | 硬盘型号 / 类型 / 容量 / 读写速度 / 温度 / SMART；网络上下行速率 / 累计流量 / 连接状态 |
+| Phase 5 | 电池电量 / 充电状态 / 外接电源 / 功率 / 健康度（支持时） |
 
 ---
 
-## 椤甸潰缁撴瀯
+## 页面结构
 
 ```text
-椤堕儴鐘舵€佹爮锛歅ULSE 路 鏈哄櫒鍚?绯荤粺鐗堟湰 路 閲囨牱鐘舵€?路 鏃堕棿
-鈹屸攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?鈹?OVERVIEW   鈹? Overview 鍏ㄥ眬浠〃鐩?                     鈹?鈹?CPU        鈹? 鈹?CPU / GPU / Memory 鏍稿績鐘舵€佸崱          鈹?鈹?GPU        鈹? 鈹?Network 澶у崱锛堝疄鏃舵祦閲?+ 瓒嬪娍鍥撅級       鈹?鈹?MEMORY     鈹? 鈹?Storage / Power 绱у噾鎽樿               鈹?鈹?STORAGE    鈹? 鐐瑰嚮鍗＄墖 鈫?瀵瑰簲璇︽儏椤?                    鈹?鈹?NETWORK    鈹?                                         鈹?鈹?POWER      鈹? 姣忎釜璇︽儏椤碉細澶ф暟鍊?+ 鍘嗗彶鏇茬嚎 + 鏄庣粏       鈹?鈹?SETTINGS   鈹?                                         鈹?鈹斺攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹粹攢鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹€鈹?```
+顶部状态栏：PULSE · 机器名/系统版本 · DEMO 徽标 · 时间
+┌────────────┬──────────────────────────────────────────┐
+│ OVERVIEW   │  Overview 全局仪表盘：3 列 × 2 行等宽卡片   │
+│ CPU        │   ┌───────┬───────┬───────┐               │
+│ GPU        │   │  CPU  │  GPU  │ MEMORY│               │
+│ MEMORY     │   ├───────┼───────┼───────┤               │
+│ STORAGE    │   │NETWORK│STORAGE│ POWER │               │
+│ NETWORK    │   └───────┴───────┴───────┘               │
+│ POWER      │   点击任意卡片 → 跳转对应详情页              │
+│ SETTINGS   │   每个详情页：4 指标 + 历史曲线 + 明细       │
+└────────────┴──────────────────────────────────────────┘
+```
 
 ---
 
-## 鎶€鏈爤
+## 技术栈
 
-| 椤?| 閫夊瀷 |
+| 项 | 选型 |
 |---|---|
-| 璇█ | C++20 |
-| 妗嗘灦 | Qt 6.12.0锛圦t Widgets锛?|
-| 鏍峰紡 / 缁樺浘 | QSS + QPainter |
-| 鏋勫缓 | CMake 3.30.5 + Ninja 1.12.1 |
-| 缂栬瘧鍣?| MinGW-w64 GCC 13.1.0 |
+| 语言 | C++20 |
+| 框架 | Qt 6.12.0（Qt Widgets） |
+| 样式 / 绘图 | QSS + QPainter |
+| 构建 | CMake 3.30.5 + Ninja 1.12.1 |
+| 编译器 | MinGW-w64 GCC 13.1.0 |
 | IDE | VS Code |
-| 骞冲彴 | Windows 10 / 11 x64 |
+| 平台 | Windows 10 / 11 x64 |
 
-涓嶄娇鐢?MSVC銆丵ML銆丵t Charts銆佹暟鎹簱鎴栦换浣?Web 鍓嶇鎶€鏈€?
+不使用 MSVC、QML、Qt Charts、数据库或任何 Web 前端技术。
+
 ---
 
-## 鐜瑕佹眰
+## 环境要求
 
-| 缁勪欢 | 璺緞 | 鐗堟湰 |
+| 组件 | 路径 | 版本 |
 |---|---|---|
 | Qt | `D:/Qt/6.12.0/mingw_64` | 6.12.0 |
 | MinGW | `D:/Qt/Tools/mingw1310_64` | 13.1.0 |
 | CMake | `D:/Qt/Tools/CMake_64/bin/cmake.exe` | 3.30.5 |
 | Ninja | `D:/Qt/Tools/Ninja/ninja.exe` | 1.12.1 |
 
-**PATH 蹇呴』鍖呭惈**锛堝惁鍒欑紪璇戜細闈欓粯澶辫触锛夛細
+**PATH 必须包含**（否则编译会静默失败）：
 
 ```powershell
 $env:PATH = 'D:\Qt\Tools\mingw1310_64\bin;D:\Qt\6.12.0\mingw_64\bin;' + $env:PATH
@@ -71,68 +96,83 @@ $env:PATH = 'D:\Qt\Tools\mingw1310_64\bin;D:\Qt\6.12.0\mingw_64\bin;' + $env:PAT
 
 ---
 
-## 鏋勫缓涓庤繍琛?
+## 构建与运行
+
 ```powershell
 $env:PATH = 'D:\Qt\Tools\mingw1310_64\bin;D:\Qt\6.12.0\mingw_64\bin;' + $env:PATH
 $cmake = 'D:\Qt\Tools\CMake_64\bin\cmake.exe'
 
-& $cmake --preset mingw-debug          # 閰嶇疆
-& $cmake --build --preset mingw-debug  # 鏋勫缓
+& $cmake --preset mingw-debug          # 配置
+& $cmake --build --preset mingw-debug  # 构建
 & $cmake --build --preset mingw-release
-D:\PulseBuild\mingw-debug\bin\Pulse.exe   # 杩愯
+D:\PulseBuild\mingw-debug\bin\Pulse.exe   # 运行
 ```
 
-> **鏋勫缓杈撳嚭鍦?`D:/PulseBuild/<preset>/`锛屼笉鍦ㄤ粨搴撳唴銆?*
-> 婧愮爜璺緞鍚腑鏂囷紙`D:\Agent椤圭洰寮€鍙慭Pulse`锛夛紝Qt 鐨?`moc` 鏃犳硶鍚戦潪 ASCII 璺緞鍐欐枃浠讹紝璇﹁ [docs/DEVELOPMENT.md 搂9.3](docs/DEVELOPMENT.md)銆?
-璇︾粏姝ラ銆乂S Code 閰嶇疆銆佹帓閿欒 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)銆?
+> **构建输出在 `D:/PulseBuild/<preset>/`，不在仓库内。**
+> 源码路径含中文（`D:\Agent项目开发\Pulse`），Qt 的 `moc` 无法向非 ASCII 路径写文件，详见 [docs/DEVELOPMENT.md §9.3](docs/DEVELOPMENT.md)。
+
+详细步骤、VS Code 配置、排错见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
+
 ---
 
-## 鐩綍缁撴瀯
+## 目录结构
 
 ```text
 Pulse/
-鈹溾攢鈹€ WORKFLOW_RULES.md      # Agent 鎺堟潈绾у埆涓庡仠姝㈡満鍒讹紙姣忔浠诲姟鍓嶅繀璇伙級
-鈹溾攢鈹€ AGENTS.md              # 鎶€鏈紑鍙戝崗璁紙鎶€鏈爤銆佹灦鏋勩€佸懡鍚嶃€丏oD锛?鈹溾攢鈹€ README.md
-鈹溾攢鈹€ CMakeLists.txt         # 椤跺眰鏋勫缓鍏ュ彛锛圕++20 / Qt6 Widgets / 宸ュ叿閾炬牎楠岋級
-鈹溾攢鈹€ CMakePresets.json      # mingw-debug / mingw-release
-鈹溾攢鈹€ cmake/
-鈹?  鈹斺攢鈹€ PulseToolchainCheck.cmake   # 鎷掔粷 MSVC / 闈?GCC 13.x
-鈹溾攢鈹€ docs/
-鈹?  鈹溾攢鈹€ PROJECT.md         # 浜у搧瀹氫綅銆侀〉闈俊鎭灦鏋勩€佸姛鑳借寖鍥?鈹?  鈹溾攢鈹€ REQUIREMENTS.md    # 鍙獙鏀剁殑闇€姹傛潯鐩紙FR / DA / UI / NF锛?鈹?  鈹溾攢鈹€ ARCHITECTURE.md    # 鍒嗗眰銆佹暟鎹ā鍨嬨€佹暟鎹祦銆佺嚎绋嬫ā鍨?鈹?  鈹斺攢鈹€ DEVELOPMENT.md     # Phase 璺嚎銆侀樁娈甸棬绂併€佹瀯寤恒€佹祴璇曘€佹帓閿?鈹溾攢鈹€ src/
-鈹?  鈹溾攢鈹€ main.cpp           # 鍒涘缓 MainWindow 骞惰繘鍏ヤ簨浠跺惊鐜?鈹?  鈹溾攢鈹€ ui/
-鈹?  鈹?  鈹溾攢鈹€ CMakeLists.txt
-鈹?  鈹?  鈹斺攢鈹€ mainwindow/    # MainWindow.h / MainWindow.cpp锛圥hase 1A 鏈€灏忕獥鍙ｏ級
-鈹?  鈹溾攢鈹€ app/               # 杩涚▼鍏ュ彛涓庤閰嶏紙Phase 1B 璧凤級
-鈹?  鈹溾攢鈹€ core/              # 鏁版嵁妯″瀷銆侀噰鏍疯皟搴︺€佺紦瀛橈紙Phase 2 璧凤級
-鈹?  鈹溾攢鈹€ platform/          # Windows 鍘熺敓 API 閫傞厤锛圥hase 2 璧凤級
-鈹?  鈹斺攢鈹€ hardware/          # 鍘傚晢浼犳劅鍣ㄩ€傞厤锛圥hase 3 璧凤級
-鈹溾攢鈹€ resources/             # QSS銆佸浘鏍囥€佸瓧浣擄紙Phase 1B 璧凤級
-鈹斺攢鈹€ tests/                 # Qt Test 鍗曞厓娴嬭瘯
+├── WORKFLOW_RULES.md      # Agent 授权级别与停止机制（每次任务前必读）
+├── AGENTS.md              # 技术开发协议（技术栈、架构、命名、DoD）
+├── README.md
+├── CMakeLists.txt         # 顶层构建入口（C++20 / Qt6 Widgets / 工具链校验）
+├── CMakePresets.json      # mingw-debug / mingw-release
+├── cmake/
+│   └── PulseToolchainCheck.cmake   # 拒绝 MSVC / 非 GCC 13.x
+├── docs/
+│   ├── PROJECT.md         # 产品定位、页面信息架构、功能范围
+│   ├── REQUIREMENTS.md    # 可验收的需求条目（FR / DA / UI / NF）
+│   ├── ARCHITECTURE.md    # 分层、数据模型、数据流、线程模型
+│   └── DEVELOPMENT.md     # Phase 路线、阶段门禁、构建、测试、排错
+├── src/
+│   ├── main.cpp           # 创建 MainWindow 并进入事件循环
+│   ├── ui/
+│   │   ├── CMakeLists.txt
+│   │   └── mainwindow/    # MainWindow.h / MainWindow.cpp（Phase 1A 最小窗口）
+│   ├── app/               # 进程入口与装配（Phase 1B 起）
+│   ├── core/              # 数据模型、采样调度、缓存（Phase 2 起）
+│   ├── platform/          # Windows 原生 API 适配（Phase 2 起）
+│   └── hardware/          # 厂商传感器适配（Phase 3 起）
+├── resources/             # QSS、图标、字体（Phase 1B 起）
+└── tests/                 # Qt Test 单元测试
 ```
 
-鏋勫缓杈撳嚭锛歚D:/PulseBuild/<preset>/`锛堜粨搴撳锛屼笉杩涚増鏈簱锛夈€?
+构建输出：`D:/PulseBuild/<preset>/`（仓库外，不进版本库）。
+
 ---
 
-## 璁捐瑕佺偣
+## 设计要点
 
-- **缁熶竴鏁版嵁妯″瀷**锛歚SystemSnapshot` 鏄敮涓€鏁版嵁婧愶紝Overview 涓庤鎯呴〉璇诲悓涓€浠藉揩鐓э紝涓嶉噸澶嶉噰闆嗐€?- **绾跨▼闅旂**锛氶噰闆嗗湪鐙珛绾跨▼锛岃法绾跨▼鍙紶涓嶅彲鍙樺揩鐓э紝UI 绾跨▼涓嶅仛纭欢 I/O銆?- **璇氬疄浼樺厛**锛氫簲椤规暟鎹姸鎬侊紙`Loading` / `Available` / `Unavailable` / `Error` / `Stale`锛夛紝涓嶅彲鐢ㄤ竴寰?`N/A`锛岀粷涓嶅～鍏?0 鎴栧亣鏁版嵁銆?- **鍘熺敓浼樺厛**锛歅DH / DXGI / IP Helper 绛?Windows API锛涘巶鍟?SDK 杩愯鏃跺姩鎬佸姞杞斤紝缂哄け鍗抽檷绾с€?- **鍙**锛氫笉鏀圭郴缁熻缃€佷笉瑁呴┍鍔ㄣ€佷笉鑱旂綉銆佷笉涓婃姤銆?
+- **统一数据模型**：`SystemSnapshot` 是唯一数据源，Overview 与详情页读同一份快照，不重复采集。
+- **线程隔离**：采集在独立线程，跨线程只传不可变快照，UI 线程不做硬件 I/O。
+- **诚实优先**：五项数据状态（`Loading` / `Available` / `Unavailable` / `Error` / `Stale`），不可用一律 `N/A`，绝不填充 0 或假数据。
+- **原生优先**：PDH / DXGI / IP Helper 等 Windows API；厂商 SDK 运行时动态加载，缺失即降级。
+- **只读**：不改系统设置、不装驱动、不联网、不上报。
+
 ---
 
-## 鏂囨。
+## 文档
 
-| 鏂囨。 | 鍐呭 |
+| 文档 | 内容 |
 |---|---|
-| [WORKFLOW_RULES.md](WORKFLOW_RULES.md) | Agent 鎺堟潈绾у埆锛圠0鈥揕3锛夈€佸己鍒跺仠姝㈡満鍒躲€佷唬鐮佷慨鏀硅竟鐣屻€佹涔夊鐞?|
-| [AGENTS.md](AGENTS.md) | 鎶€鏈爤閿佸畾銆佺姝簨椤广€佹灦鏋勪笌绾跨▼瑙勫垯銆佸懡鍚嶈鑼冦€佸畬鎴愬畾涔?|
-| [docs/PROJECT.md](docs/PROJECT.md) | 浜у搧瀹氫綅銆佺洰鏍囩敤鎴枫€侀〉闈俊鎭灦鏋勩€佸姛鑳借寖鍥淬€佹殏涓嶅紑鍙戦」 |
-| [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | 鍔熻兘 / 鏁版嵁鍙敤鎬?/ UI / 闈炲姛鑳介渶姹備笌楠屾敹鍙ｅ緞 |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 绯荤粺鏋舵瀯銆佹ā鍧楄亴璐ｃ€佹暟鎹ā鍨嬨€佹暟鎹祦銆佺嚎绋嬫ā鍨?|
-| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Phase 1鈥? 璺嚎涓庨獙鏀躲€佺幆澧冦€佹瀯寤恒€佹祴璇曘€佹帓閿?|
-| [docs/UI_DESIGN.md](docs/UI_DESIGN.md) | 鐣岄潰甯冨眬銆佽璁?token銆佺粍浠惰鑼冿紙Phase 1B 鍐荤粨鐗堬級 |
-| [docs/PLAN_1B.md](docs/PLAN_1B.md) | Phase 1B 瀹炴柦璁″垝涓庝换鍔″垎瑙?|
+| [WORKFLOW_RULES.md](WORKFLOW_RULES.md) | Agent 授权级别（L0–L3）、强制停止机制、代码修改边界、歧义处理 |
+| [AGENTS.md](AGENTS.md) | 技术栈锁定、禁止事项、架构与线程规则、命名规范、完成定义 |
+| [docs/PROJECT.md](docs/PROJECT.md) | 产品定位、目标用户、页面信息架构、功能范围、暂不开发项 |
+| [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) | 功能 / 数据可用性 / UI / 非功能需求与验收口径 |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 系统架构、模块职责、数据模型、数据流、线程模型 |
+| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | Phase 1–5 路线与验收、环境、构建、测试、排错 |
+| [docs/UI_DESIGN.md](docs/UI_DESIGN.md) | 界面布局、设计 token、组件规范（Phase 1B 冻结版） |
+| [docs/PLAN_1B.md](docs/PLAN_1B.md) | Phase 1B 实施计划与任务分解 |
 
 ---
 
-## 璁稿彲
+## 许可
 
-寰呭畾锛圱BD锛夈€?
+待定（TBD）。
