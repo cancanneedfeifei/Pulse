@@ -26,6 +26,8 @@ pulse_add_test(tst_linechart)
 pulse_add_test(tst_overview)
 pulse_add_test(tst_pages)
 pulse_add_test(tst_settings)
+pulse_add_test(tst_store)
+pulse_add_test(tst_format)
 target_sources(tst_overview PRIVATE ${PROJECT_SOURCE_DIR}/src/app/DemoSnapshot.cpp)
 
 
