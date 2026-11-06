@@ -133,7 +133,7 @@ Phase 1 拆成两个内部步骤，**分别验收**，目的是避免一次性�
 
 - 建立采样线程（`MonitorService` + `SamplerWorker`）、`SystemSnapshot`、`SnapshotStore`。
 - CPU：使用率（总）、型号、核心数、线程数、当前频率（**需确认采集口径与准确性**）。
-- CPU 温度：单独评估；普通 Win32 API 无法通用读取，**没有可靠来源就显示 `Unavailable`**。
+- CPU 温度：采用 **ACPI thermal zone**（PDH `\Thermal Zone Information(\_TZ.TZ0)\High Precision Temperature`，无需管理员、无第三方依赖）；UI 必须标注 `ACPI THERMAL ZONE`，**不得**称为核心或封装温度；计数器缺失、采样失败或读数超出 −40…150 °C 时 `Unavailable` 并给出原因。
 - Memory：总物理内存、已用、可用、使用率（`GlobalMemoryStatusEx`）。
 - 页面联动：真实数据同时用于 Overview 的 CPU/Memory 卡片、CPU 页、MEMORY 页。
 - 历史曲线接 `SnapshotStore` 的有界环形缓存。

@@ -10,7 +10,7 @@ class TestCpuProvider : public QObject
 private slots:
     void initializeSucceeds();
     void samplesRealisticValues();
-    void temperatureIsAlwaysUnavailable();
+    void temperatureIsAcpiZoneOrUnavailable();
 };
 
 void TestCpuProvider::initializeSucceeds()
@@ -57,7 +57,7 @@ void TestCpuProvider::samplesRealisticValues()
     }
 }
 
-void TestCpuProvider::temperatureIsAlwaysUnavailable()
+void TestCpuProvider::temperatureIsAcpiZoneOrUnavailable()
 {
     pulse::platform::CpuProvider provider;
     QString error;
@@ -65,11 +65,30 @@ void TestCpuProvider::temperatureIsAlwaysUnavailable()
 
     pulse::core::CpuInfo info;
     provider.sample(info);
+    QTest::qWait(300);
+    provider.sample(info);
 
-    // Phase 2 没有可靠的通用温度来源：必须是 Unavailable，绝不填 0
-    QVERIFY(!info.temperatureC.value.has_value());
-    QCOMPARE(info.temperatureC.status, pulse::core::DataStatus::Unavailable);
-    QVERIFY(!info.temperatureC.detail.isEmpty());
+    qInfo() << "temperature:" << info.temperatureC.value.value_or(-999.0)
+            << "status:" << static_cast<int>(info.temperatureC.status)
+            << "detail:" << info.temperatureC.detail;
+
+    if (info.temperatureC.value.has_value()) {
+        // 允许显示，但必须是 ACPI 热区语义、数值合理、且带来源说明
+        QCOMPARE(info.temperatureC.status, pulse::core::DataStatus::Available);
+        const double celsius = *info.temperatureC.value;
+        QVERIFY(celsius >= -40.0);
+        QVERIFY(celsius <= 150.0);
+        QVERIFY2(info.temperatureC.detail.contains(QStringLiteral("ACPI")),
+                 "可用的温度必须标注 ACPI thermal zone 来源");
+        QVERIFY2(!info.temperatureC.detail.contains(QStringLiteral("Core"), Qt::CaseInsensitive),
+                 "不得把 ACPI 热区标注成 CPU 核心温度");
+        QVERIFY2(!info.temperatureC.detail.contains(QStringLiteral("Package"), Qt::CaseInsensitive),
+                 "不得把 ACPI 热区标注成 CPU 封装温度");
+    } else {
+        // 取不到时必须是 Unavailable 且带原因，不允许无来源的数值
+        QCOMPARE(info.temperatureC.status, pulse::core::DataStatus::Unavailable);
+        QVERIFY(!info.temperatureC.detail.isEmpty());
+    }
 }
 
 QTEST_MAIN(TestCpuProvider)

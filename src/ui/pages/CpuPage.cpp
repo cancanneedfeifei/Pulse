@@ -44,7 +44,8 @@ CpuPage::CpuPage(QWidget *parent)
     outer->addWidget(header);
 
     m_usage = new MetricTile(QStringLiteral("USAGE"), this);
-    m_temp = new MetricTile(QStringLiteral("TEMPERATURE"), this);
+    // 语义：ACPI 热区温度，不是 CPU 核心/封装温度
+    m_temp = new MetricTile(QStringLiteral("ACPI THERMAL ZONE"), this);
     m_clock = new MetricTile(QStringLiteral("CLOCK"), this);
     m_power = new MetricTile(QStringLiteral("PACKAGE POWER"), this);
     outer->addLayout(makeTileRow({m_usage, m_temp, m_clock, m_power}, this));

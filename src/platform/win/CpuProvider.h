@@ -2,6 +2,8 @@
 
 #include <memory>
 
+#include "core/model/DataStatus.h"
+
 #include "core/provider/ICpuProvider.h"
 
 namespace pulse::platform {
@@ -19,6 +21,9 @@ public:
     QString name() const override;
 
 private:
+    /// 读 ACPI 热区温度。语义是 ACPI thermal zone，不是 CPU 核心温度。
+    core::Metric<double> readThermalZone() const;
+
     struct Impl;
     std::unique_ptr<Impl> m_impl;
 };

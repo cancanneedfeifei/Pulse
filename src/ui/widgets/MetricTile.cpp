@@ -25,6 +25,7 @@ void MetricTile::setValue(const core::Metric<double> &value, QString unit, int d
 {
     if (!value.value.has_value()) {
         m_value->setText(QStringLiteral("N/A"));
+        m_value->setToolTip(value.detail);
         return;
     }
 
@@ -33,6 +34,7 @@ void MetricTile::setValue(const core::Metric<double> &value, QString unit, int d
         text += QLatin1Char(' ') + unit;
     }
     m_value->setText(text);
+    m_value->setToolTip(value.detail);
 }
 
 void MetricTile::setText(QString text)

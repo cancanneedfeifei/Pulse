@@ -515,7 +515,7 @@ stop():   invokeMethod(worker,"stop")          // 停 QTimer
 | CPU | 总占用 / 每核占用 | PDH `PdhAddEnglishCounterW`：`\Processor Information(*)\% Processor Utility`、`% Processor Time` | **必须用 English 版本**，否则中文系统上计数器名不匹配 |
 | CPU | 当前频率 | `CallNtPowerInformation(ProcessorInformation, ...)` | 免管理员，文档化。**口径需在 P2 验证**（逻辑核频率的聚合方式），不得用基频/最大睿频冒充当前频率 |
 | CPU | 型号/核数 | 注册表 `HARDWARE\DESCRIPTION\System\CentralProcessor\0`；`GetLogicalProcessorInformationEx` | 免管理员 |
-| CPU | 温度 | 无可靠用户态 API → `N/A` | 仅厂商层可补；WMI `MSAcpi_ThermalZoneTemperature` 需管理员且多数主板不支持，默认不启用 |
+| CPU | 温度（ACPI 热区） | PDH `\Thermal Zone Information(\_TZ.TZ0)\High Precision Temperature`，**无需管理员**；计数器不存在或读数越界 → `N/A` + 原因 | 语义是 **ACPI thermal zone**，不是 CPU 核心/封装温度，UI 必须标注来源；WMI `MSAcpi_ThermalZoneTemperature` 需管理员，不采用；厂商 SDK 属后续阶段 |
 | Memory | 总量/可用/占用率 | `GlobalMemoryStatusEx` | 占用率 = `1 - avail/total` |
 | Memory | 提交量/缓存 | `GetPerformanceInfo`；缓存/待机内存用 `NtQuerySystemInformation`（未文档化，需登记） | 未文档化 API 必须在此表登记 |
 | GPU | 适配器列表/显存 | DXGI：`CreateDXGIFactory2` + `IDXGIFactory6::EnumAdapterByGpuPreference` | 优于已弃用的 `EnumDisplayDevices` |

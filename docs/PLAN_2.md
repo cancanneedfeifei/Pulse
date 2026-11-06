@@ -16,7 +16,7 @@
 
 **不做**
 - GPU / Storage / Network / Power 的真实采集（保持 `Unavailable`，UI 显示 `N/A`）。
-- CPU 温度（无通用可靠来源 → 永久 `Unavailable`）。
+- CPU 核心温度（无通用可靠用户态来源；仅 ACPI 热区可读，语义不同）。
 - 任何数据库、网络、提权。
 
 ---
@@ -54,7 +54,7 @@ pulse_platform::MemoryProvider ─┤
 | CPU 频率 | PDH `% Processor Performance` × 注册表 `~MHz` 基准 | 反映睿频，不是固定 TDP 频率 |
 | CPU 型号 | 注册表 `HKLM\HARDWARE\DESCRIPTION\System\CentralProcessor\0\ProcessorNameString` | 失败 → `Unavailable` |
 | 核心/线程数 | `GetLogicalProcessorInformationEx(RelationProcessorCore)` + 逻辑处理器计数 | 失败 → `Unavailable` |
-| CPU 温度 | 无 | 恒为 `Unavailable`，`detail = "no reliable source"` |
+| CPU 温度 | PDH `\Thermal Zone Information(\_TZ.TZ0)\High Precision Temperature`（0.1 K） | **ACPI 热区语义**，非核心温度；UI 标注来源；计数器缺失/采样失败/越界 → `Unavailable` |
 | 内存总量/可用 | `GlobalMemoryStatusEx` | 已用 = `ullTotalPhys - ullAvailPhys`（与任务管理器一致） |
 | 内存使用率 | 已用 / 总量 | 派生值，不单独采集 |
 
@@ -122,4 +122,4 @@ pulse_platform::MemoryProvider ─┤
 | T5 | ✅ Overview / CPU / MEMORY 接真实快照与历史曲线；五态生效；DEMO 徽标与 DemoSnapshot 已删除 |
 | T6 | ⬜ 长跑与对照验收（需人工确认） |
 
-补充决定：Overview 的 CPU 卡在温度不可用时改用使用率作主值并隐藏重复的进度条；GPU/电源卡显示 N/A 与"not collected in phase 2"，不再输出"无电池"这类未经采集的结论。
+补充决定：Overview 的 CPU 卡主值固定为使用率，ACPI 热区温度只作为次行文本 `ACPI zone NN °C` 出现（语义不等于 CPU 温度）；GPU/电源卡显示 N/A 与"not collected in phase 2"，不再输出"无电池"这类未经采集的结论。

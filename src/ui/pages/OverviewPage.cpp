@@ -78,14 +78,14 @@ void OverviewPage::setSnapshot(const core::SystemSnapshot &snapshot)
     using core::Metric;
 
     // CPU：温度优先，Phase 2 无温度来源时回落到使用率
+    // 主值固定为使用率：ACPI 热区温度语义不等于 CPU 温度，不能当作 CPU 主值展示
+    m_cpu->setPrimary(snapshot.cpu.usagePercent, QStringLiteral("%"), 0);
+    m_cpu->setSecondaryMeterVisible(false);
     if (snapshot.cpu.temperatureC.value.has_value()) {
-        m_cpu->setPrimary(snapshot.cpu.temperatureC, QStringLiteral("°C"), 0);
-        m_cpu->setSecondaryMeterVisible(true);
-        m_cpu->setSecondaryMeter(snapshot.cpu.usagePercent);
+        m_cpu->setSecondaryText(
+            QStringLiteral("ACPI zone %1 °C").arg(QString::number(*snapshot.cpu.temperatureC.value, 'f', 0)));
     } else {
-        // 没有温度来源时用使用率当主值，进度条会重复，故隐藏
-        m_cpu->setPrimary(snapshot.cpu.usagePercent, QStringLiteral("%"), 0);
-        m_cpu->setSecondaryMeterVisible(false);
+        m_cpu->setSecondaryText(QString());
     }
     m_cpu->setFooter(snapshot.cpu.modelName.isEmpty() ? QStringLiteral("N/A") : snapshot.cpu.modelName);
 

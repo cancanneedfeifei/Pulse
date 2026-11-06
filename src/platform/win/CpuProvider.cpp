@@ -2,6 +2,8 @@
 
 #include <windows.h>
 
+#include <cmath>
+
 #include <vector>
 
 #include <QSettings>
@@ -17,6 +19,12 @@ constexpr const wchar_t *kUtilityCounter =
 constexpr const wchar_t *kPerformanceCounter =
     L"\\Processor Information(_Total)\\% Processor Performance";
 constexpr const wchar_t *kTimeCounter = L"\\Processor(_Total)\\% Processor Time";
+/// ACPI 热区（thermal zone）温度，单位 0.1 K。语义上不是 CPU 核心温度。
+constexpr const wchar_t *kThermalZoneCounter =
+    L"\\Thermal Zone Information(\\_TZ.TZ0)\\High Precision Temperature";
+constexpr double kKelvinOffset = 273.15;
+constexpr double kMinCelsius = -40.0;
+constexpr double kMaxCelsius = 150.0;
 
 double clampPercent(double value)
 {
@@ -86,6 +94,7 @@ struct CpuProvider::Impl {
     detail::PdhQuery query;
     PDH_HCOUNTER usage = nullptr;
     PDH_HCOUNTER performance = nullptr;
+    PDH_HCOUNTER thermalZone = nullptr;
     std::vector<PDH_HCOUNTER> perCore;
     StaticInfo info;
     QString usageLabel;
@@ -129,6 +138,14 @@ bool CpuProvider::initialize(QString *error)
         return false;
     }
 
+    // ACPI 热区温度（可选）：计数器不存在则保持 nullptr，采样时返回 N/A。
+    if (m_impl->query.addCounter(QString::fromWCharArray(kThermalZoneCounter),
+                                 &m_impl->thermalZone, nullptr)) {
+        // 计数器存在，值在 sample() 中读取并校验
+    } else {
+        m_impl->thermalZone = nullptr;
+    }
+
     // 每核计数器：任一组失败就整体放弃，避免 UI 出现半残缺数据。
     for (quint32 i = 0; i < m_impl->info.logicalCores; ++i) {
         PDH_HCOUNTER counter = nullptr;
@@ -155,13 +172,13 @@ void CpuProvider::sample(core::CpuInfo &out)
     out.modelName = m_impl->info.modelName;
     out.physicalCores = m_impl->info.physicalCores;
     out.logicalCores = m_impl->info.logicalCores;
-    out.temperatureC = core::Metric<double>::unavailable(QStringLiteral("no reliable source"));
     out.packagePowerW = core::Metric<double>::unavailable(QStringLiteral("not collected in phase 2"));
     out.perCoreUsagePercent.clear();
 
     if (!m_impl->ready) {
         out.usagePercent = core::Metric<double>::unavailable(QStringLiteral("provider not initialized"));
         out.currentClockMHz = core::Metric<double>::unavailable(QStringLiteral("provider not initialized"));
+        out.temperatureC = core::Metric<double>::unavailable(QStringLiteral("provider not initialized"));
         return;
     }
 
@@ -169,6 +186,7 @@ void CpuProvider::sample(core::CpuInfo &out)
     if (!m_impl->query.collect(&error)) {
         out.usagePercent = core::Metric<double>::unavailable(error);
         out.currentClockMHz = core::Metric<double>::unavailable(error);
+        out.temperatureC = core::Metric<double>::unavailable(error);
         return;
     }
 
@@ -180,6 +198,8 @@ void CpuProvider::sample(core::CpuInfo &out)
     } else {
         out.usagePercent = core::Metric<double>::unavailable(error);
     }
+
+    out.temperatureC = readThermalZone();
 
     if (m_impl->performance != nullptr) {
         double performance = 0.0;
@@ -204,6 +224,30 @@ void CpuProvider::sample(core::CpuInfo &out)
             out.perCoreUsagePercent.push_back(core::Metric<double>::unavailable());
         }
     }
+}
+
+core::Metric<double> CpuProvider::readThermalZone() const
+{
+    if (m_impl->thermalZone == nullptr) {
+        return core::Metric<double>::unavailable(
+            QStringLiteral("ACPI thermal zone counter not present on this machine"));
+    }
+
+    double raw = 0.0;
+    QString error;
+    if (!m_impl->query.doubleValue(m_impl->thermalZone, &raw, &error)) {
+        return core::Metric<double>::unavailable(error);
+    }
+
+    const double celsius = raw / 10.0 - kKelvinOffset;
+    if (!std::isfinite(celsius) || celsius < kMinCelsius || celsius > kMaxCelsius) {
+        return core::Metric<double>::unavailable(
+            QStringLiteral("ACPI thermal zone reading out of range: %1").arg(celsius, 0, 'f', 1));
+    }
+
+    auto metric = core::Metric<double>::available(celsius);
+    metric.detail = QStringLiteral("ACPI thermal zone \\_TZ.TZ0");
+    return metric;
 }
 
 } // namespace pulse::platform
