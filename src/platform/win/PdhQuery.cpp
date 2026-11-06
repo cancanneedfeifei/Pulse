@@ -1,5 +1,8 @@
 #include "platform/win/PdhQuery.h"
 
+#include <vector>
+#include <cwchar>
+
 namespace pulse::platform::detail {
 namespace {
 
@@ -107,6 +110,51 @@ bool PdhQuery::doubleValue(PDH_HCOUNTER counter, double *out, QString *error) co
         *out = value.doubleValue;
     }
     return true;
+}
+
+
+void PdhQuery::removeCounter(PDH_HCOUNTER counter)
+{
+    if (m_query != nullptr && counter != nullptr) {
+        ::PdhRemoveCounter(counter);
+    }
+}
+
+QStringList enumeratePdhInstances(const QString &objectName)
+{
+    QStringList instances;
+
+    DWORD instanceListLength = 0;
+    DWORD counterListLength = 0;
+    PDH_STATUS status = ::PdhEnumObjectItemsW(
+        nullptr, nullptr, reinterpret_cast<LPCWSTR>(objectName.utf16()),
+        nullptr, &counterListLength, nullptr, &instanceListLength, PERF_DETAIL_WIZARD, 0);
+
+    if (status != PDH_MORE_DATA && status != ERROR_SUCCESS) {
+        return instances;
+    }
+    if (instanceListLength == 0) {
+        return instances;
+    }
+
+    std::vector<wchar_t> instanceBuffer(instanceListLength);
+    std::vector<wchar_t> counterBuffer(counterListLength > 0 ? counterListLength : 1);
+
+    status = ::PdhEnumObjectItemsW(
+        nullptr, nullptr, reinterpret_cast<LPCWSTR>(objectName.utf16()),
+        counterBuffer.data(), &counterListLength, instanceBuffer.data(), &instanceListLength,
+        PERF_DETAIL_WIZARD, 0);
+    if (status != ERROR_SUCCESS) {
+        return instances;
+    }
+
+    const wchar_t *cursor = instanceBuffer.data();
+    while (cursor != nullptr && *cursor != L'\0') {
+        instances.append(QString::fromWCharArray(cursor));
+        cursor += wcslen(cursor) + 1;
+    }
+
+    return instances;
 }
 
 } // namespace pulse::platform::detail

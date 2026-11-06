@@ -7,6 +7,12 @@ add_library(pulse_platform STATIC
     win/CpuProvider.cpp
     win/MemoryProvider.h
     win/MemoryProvider.cpp
+    win/GpuEnumerator.h
+    win/GpuEnumerator.cpp
+    win/GpuEngineAggregator.h
+    win/GpuEngineAggregator.cpp
+    win/GpuPdhSource.h
+    win/GpuPdhSource.cpp
 )
 
 target_include_directories(pulse_platform PUBLIC ${PROJECT_SOURCE_DIR}/src)
@@ -19,4 +25,5 @@ target_link_libraries(pulse_platform
         pulse_compile_options
         pdh
         advapi32
+        dxgi
 )

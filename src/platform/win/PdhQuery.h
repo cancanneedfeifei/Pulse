@@ -8,6 +8,7 @@
 #include <pdhmsg.h>
 
 #include <QString>
+#include <QStringList>
 
 namespace pulse::platform::detail {
 
@@ -23,15 +24,15 @@ public:
 
     bool open(QString *error);
     bool addCounter(const QString &englishPath, PDH_HCOUNTER *out, QString *error);
-
-    /// 采样一次；PDH 的比率型计数器需要两次采样才有值。
+    void removeCounter(PDH_HCOUNTER counter);
     bool collect(QString *error);
-
-    /// 读取格式化后的 double 值（PDH_FMT_NOCAP100，不做 100 封顶）。
     bool doubleValue(PDH_HCOUNTER counter, double *out, QString *error) const;
 
 private:
     PDH_HQUERY m_query = nullptr;
 };
+
+/// 枚举某个 PDH 对象的全部实例名（如 "GPU Engine"）。
+QStringList enumeratePdhInstances(const QString &objectName);
 
 } // namespace pulse::platform::detail
