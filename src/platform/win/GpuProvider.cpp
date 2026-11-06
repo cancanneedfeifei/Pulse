@@ -84,7 +84,7 @@ void GpuProvider::sample(std::vector<core::GpuInfo> &out)
         core::GpuInfo info;
         info.name = adapter.name;
         info.vendor = gpuVendorName(adapter.vendorId);
-        info.isPrimary = (index == 0);
+        info.isPrimary = false;   // 主卡在循环结束后统一判定
 
         const auto usage = pdhOk ? aggregateGpuUsage(engines, adapter.luidLow, adapter.luidHigh)
                                  : std::nullopt;
@@ -137,6 +137,18 @@ void GpuProvider::sample(std::vector<core::GpuInfo> &out)
         }
 
         out.push_back(std::move(info));
+    }
+
+    // 主卡：优先独显（NVIDIA/AMD），否则第一块。Intel 核显通常没有厂商传感器
+    if (!out.empty()) {
+        size_t primary = 0;
+        for (size_t i = 0; i < out.size(); ++i) {
+            if (out[i].vendor == QStringLiteral("NVIDIA") || out[i].vendor == QStringLiteral("AMD")) {
+                primary = i;
+                break;
+            }
+        }
+        out[primary].isPrimary = true;
     }
 }
 

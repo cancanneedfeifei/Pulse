@@ -62,7 +62,14 @@ void GpuPage::setSnapshot(const core::SystemSnapshot &snapshot)
         return;
     }
 
-    const auto &gpu = snapshot.gpus.front();
+    const core::GpuInfo *primary = &snapshot.gpus.front();
+    for (const auto &candidate : snapshot.gpus) {
+        if (candidate.isPrimary) {
+            primary = &candidate;
+            break;
+        }
+    }
+    const auto &gpu = *primary;
     m_a->setValue(gpu.usagePercent, QStringLiteral("%"), 0);
     m_b->setValue(gpu.temperatureC, QStringLiteral("°C"), 0);
     if (gpu.vramUsedBytes.value.has_value()) {

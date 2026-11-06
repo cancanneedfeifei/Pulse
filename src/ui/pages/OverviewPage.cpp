@@ -90,7 +90,16 @@ void OverviewPage::setSnapshot(const core::SystemSnapshot &snapshot)
     m_cpu->setFooter(snapshot.cpu.modelName.isEmpty() ? QStringLiteral("N/A") : snapshot.cpu.modelName);
 
     // GPU
-    const core::GpuInfo *gpu = snapshot.gpus.empty() ? nullptr : &snapshot.gpus.front();
+    const core::GpuInfo *gpu = nullptr;
+    for (const auto &candidate : snapshot.gpus) {
+        if (candidate.isPrimary) {
+            gpu = &candidate;
+            break;
+        }
+    }
+    if (gpu == nullptr && !snapshot.gpus.empty()) {
+        gpu = &snapshot.gpus.front();
+    }
     if (gpu != nullptr) {
         // 主值用使用率（PDH 引擎聚合）；温度来自可选的厂商后端，没有就不显示
         m_gpu->setPrimary(gpu->usagePercent, QStringLiteral("%"), 0);
