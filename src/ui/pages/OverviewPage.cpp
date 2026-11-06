@@ -100,24 +100,27 @@ void OverviewPage::setSnapshot(const core::SystemSnapshot &snapshot)
     if (gpu == nullptr && !snapshot.gpus.empty()) {
         gpu = &snapshot.gpus.front();
     }
+
     if (gpu != nullptr) {
-        // 主值用使用率（PDH 引擎聚合）；温度来自可选的厂商后端，没有就不显示
-        m_gpu->setPrimary(gpu->usagePercent, QStringLiteral("%"), 0);
-        m_gpu->setSecondaryMeterVisible(false);
+        // 主值优先温度（NVML），没有温度再退回使用率，最后退回显存
         if (gpu->temperatureC.value.has_value()) {
-            m_gpu->setSecondaryText(QStringLiteral("%1 °C · %2")
-                                        .arg(QString::number(*gpu->temperatureC.value, 'f', 0), gpu->vendor));
-        } else if (gpu->vramUsedBytes.value.has_value() && gpu->vramTotalBytes.value.has_value()) {
-            m_gpu->setSecondaryText(
-                QStringLiteral("%1 / %2 GB").arg(
-                    QString::number(static_cast<double>(*gpu->vramUsedBytes.value) / (1024.0 * 1024.0 * 1024.0), 'f', 1),
-                    QString::number(static_cast<double>(*gpu->vramTotalBytes.value) / (1024.0 * 1024.0 * 1024.0), 'f', 1)));
+            m_gpu->setPrimary(gpu->temperatureC, QStringLiteral("°C"), 0);
+        } else if (gpu->usagePercent.value.has_value()) {
+            m_gpu->setPrimary(gpu->usagePercent, QStringLiteral("%"), 0);
         } else {
-            m_gpu->setSecondaryText(QString());
+            m_gpu->setPrimary(core::Metric<double>::unavailable(QStringLiteral("no gpu data")), QString(), 0);
+        }
+        m_gpu->setSecondaryMeterVisible(false);
+
+        if (gpu->usagePercent.value.has_value()) {
+            m_gpu->setSecondaryText(QStringLiteral("%1% · %2")
+                                        .arg(QString::number(*gpu->usagePercent.value, 'f', 0), gpu->vendor));
+        } else {
+            m_gpu->setSecondaryText(gpu->vendor);
         }
         m_gpu->setFooter(gpu->name);
     } else {
-        m_gpu->setPrimary(Metric<double>::unavailable(QStringLiteral("no gpu")), QString(), 0);
+        m_gpu->setPrimary(core::Metric<double>::unavailable(QStringLiteral("no gpu")), QString(), 0);
         m_gpu->setSecondaryText(QString());
         m_gpu->setFooter(QStringLiteral("not detected"));
         m_gpu->setSecondaryMeterVisible(false);
