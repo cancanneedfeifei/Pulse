@@ -6,16 +6,19 @@
 
 #include "app/SamplerWorker.h"
 #include "core/provider/ICpuProvider.h"
+#include "core/provider/IGpuProvider.h"
 #include "core/provider/IMemoryProvider.h"
 
 namespace pulse::app {
 
 MonitorService::MonitorService(std::unique_ptr<core::ICpuProvider> cpuProvider,
                                std::unique_ptr<core::IMemoryProvider> memoryProvider,
+                               std::unique_ptr<core::IGpuProvider> gpuProvider,
                                QObject *parent)
     : QObject(parent)
     , m_thread(new QThread(this))
-    , m_worker(new SamplerWorker(std::move(cpuProvider), std::move(memoryProvider)))
+    , m_worker(new SamplerWorker(std::move(cpuProvider), std::move(memoryProvider),
+                                 std::move(gpuProvider)))
 {
     qRegisterMetaType<pulse::core::SystemSnapshot>("pulse::core::SystemSnapshot");
     m_thread->setObjectName(QStringLiteral("PulseSampler"));

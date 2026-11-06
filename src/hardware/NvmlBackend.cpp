@@ -1,0 +1,192 @@
+#include "hardware/NvmlBackend.h"
+
+#include <windows.h>
+
+#include <cstring>
+#include <vector>
+
+namespace pulse::hardware {
+namespace {
+
+// nvml.h 的最小声明，避免引入闭源头文件依赖
+using nvmlReturn_t = int;
+using nvmlDevice_t = struct nvmlDevice_st *;
+
+constexpr nvmlReturn_t kNvmlSuccess = 0;
+constexpr int kNvmlTemperatureGpu = 0;
+constexpr int kNvmlClockGraphics = 0;
+constexpr int kNvmlClockMemory = 2;
+
+using nvmlInit_t = nvmlReturn_t (*)();
+using nvmlShutdown_t = nvmlReturn_t (*)();
+using nvmlDeviceGetCount_t = nvmlReturn_t (*)(unsigned int *);
+using nvmlDeviceGetHandleByIndex_t = nvmlReturn_t (*)(unsigned int, nvmlDevice_t *);
+using nvmlDeviceGetName_t = nvmlReturn_t (*)(nvmlDevice_t, char *, unsigned int);
+using nvmlDeviceGetTemperature_t = nvmlReturn_t (*)(nvmlDevice_t, int, unsigned int *);
+using nvmlDeviceGetPowerUsage_t = nvmlReturn_t (*)(nvmlDevice_t, unsigned int *);
+using nvmlDeviceGetFanSpeed_t = nvmlReturn_t (*)(nvmlDevice_t, unsigned int *);
+using nvmlDeviceGetClockInfo_t = nvmlReturn_t (*)(nvmlDevice_t, int, unsigned int *);
+
+/// DXGI 名称带 "NVIDIA " 前缀，NVML 返回的不带；匹配前统一去掉厂商标记
+QString normalizeDeviceName(QString name)
+{
+    name = name.trimmed().toLower();
+    if (name.startsWith(QStringLiteral("nvidia "))) {
+        name.remove(0, 7);
+    }
+    return name;
+}
+
+} // namespace
+
+struct NvmlBackend::Impl {
+    HMODULE module = nullptr;
+    bool initialized = false;
+
+    nvmlInit_t init = nullptr;
+    nvmlShutdown_t shutdown = nullptr;
+    nvmlDeviceGetCount_t deviceCount = nullptr;
+    nvmlDeviceGetHandleByIndex_t deviceByIndex = nullptr;
+    nvmlDeviceGetName_t deviceName = nullptr;
+    nvmlDeviceGetTemperature_t temperature = nullptr;
+    nvmlDeviceGetPowerUsage_t powerUsage = nullptr;
+    nvmlDeviceGetFanSpeed_t fanSpeed = nullptr;
+    nvmlDeviceGetClockInfo_t clockInfo = nullptr;
+
+    template <typename T>
+    bool resolve(T *slot, const char *symbol)
+    {
+        FARPROC proc = ::GetProcAddress(module, symbol);
+        static_assert(sizeof(T) == sizeof(FARPROC), "function pointer size mismatch");
+        std::memcpy(slot, &proc, sizeof(proc));
+        return *slot != nullptr;
+    }
+};
+
+NvmlBackend::NvmlBackend()
+    : m_impl(std::make_unique<Impl>())
+{
+}
+
+NvmlBackend::~NvmlBackend()
+{
+    if (m_impl->initialized && m_impl->shutdown != nullptr) {
+        m_impl->shutdown();
+    }
+    if (m_impl->module != nullptr) {
+        ::FreeLibrary(m_impl->module);
+        m_impl->module = nullptr;
+    }
+}
+
+QString NvmlBackend::name() const
+{
+    return QStringLiteral("nvml");
+}
+
+bool NvmlBackend::initialize(QString *error)
+{
+    // nvml.dll 由 NVIDIA 驱动安装到 System32，不做链接期依赖
+    m_impl->module = ::LoadLibraryW(L"nvml.dll");
+    if (m_impl->module == nullptr) {
+        if (error != nullptr) {
+            *error = QStringLiteral("nvml.dll not available (no NVIDIA driver)");
+        }
+        return false;
+    }
+
+    const bool symbolsOk =
+        m_impl->resolve(&m_impl->init, "nvmlInit_v2")
+        && m_impl->resolve(&m_impl->shutdown, "nvmlShutdown")
+        && m_impl->resolve(&m_impl->deviceCount, "nvmlDeviceGetCount_v2")
+        && m_impl->resolve(&m_impl->deviceByIndex, "nvmlDeviceGetHandleByIndex_v2")
+        && m_impl->resolve(&m_impl->deviceName, "nvmlDeviceGetName")
+        && m_impl->resolve(&m_impl->temperature, "nvmlDeviceGetTemperature")
+        && m_impl->resolve(&m_impl->powerUsage, "nvmlDeviceGetPowerUsage")
+        && m_impl->resolve(&m_impl->fanSpeed, "nvmlDeviceGetFanSpeed")
+        && m_impl->resolve(&m_impl->clockInfo, "nvmlDeviceGetClockInfo");
+
+    if (!symbolsOk) {
+        if (error != nullptr) {
+            *error = QStringLiteral("nvml.dll is missing expected symbols");
+        }
+        return false;
+    }
+
+    if (m_impl->init() != kNvmlSuccess) {
+        if (error != nullptr) {
+            *error = QStringLiteral("nvmlInit_v2 failed");
+        }
+        return false;
+    }
+
+    m_impl->initialized = true;
+    return true;
+}
+
+bool NvmlBackend::readSensors(const QString &deviceName, core::GpuSensorReading *out)
+{
+    if (!m_impl->initialized || out == nullptr) {
+        return false;
+    }
+
+    unsigned int count = 0;
+    if (m_impl->deviceCount(&count) != kNvmlSuccess || count == 0) {
+        return false;
+    }
+
+    nvmlDevice_t device = nullptr;
+    bool matched = false;
+    for (unsigned int index = 0; index < count; ++index) {
+        nvmlDevice_t candidate = nullptr;
+        if (m_impl->deviceByIndex(index, &candidate) != kNvmlSuccess || candidate == nullptr) {
+            continue;
+        }
+        char buffer[96] = {};
+        if (m_impl->deviceName(candidate, buffer, sizeof(buffer)) != kNvmlSuccess) {
+            continue;
+        }
+        const QString candidateName = QString::fromLatin1(buffer).trimmed();
+        if (normalizeDeviceName(candidateName) == normalizeDeviceName(deviceName)) {
+            device = candidate;
+            matched = true;
+            break;
+        }
+    }
+
+    if (!matched) {
+        return false;
+    }
+
+    out->detail = QStringLiteral("NVML (nvidia-smi 同源)");
+
+    // 每一项独立降级：不支持就留空，不影响其他传感器
+    unsigned int temperature = 0;
+    if (m_impl->temperature(device, kNvmlTemperatureGpu, &temperature) == kNvmlSuccess) {
+        out->temperatureC = static_cast<double>(temperature);
+    }
+
+    unsigned int powerMw = 0;
+    if (m_impl->powerUsage(device, &powerMw) == kNvmlSuccess) {
+        out->powerW = static_cast<double>(powerMw) / 1000.0;
+    }
+
+    unsigned int fan = 0;
+    if (m_impl->fanSpeed(device, &fan) == kNvmlSuccess) {
+        out->fanPercent = static_cast<double>(fan);
+    }
+
+    unsigned int coreClock = 0;
+    if (m_impl->clockInfo(device, kNvmlClockGraphics, &coreClock) == kNvmlSuccess) {
+        out->coreClockMHz = static_cast<double>(coreClock);
+    }
+
+    unsigned int memClock = 0;
+    if (m_impl->clockInfo(device, kNvmlClockMemory, &memClock) == kNvmlSuccess) {
+        out->memoryClockMHz = static_cast<double>(memClock);
+    }
+
+    return true;
+}
+
+} // namespace pulse::hardware

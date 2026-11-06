@@ -11,12 +11,6 @@
 #include "ui/widgets/SectionPanel.h"
 
 namespace pulse::ui {
-namespace {
-QString gb(quint64 bytes)
-{
-    return QStringLiteral("%1 GB").arg(QString::number(static_cast<double>(bytes) / (1024.0 * 1024.0 * 1024.0), 'f', 1));
-}
-} // namespace
 
 GpuPage::GpuPage(QWidget *parent)
     : Page(parent)
@@ -30,7 +24,8 @@ GpuPage::GpuPage(QWidget *parent)
     auto *header = new PageHeader(QStringLiteral("GPU"), this);
     outer->addWidget(header);
 
-    m_a = new MetricTile(QStringLiteral("USAGE"), this);
+    // 使用率 = PDH GPU Engine 聚合口径，不是厂商原生利用率
+    m_a = new MetricTile(QStringLiteral("USAGE (PDH AGGREGATE)"), this);
     m_b = new MetricTile(QStringLiteral("TEMPERATURE"), this);
     m_c = new MetricTile(QStringLiteral("VRAM USED"), this);
     m_d = new MetricTile(QStringLiteral("POWER"), this);
@@ -78,15 +73,23 @@ void GpuPage::setSnapshot(const core::SystemSnapshot &snapshot)
     m_d->setValue(gpu.powerW, QStringLiteral("W"), 1);
 
     m_table->clear();
-    m_table->addRow(QStringLiteral("Model"), gpu.name.isEmpty() ? QStringLiteral("N/A") : gpu.name);
-    m_table->addRow(QStringLiteral("VRAM"),
-                    gpu.vramTotalBytes.value.has_value() ? gb(*gpu.vramTotalBytes.value) : QStringLiteral("N/A"));
-    m_table->addRow(QStringLiteral("Core clock"), gpu.coreClockMHz.value.has_value()
-                        ? QStringLiteral("%1 MHz").arg(QString::number(*gpu.coreClockMHz.value, 'f', 0))
-                        : QStringLiteral("N/A"));
-    m_table->addRow(QStringLiteral("Fan"), gpu.fanPercent.value.has_value()
-                        ? QStringLiteral("%1 %").arg(QString::number(*gpu.fanPercent.value, 'f', 0))
-                        : QStringLiteral("N/A"));
+    for (const auto &gpu : snapshot.gpus) {
+        const QString usage = gpu.usagePercent.value.has_value()
+                                  ? QStringLiteral("%1 % (PDH aggregate)")
+                                        .arg(QString::number(*gpu.usagePercent.value, 'f', 0))
+                                  : QStringLiteral("usage N/A");
+        const QString vram =
+            (gpu.vramUsedBytes.value.has_value() && gpu.vramTotalBytes.value.has_value())
+                ? QStringLiteral("%1 / %2 GB")
+                      .arg(QString::number(static_cast<double>(*gpu.vramUsedBytes.value) / (1024.0 * 1024.0 * 1024.0), 'f', 1),
+                           QString::number(static_cast<double>(*gpu.vramTotalBytes.value) / (1024.0 * 1024.0 * 1024.0), 'f', 1))
+                : QStringLiteral("VRAM N/A");
+        const QString temp = gpu.temperatureC.value.has_value()
+                                 ? QStringLiteral("%1 °C").arg(QString::number(*gpu.temperatureC.value, 'f', 0))
+                                 : QStringLiteral("temp N/A");
+        m_table->addRow(gpu.name, QStringLiteral("%1 · VRAM %2 · %3 · %4")
+                                     .arg(usage, vram, temp, gpu.vendor));
+    }
 }
 
 } // namespace pulse::ui

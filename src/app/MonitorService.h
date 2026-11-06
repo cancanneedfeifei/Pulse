@@ -11,6 +11,7 @@ class QThread;
 namespace pulse::core {
 class ICpuProvider;
 class IMemoryProvider;
+class IGpuProvider;
 } // namespace pulse::core
 
 namespace pulse::app {
@@ -26,6 +27,7 @@ class MonitorService : public QObject
 public:
     MonitorService(std::unique_ptr<core::ICpuProvider> cpuProvider,
                    std::unique_ptr<core::IMemoryProvider> memoryProvider,
+                   std::unique_ptr<core::IGpuProvider> gpuProvider,
                    QObject *parent = nullptr);
     ~MonitorService() override;
 

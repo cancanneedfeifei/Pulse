@@ -92,13 +92,25 @@ void OverviewPage::setSnapshot(const core::SystemSnapshot &snapshot)
     // GPU
     const core::GpuInfo *gpu = snapshot.gpus.empty() ? nullptr : &snapshot.gpus.front();
     if (gpu != nullptr) {
-        m_gpu->setPrimary(gpu->temperatureC, QStringLiteral("°C"), 0);
-        m_gpu->setSecondaryMeter(gpu->usagePercent);
+        // 主值用使用率（PDH 引擎聚合）；温度来自可选的厂商后端，没有就不显示
+        m_gpu->setPrimary(gpu->usagePercent, QStringLiteral("%"), 0);
+        m_gpu->setSecondaryMeterVisible(false);
+        if (gpu->temperatureC.value.has_value()) {
+            m_gpu->setSecondaryText(QStringLiteral("%1 °C · %2")
+                                        .arg(QString::number(*gpu->temperatureC.value, 'f', 0), gpu->vendor));
+        } else if (gpu->vramUsedBytes.value.has_value() && gpu->vramTotalBytes.value.has_value()) {
+            m_gpu->setSecondaryText(
+                QStringLiteral("%1 / %2 GB").arg(
+                    QString::number(static_cast<double>(*gpu->vramUsedBytes.value) / (1024.0 * 1024.0 * 1024.0), 'f', 1),
+                    QString::number(static_cast<double>(*gpu->vramTotalBytes.value) / (1024.0 * 1024.0 * 1024.0), 'f', 1)));
+        } else {
+            m_gpu->setSecondaryText(QString());
+        }
         m_gpu->setFooter(gpu->name);
     } else {
         m_gpu->setPrimary(Metric<double>::unavailable(QStringLiteral("no gpu")), QString(), 0);
         m_gpu->setSecondaryText(QString());
-        m_gpu->setFooter(QStringLiteral("not collected in phase 2"));
+        m_gpu->setFooter(QStringLiteral("not detected"));
         m_gpu->setSecondaryMeterVisible(false);
     }
 

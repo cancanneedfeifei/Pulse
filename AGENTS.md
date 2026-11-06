@@ -354,6 +354,7 @@ CMake 目标：`pulse_core`、`pulse_platform`、`pulse_hardware`、`pulse_ui`�
 | `docs/UI_DESIGN.md` | 界面布局、设计 token、组件规范（Phase 1B 冻结版） | 界面规范变化时 |
 | `docs/PLAN_1B.md` | Phase 1B 实施计划与任务分解 | 1B 执行过程中 |
 | `docs/PLAN_2.md` | Phase 2（CPU & Memory）实施计划与任务分解 | 2 执行过程中 |
+| `docs/PLAN_3.md` | Phase 3（GPU）实施计划、数据源分工与聚合语义 | 3 执行过程中 |
 
 ## 附录 B：待确认决策
 

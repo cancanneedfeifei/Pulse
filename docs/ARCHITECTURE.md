@@ -520,7 +520,10 @@ stop():   invokeMethod(worker,"stop")          // 停 QTimer
 | Memory | 提交量/缓存 | `GetPerformanceInfo`；缓存/待机内存用 `NtQuerySystemInformation`（未文档化，需登记） | 未文档化 API 必须在此表登记 |
 | GPU | 适配器列表/显存 | DXGI：`CreateDXGIFactory2` + `IDXGIFactory6::EnumAdapterByGpuPreference` | 优于已弃用的 `EnumDisplayDevices` |
 | GPU | 占用率 | PDH `\GPU Engine(*)\Utilization Percentage`（Win10 1709+），按引擎累加 | 实例动态增减，需周期性重新展开通配符 |
-| GPU | 温度/功耗/风扇 | 仅厂商层（NVML/ADLX/IGCL）→ 缺失即 `N/A` | 不用 WMI |
+| GPU | 型号/厂商/显存总量 | DXGI（`IDXGIFactory1` + `DXGI_ADAPTER_DESC1`），按 LUID 标识设备 | 不用 WMI 的 `AdapterRAM`（有 4 GB 截断问题） |
+| GPU | 使用率 | PDH `\GPU Engine(*)\Utilization Percentage`，按 LUID 聚合：**同引擎跨进程求和 → 跨引擎取最大 → 封顶 100** | UI 标注 `PDH GPU ENGINE AGGREGATE`，语义非厂商原生利用率 |
+| GPU | 显存占用 | PDH `\GPU Adapter Memory(<luid>)\Dedicated Usage` | 与 `nvidia-smi memory.used` 口径不同（前者仅专用显存提交量） |
+| GPU | 温度/功耗/风扇/频率 | 仅厂商层：NVML（`LoadLibraryW` 动态加载 `nvml.dll`，缺失即 `N/A`） | 不用 WMI；无 NVIDIA 驱动时其它 GPU 能力照常 |
 | Storage | 容量 | `GetLogicalDrives` + `GetDiskFreeSpaceExW` | |
 | Storage | 读写速率/忙碌度 | PDH `\PhysicalDisk(*)\Disk Read Bytes/sec`、`% Disk Time` | |
 | Storage | 介质类型 | `DeviceIoControl(IOCTL_STORAGE_QUERY_PROPERTY)` 读 `STORAGE_DEVICE_DESCRIPTOR`/`SeekPenalty` | 判断 NVMe/SATA/HDD |

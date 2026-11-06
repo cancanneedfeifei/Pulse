@@ -157,7 +157,8 @@ Phase 1 拆成两个内部步骤，**分别验收**，目的是避免一次性�
 
 **任务**
 
-- GPU 型号、使用率、温度、显存总量、显存使用量、核心频率（支持时）、功耗（支持时）、风扇转速（支持时）。
+- GPU 型号/显存总量：DXGI；使用率：PDH `GPU Engine` 按 LUID 聚合（标注 `PDH GPU ENGINE AGGREGATE`）；显存占用：PDH `GPU Adapter Memory`。
+- 温度/功耗/风扇/频率：NVML 动态加载（仅 NVIDIA，缺失即 `N/A`，每项独立降级）；Intel 只提供通用能力。
 - Overview GPU 卡片、GPU 详情页、GPU 历史曲线联动。
 - 厂商适配层落地：`SensorBackend` + 运行时动态加载（NVML / ADLX，Intel 后续评估）。
 

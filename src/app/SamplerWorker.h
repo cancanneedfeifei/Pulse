@@ -12,6 +12,7 @@ class QTimer;
 namespace pulse::core {
 class ICpuProvider;
 class IMemoryProvider;
+class IGpuProvider;
 } // namespace pulse::core
 
 namespace pulse::app {
@@ -24,6 +25,7 @@ class SamplerWorker : public QObject
 public:
     SamplerWorker(std::unique_ptr<core::ICpuProvider> cpuProvider,
                   std::unique_ptr<core::IMemoryProvider> memoryProvider,
+                  std::unique_ptr<core::IGpuProvider> gpuProvider,
                   QObject *parent = nullptr);
     ~SamplerWorker() override;
 
@@ -41,6 +43,7 @@ private:
 
     std::unique_ptr<core::ICpuProvider> m_cpuProvider;
     std::unique_ptr<core::IMemoryProvider> m_memoryProvider;
+    std::unique_ptr<core::IGpuProvider> m_gpuProvider;
     QTimer *m_timer = nullptr;
     bool m_ready = false;
     QString m_initError;

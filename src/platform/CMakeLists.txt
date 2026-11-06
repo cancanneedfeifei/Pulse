@@ -13,6 +13,8 @@ add_library(pulse_platform STATIC
     win/GpuEngineAggregator.cpp
     win/GpuPdhSource.h
     win/GpuPdhSource.cpp
+    win/GpuProvider.h
+    win/GpuProvider.cpp
 )
 
 target_include_directories(pulse_platform PUBLIC ${PROJECT_SOURCE_DIR}/src)

@@ -1,0 +1,143 @@
+#include "platform/win/GpuProvider.h"
+
+#include <utility>
+
+#include "core/model/SystemSnapshot.h"
+#include "platform/win/GpuEngineAggregator.h"
+#include "platform/win/GpuEnumerator.h"
+#include "platform/win/GpuPdhSource.h"
+
+namespace pulse::platform {
+namespace {
+
+core::Metric<double> usageMetric(const std::optional<double> &usage, const QString &why)
+{
+    if (!usage.has_value()) {
+        return core::Metric<double>::unavailable(why);
+    }
+    auto metric = core::Metric<double>::available(*usage);
+    metric.detail = QStringLiteral("PDH GPU ENGINE AGGREGATE");
+    return metric;
+}
+
+} // namespace
+
+struct GpuProvider::Impl {
+    std::shared_ptr<core::IGpuSensorBackend> backend;
+    std::vector<GpuAdapterInfo> adapters;
+    GpuPdhSource pdh;
+    QString backendError;
+    QString pdhError;
+    bool ready = false;
+};
+
+GpuProvider::GpuProvider(std::shared_ptr<core::IGpuSensorBackend> vendorBackend)
+    : m_impl(std::make_unique<Impl>())
+{
+    m_impl->backend = std::move(vendorBackend);
+}
+
+GpuProvider::~GpuProvider() = default;
+
+QString GpuProvider::name() const
+{
+    return QStringLiteral("dxgi+pdh");
+}
+
+bool GpuProvider::initialize(QString *error)
+{
+    m_impl->adapters = enumerateGpuAdapters();
+    if (m_impl->adapters.empty()) {
+        if (error != nullptr) {
+            *error = QStringLiteral("no hardware GPU adapter found");
+        }
+        return false;
+    }
+
+    if (!m_impl->pdh.initialize(m_impl->adapters, &m_impl->pdhError)) {
+        m_impl->pdhError = QStringLiteral("PDH GPU counters unavailable");
+    }
+
+    if (m_impl->backend != nullptr && !m_impl->backend->initialize(&m_impl->backendError)) {
+        // 厂商后端缺失不是致命错误：通用能力继续工作
+        m_impl->backend.reset();
+    }
+
+    m_impl->ready = true;
+    return true;
+}
+
+void GpuProvider::sample(std::vector<core::GpuInfo> &out)
+{
+    out.clear();
+    if (!m_impl->ready) {
+        return;
+    }
+
+    std::vector<GpuEngineSample> engines;
+    QString sampleError;
+    const bool pdhOk = m_impl->pdh.sample(&engines, &sampleError);
+
+    for (size_t index = 0; index < m_impl->adapters.size(); ++index) {
+        const auto &adapter = m_impl->adapters.at(index);
+
+        core::GpuInfo info;
+        info.name = adapter.name;
+        info.vendor = gpuVendorName(adapter.vendorId);
+        info.isPrimary = (index == 0);
+
+        const auto usage = pdhOk ? aggregateGpuUsage(engines, adapter.luidLow, adapter.luidHigh)
+                                 : std::nullopt;
+        info.usagePercent = usageMetric(usage, pdhOk
+                                                   ? QStringLiteral("PDH GPU Engine has no samples for this adapter")
+                                                   : sampleError);
+
+        if (adapter.dedicatedVideoMemory > 0) {
+            info.vramTotalBytes = core::Metric<quint64>::available(adapter.dedicatedVideoMemory);
+        } else {
+            info.vramTotalBytes = core::Metric<quint64>::unavailable(QStringLiteral("DXGI reported 0 dedicated memory"));
+        }
+
+        const auto dedicated = m_impl->pdh.dedicatedUsage(adapter.luidLow, adapter.luidHigh);
+        if (dedicated.has_value()) {
+            auto metric = core::Metric<quint64>::available(*dedicated);
+            metric.detail = QStringLiteral("PDH GPU Adapter Memory (dedicated)");
+            info.vramUsedBytes = metric;
+        } else {
+            info.vramUsedBytes = core::Metric<quint64>::unavailable(QStringLiteral("PDH GPU Adapter Memory unavailable"));
+        }
+
+        // 厂商传感器：只有 NVIDIA 有后端；其余保持 N/A
+        core::GpuSensorReading reading;
+        const bool hasVendor = m_impl->backend != nullptr
+                               && m_impl->backend->readSensors(adapter.name, &reading);
+        if (hasVendor) {
+            auto toMetric = [&reading](const std::optional<double> &value) {
+                if (!value.has_value()) {
+                    return core::Metric<double>::unavailable(QStringLiteral("not supported by NVML"));
+                }
+                auto metric = core::Metric<double>::available(*value);
+                metric.detail = reading.detail;
+                return metric;
+            };
+            info.temperatureC = toMetric(reading.temperatureC);
+            info.powerW = toMetric(reading.powerW);
+            info.fanPercent = toMetric(reading.fanPercent);
+            info.coreClockMHz = toMetric(reading.coreClockMHz);
+            info.memoryClockMHz = toMetric(reading.memoryClockMHz);
+        } else {
+            const QString why = adapter.vendorId == 0x10DE
+                                    ? QStringLiteral("vendor backend unavailable")
+                                    : QStringLiteral("vendor sensors not implemented for this vendor");
+            info.temperatureC = core::Metric<double>::unavailable(why);
+            info.powerW = core::Metric<double>::unavailable(why);
+            info.fanPercent = core::Metric<double>::unavailable(why);
+            info.coreClockMHz = core::Metric<double>::unavailable(why);
+            info.memoryClockMHz = core::Metric<double>::unavailable(why);
+        }
+
+        out.push_back(std::move(info));
+    }
+}
+
+} // namespace pulse::platform

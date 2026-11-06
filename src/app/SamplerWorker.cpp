@@ -4,6 +4,7 @@
 #include <QTimer>
 
 #include "core/provider/ICpuProvider.h"
+#include "core/provider/IGpuProvider.h"
 #include "core/provider/IMemoryProvider.h"
 
 namespace pulse::app {
@@ -13,10 +14,12 @@ constexpr int kMinIntervalMs = 100;
 
 SamplerWorker::SamplerWorker(std::unique_ptr<core::ICpuProvider> cpuProvider,
                              std::unique_ptr<core::IMemoryProvider> memoryProvider,
+                             std::unique_ptr<core::IGpuProvider> gpuProvider,
                              QObject *parent)
     : QObject(parent)
     , m_cpuProvider(std::move(cpuProvider))
     , m_memoryProvider(std::move(memoryProvider))
+    , m_gpuProvider(std::move(gpuProvider))
 {
 }
 
@@ -38,6 +41,14 @@ void SamplerWorker::start(int intervalMs)
                                             : memoryError;
         emit failed(m_initError);
         return;
+    }
+
+    // GPU 是可选能力：初始化失败不影响 CPU/内存采样
+    if (m_gpuProvider != nullptr) {
+        QString gpuError;
+        if (!m_gpuProvider->initialize(&gpuError)) {
+            m_gpuProvider.reset();
+        }
     }
 
     m_ready = true;
@@ -78,6 +89,9 @@ void SamplerWorker::tick()
 
     m_cpuProvider->sample(snapshot.cpu);
     m_memoryProvider->sample(snapshot.memory);
+    if (m_gpuProvider != nullptr) {
+        m_gpuProvider->sample(snapshot.gpus);
+    }
 
     emit snapshotReady(snapshot);
 }

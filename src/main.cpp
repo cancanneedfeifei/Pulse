@@ -4,7 +4,9 @@
 
 #include "app/MonitorService.h"
 #include "core/store/SnapshotStore.h"
+#include "hardware/NvmlBackend.h"
 #include "platform/win/CpuProvider.h"
+#include "platform/win/GpuProvider.h"
 #include "platform/win/MemoryProvider.h"
 #include "ui/mainwindow/MainWindow.h"
 #include "ui/theme/Theme.h"
@@ -20,9 +22,12 @@ int main(int argc, char *argv[])
     pulse::ui::MainWindow window;
 
     auto *store = new pulse::core::SnapshotStore(pulse::core::SnapshotStore::kDefaultCapacity, &app);
+    // 厂商后端是可选的：没有 NVIDIA 驱动时 initialize() 失败，GPU 通用能力照常
+    auto vendorBackend = std::make_shared<pulse::hardware::NvmlBackend>();
     auto *service = new pulse::app::MonitorService(
         std::make_unique<pulse::platform::CpuProvider>(),
-        std::make_unique<pulse::platform::MemoryProvider>(), &app);
+        std::make_unique<pulse::platform::MemoryProvider>(),
+        std::make_unique<pulse::platform::GpuProvider>(vendorBackend), &app);
 
     QObject::connect(service, &pulse::app::MonitorService::snapshotReady,
                      store, &pulse::core::SnapshotStore::append);

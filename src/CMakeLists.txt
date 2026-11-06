@@ -2,6 +2,7 @@
 
 add_subdirectory(core)
 add_subdirectory(platform)
+add_subdirectory(hardware)
 add_subdirectory(ui)
 
 qt_add_executable(pulse
@@ -18,6 +19,7 @@ target_link_libraries(pulse
     PRIVATE
         pulse_ui
         pulse_platform
+        pulse_hardware
         Qt6::Widgets
         pulse_compile_options
 )

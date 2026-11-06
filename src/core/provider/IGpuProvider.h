@@ -1,0 +1,48 @@
+#pragma once
+
+#include <optional>
+#include <vector>
+
+#include <QString>
+
+#include "core/model/SystemSnapshot.h"
+
+namespace pulse::core {
+
+/// GPU 采集契约。实现在 pulse_platform，装配在 app。
+class IGpuProvider
+{
+public:
+    virtual ~IGpuProvider() = default;
+
+    virtual bool initialize(QString *error) = 0;
+    virtual void sample(std::vector<GpuInfo> &out) = 0;
+    virtual QString name() const = 0;
+};
+
+/// 厂商后端能提供的、Windows 通用 API 拿不到的传感器读数。
+struct GpuSensorReading {
+    std::optional<double> temperatureC;
+    std::optional<double> powerW;
+    std::optional<double> fanPercent;
+    std::optional<double> coreClockMHz;
+    std::optional<double> memoryClockMHz;
+    QString detail;   ///< 来源说明，如 "NVML (nvidia-smi 同源)"
+};
+
+/// 厂商传感器后端契约。实现在 pulse_hardware，通过 LoadLibraryW 动态加载厂商 DLL。
+class IGpuSensorBackend
+{
+public:
+    virtual ~IGpuSensorBackend() = default;
+
+    /// 加载厂商 DLL 并初始化。失败时写 error 并返回 false。
+    virtual bool initialize(QString *error) = 0;
+
+    /// 按 DXGI 设备名匹配并读取传感器。单项不支持时该字段留空，不影响其它项。
+    virtual bool readSensors(const QString &deviceName, GpuSensorReading *out) = 0;
+
+    virtual QString name() const = 0;
+};
+
+} // namespace pulse::core
