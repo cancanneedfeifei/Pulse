@@ -7,16 +7,6 @@
 #include <QStringList>
 
 namespace pulse::platform {
-namespace {
-
-QString hresultText(const char *what, HRESULT hr)
-{
-    return QStringLiteral("%1 failed (0x%2)")
-        .arg(QString::fromLatin1(what), QString::number(static_cast<quint32>(hr), 16));
-}
-
-} // namespace
-
 QString GpuAdapterInfo::pdhLuidPrefix() const
 {
     return QStringLiteral("luid_0x%1_0x%2_phys_")

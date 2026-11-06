@@ -130,7 +130,9 @@ QStringList enumeratePdhInstances(const QString &objectName)
         nullptr, nullptr, reinterpret_cast<LPCWSTR>(objectName.utf16()),
         nullptr, &counterListLength, nullptr, &instanceListLength, PERF_DETAIL_WIZARD, 0);
 
-    if (status != PDH_MORE_DATA && status != ERROR_SUCCESS) {
+    // PDH_MORE_DATA / ERROR_SUCCESS 是 DWORD 常量，统一按 DWORD 比较，避免符号性警告
+    const DWORD firstStatus = static_cast<DWORD>(status);
+    if (firstStatus != PDH_MORE_DATA && firstStatus != ERROR_SUCCESS) {
         return instances;
     }
     if (instanceListLength == 0) {
@@ -144,7 +146,7 @@ QStringList enumeratePdhInstances(const QString &objectName)
         nullptr, nullptr, reinterpret_cast<LPCWSTR>(objectName.utf16()),
         counterBuffer.data(), &counterListLength, instanceBuffer.data(), &instanceListLength,
         PERF_DETAIL_WIZARD, 0);
-    if (status != ERROR_SUCCESS) {
+    if (static_cast<DWORD>(status) != ERROR_SUCCESS) {
         return instances;
     }
 
