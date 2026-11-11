@@ -31,7 +31,7 @@
 | 框架 | Qt 6.12.0（Qt Widgets + QSS + QPainter） |
 | 构建 | CMake 3.30.5 + Ninja 1.12.1 |
 | 编译器 | MinGW-w64 GCC 13.1.0 |
-| 当前阶段 | **Phase 0 已完成**（规范与文档）；**Phase 1A / 1B 均未开始，仓库内暂无任何代码** |
+| 当前阶段 | **Phase 3 已完成（待用户验收）**：CPU / Memory / GPU 接入真实数据；**Phase 4（Storage & Network）未开始** |
 
 产品范围与阶段计划见 [docs/PROJECT.md](docs/PROJECT.md)，架构细节见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)，环境与构建细节见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
 
@@ -91,7 +91,7 @@
 
 - 读取中文路径源码、`g++` 编译、`ninja` 调度均正常；失败只发生在 Qt 工具**写**中文路径时。
 - 因此构建目录必须位于纯 ASCII 路径（或在 ASCII 路径下打开工程）。
-- **构建目录的最终位置尚未决定**（仓库外 ASCII 目录 vs 迁移仓库），见 [docs/DEVELOPMENT.md §9.3](docs/DEVELOPMENT.md)；确认后写入 `CMakePresets.json`，不得由 Agent 自行决定。
+- **构建目录已定**：`D:/PulseBuild/<preset>`（仓库外 ASCII 路径），已写入 `CMakePresets.json` 的 `binaryDir`；决策记录见 [docs/DEVELOPMENT.md §9.3](docs/DEVELOPMENT.md)。不得由 Agent 擅自变更。
 
 ---
 
@@ -127,6 +127,7 @@ Pulse/
 CMake 目标：`pulse_core`、`pulse_platform`、`pulse_hardware`、`pulse_ui`（均 STATIC）+ 可执行目标 `pulse`（产物 `Pulse.exe`）。
 
 > **Phase 1A 只创建 `pulse_ui` 与 `pulse`**。`pulse_core` / `pulse_platform` / `pulse_hardware` 在具备真实源码时再创建——不建立空目标、不铺空文件（§11）。
+> 现状：`pulse_core`（Phase 2 起，STATIC）、`pulse_platform`（Phase 2 起）、`pulse_hardware`（Phase 3 起，NVML）均已创建并验收通过构建。
 
 ```text
                  ┌──────────────┐
@@ -304,7 +305,7 @@ CMake 目标：`pulse_core`、`pulse_platform`、`pulse_hardware`、`pulse_ui`�
 - 依赖用 `target_link_libraries(<tgt> PRIVATE|PUBLIC|INTERFACE Qt6::Widgets)`；依赖必须显式、最小。
 - 公共编译选项集中在 `pulse_compile_options`（INTERFACE 目标），包含 `-Wall -Wextra -Wpedantic`、`_WIN32_WINNT=0x0A00`、`WIN32_LEAN_AND_MEAN`、`NOMINMAX`、`UNICODE`、`_UNICODE`、`QT_NO_CAST_FROM_ASCII`、`QT_NO_CAST_TO_ASCII`、`QT_USE_QSTRINGBUILDER`。
 - C++20 标准：顶层设置一次 `CMAKE_CXX_STANDARD 20` + `CMAKE_CXX_STANDARD_REQUIRED ON` + `CMAKE_CXX_EXTENSIONS OFF`，或对每个 target 使用 `target_compile_features(<tgt> PUBLIC cxx_std_20)`；**二选一，不得混用**。
-- 产物统一输出到 `out/build/<preset>/` 与 `out/build/<preset>/bin/`，构建目录不进版本库。若源码路径含非 ASCII 字符，构建目录须改到纯 ASCII 路径（见 §3.1），位置由用户确认。
+- 产物统一输出到 `D:/PulseBuild/<preset>/bin/`（仓库外，不进版本库）。源码路径含非 ASCII 字符，构建目录必须在纯 ASCII 路径（见 §3.1），位置已由用户确认。
 - 配置期做工具链校验：编译器必须是 `GNU` 且版本 ≥ 13，否则 `message(FATAL_ERROR)`，防止误用 MSVC 或 GCC 16.2.0。
 - 一切可调开关走 `option()` 或 preset `cacheVariables`，保持可复现。
 
@@ -366,7 +367,6 @@ CMake 目标：`pulse_core`、`pulse_platform`、`pulse_hardware`、`pulse_ui`�
 4. 仅英文 UI 文案 + `tr()`，中文界面留待翻译阶段。
 5. 默认非管理员运行，需要提权的传感器显示 `Unavailable`（不弹 UAC）。
 6. Windows 10 最低支持版本定为 19041（2004）。
-7. 是否 `git init` 并提交（当前目录不是 git 仓库）。
-8. Overview 的 Storage 容量口径：物理盘合计 / 仅系统盘 / 全部逻辑分区（当前倾向"物理盘合计"）。
-9. Overview 的 Network 口径：全部活动网卡合计 / 仅主网卡（当前倾向"全部活动网卡合计"，详情页再拆分）。
-10. 是否补充 `danger` / `warning` 状态色与独立 `grid` token（当前未提供，禁止自行发明）。
+7. Overview 的 Storage 容量口径：物理盘合计 / 仅系统盘 / 全部逻辑分区（当前倾向"物理盘合计"）。
+8. Overview 的 Network 口径：全部活动网卡合计 / 仅主网卡（当前倾向"全部活动网卡合计"，详情页再拆分）。
+9. 是否补充 `danger` / `warning` 状态色与独立 `grid` token（当前未提供，禁止自行发明）。
