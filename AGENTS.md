@@ -31,7 +31,7 @@
 | 框架 | Qt 6.12.0（Qt Widgets + QSS + QPainter） |
 | 构建 | CMake 3.30.5 + Ninja 1.12.1 |
 | 编译器 | MinGW-w64 GCC 13.1.0 |
-| 当前阶段 | **Phase 3 已完成（待用户验收）**：CPU / Memory / GPU 接入真实数据；**Phase 4（Storage & Network）未开始** |
+| 当前阶段 | **Phase 4 规划评审中**：Storage & Network 调研与计划已完成（`docs/PLAN_4.md` v2），**尚未开始编码**；Phase 3（CPU / Memory / GPU）已完成 |
 
 产品范围与阶段计划见 [docs/PROJECT.md](docs/PROJECT.md)，架构细节见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)，环境与构建细节见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
 
@@ -356,6 +356,7 @@ CMake 目标：`pulse_core`、`pulse_platform`、`pulse_hardware`、`pulse_ui`�
 | `docs/PLAN_1B.md` | Phase 1B 实施计划与任务分解 | 1B 执行过程中 |
 | `docs/PLAN_2.md` | Phase 2（CPU & Memory）实施计划与任务分解 | 2 执行过程中 |
 | `docs/PLAN_3.md` | Phase 3（GPU）实施计划、数据源分工与聚合语义 | 3 执行过程中 |
+| `docs/PLAN_4.md` | Phase 4（Storage & Network）调研、数据源与降级策略 | 4 规划与执行过程中 |
 
 ## 附录 B：待确认决策
 
