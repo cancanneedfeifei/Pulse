@@ -4,6 +4,8 @@
 #include <QTimer>
 
 #include "core/provider/ICpuProvider.h"
+#include "core/provider/INetworkProvider.h"
+#include "core/provider/IStorageProvider.h"
 #include "core/provider/IGpuProvider.h"
 #include "core/provider/IMemoryProvider.h"
 
@@ -15,11 +17,15 @@ constexpr int kMinIntervalMs = 100;
 SamplerWorker::SamplerWorker(std::unique_ptr<core::ICpuProvider> cpuProvider,
                              std::unique_ptr<core::IMemoryProvider> memoryProvider,
                              std::unique_ptr<core::IGpuProvider> gpuProvider,
+                             std::unique_ptr<core::IStorageProvider> storageProvider,
+                             std::unique_ptr<core::INetworkProvider> networkProvider,
                              QObject *parent)
     : QObject(parent)
     , m_cpuProvider(std::move(cpuProvider))
     , m_memoryProvider(std::move(memoryProvider))
     , m_gpuProvider(std::move(gpuProvider))
+    , m_storageProvider(std::move(storageProvider))
+    , m_networkProvider(std::move(networkProvider))
 {
 }
 
@@ -48,6 +54,20 @@ void SamplerWorker::start(int intervalMs)
         QString gpuError;
         if (!m_gpuProvider->initialize(&gpuError)) {
             m_gpuProvider.reset();
+        }
+    }
+
+    // 磁盘 / 网络同样按可选能力处理：初始化失败不影响 CPU/内存
+    if (m_storageProvider != nullptr) {
+        QString storageError;
+        if (!m_storageProvider->initialize(&storageError)) {
+            m_storageProvider.reset();
+        }
+    }
+    if (m_networkProvider != nullptr) {
+        QString networkError;
+        if (!m_networkProvider->initialize(&networkError)) {
+            m_networkProvider.reset();
         }
     }
 
@@ -91,6 +111,12 @@ void SamplerWorker::tick()
     m_memoryProvider->sample(snapshot.memory);
     if (m_gpuProvider != nullptr) {
         m_gpuProvider->sample(snapshot.gpus);
+    }
+    if (m_storageProvider != nullptr) {
+        m_storageProvider->sample(snapshot.physicalDisks, snapshot.volumes);
+    }
+    if (m_networkProvider != nullptr) {
+        m_networkProvider->sample(snapshot.network);
     }
 
     emit snapshotReady(snapshot);

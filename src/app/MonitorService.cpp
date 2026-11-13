@@ -7,6 +7,8 @@
 #include "app/SamplerWorker.h"
 #include "core/provider/ICpuProvider.h"
 #include "core/provider/IGpuProvider.h"
+#include "core/provider/INetworkProvider.h"
+#include "core/provider/IStorageProvider.h"
 #include "core/provider/IMemoryProvider.h"
 
 namespace pulse::app {
@@ -14,11 +16,14 @@ namespace pulse::app {
 MonitorService::MonitorService(std::unique_ptr<core::ICpuProvider> cpuProvider,
                                std::unique_ptr<core::IMemoryProvider> memoryProvider,
                                std::unique_ptr<core::IGpuProvider> gpuProvider,
+                               std::unique_ptr<core::IStorageProvider> storageProvider,
+                               std::unique_ptr<core::INetworkProvider> networkProvider,
                                QObject *parent)
     : QObject(parent)
     , m_thread(new QThread(this))
     , m_worker(new SamplerWorker(std::move(cpuProvider), std::move(memoryProvider),
-                                 std::move(gpuProvider)))
+                                 std::move(gpuProvider), std::move(storageProvider),
+                                 std::move(networkProvider)))
 {
     qRegisterMetaType<pulse::core::SystemSnapshot>("pulse::core::SystemSnapshot");
     m_thread->setObjectName(QStringLiteral("PulseSampler"));

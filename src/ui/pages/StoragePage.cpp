@@ -1,4 +1,4 @@
-﻿#include "ui/pages/StoragePage.h"
+#include "ui/pages/StoragePage.h"
 
 #include <QHBoxLayout>
 #include <QVBoxLayout>
@@ -12,9 +12,13 @@
 
 namespace pulse::ui {
 namespace {
+
+constexpr double kMb = 1024.0 * 1024.0;
+constexpr double kGb = 1024.0 * 1024.0 * 1024.0;
+
 QString gb(quint64 bytes)
 {
-    return QStringLiteral("%1 GB").arg(QString::number(static_cast<double>(bytes) / (1024.0 * 1024.0 * 1024.0), 'f', 0));
+    return QStringLiteral("%1 GB").arg(QString::number(static_cast<double>(bytes) / kGb, 'f', 0));
 }
 
 QString mediaText(core::MediaKind media)
@@ -37,6 +41,17 @@ QString healthText(core::HealthState state)
     }
     return QStringLiteral("N/A");
 }
+
+core::Metric<double> asMegabytes(const core::Metric<double> &bytesPerSec)
+{
+    if (!bytesPerSec.value.has_value()) {
+        return core::Metric<double>::unavailable(bytesPerSec.detail);
+    }
+    auto metric = core::Metric<double>::available(*bytesPerSec.value / kMb);
+    metric.detail = bytesPerSec.detail;
+    return metric;
+}
+
 } // namespace
 
 StoragePage::StoragePage(QWidget *parent)
@@ -50,10 +65,10 @@ StoragePage::StoragePage(QWidget *parent)
 
     outer->addWidget(new PageHeader(QStringLiteral("STORAGE"), this));
 
-    m_a = new MetricTile(QStringLiteral("SYSTEM DRIVE USAGE"), this);
+    m_a = new MetricTile(QStringLiteral("TEMPERATURE"), this);
     m_b = new MetricTile(QStringLiteral("READ"), this);
     m_c = new MetricTile(QStringLiteral("WRITE"), this);
-    m_d = new MetricTile(QStringLiteral("DRIVES"), this);
+    m_d = new MetricTile(QStringLiteral("HEALTH"), this);
     auto *row = new QHBoxLayout();
     row->setSpacing(32);
     row->addWidget(m_a);
@@ -69,7 +84,7 @@ StoragePage::StoragePage(QWidget *parent)
     m_chart->setMinimumHeight(160);
     outer->addWidget(m_chart);
 
-    auto *panel = new SectionPanel(QStringLiteral("DRIVES"), this);
+    auto *panel = new SectionPanel(QStringLiteral("DISKS & VOLUMES"), this);
     m_table = new KeyValueTable(this);
     panel->setContent(m_table);
     outer->addWidget(panel);
@@ -80,62 +95,51 @@ void StoragePage::setSnapshot(const core::SystemSnapshot &snapshot)
 {
     m_table->clear();
     m_table->addRow(QStringLiteral("Disks"), QString::number(snapshot.physicalDisks.size()));
-    m_table->addRow(QStringLiteral("Volumes"), QString::number(snapshot.volumes.size()));
 
     for (const auto &disk : snapshot.physicalDisks) {
         const QString temp = disk.temperatureC.value.has_value()
                                  ? QStringLiteral("%1 °C").arg(QString::number(*disk.temperatureC.value, 'f', 0))
                                  : QStringLiteral("temp N/A");
+        const QString health = disk.health.state == core::HealthState::Unknown
+                                   ? QStringLiteral("health N/A")
+                                   : healthText(disk.health.state);
         m_table->addRow(QStringLiteral("Disk %1 · %2")
                             .arg(disk.index)
                             .arg(disk.model.isEmpty() ? QStringLiteral("Unknown") : disk.model),
-                        QStringLiteral("%1 · %2 · %3")
+                        QStringLiteral("%1 · %2 · %3 · %4 · %5")
                             .arg(disk.totalBytes > 0 ? gb(disk.totalBytes) : QStringLiteral("N/A"),
                                  disk.busType.isEmpty() ? QStringLiteral("N/A") : disk.busType,
-                                 QStringLiteral("%1 · %2").arg(mediaText(disk.media), healthText(disk.health.state))));
+                                 mediaText(disk.media), temp, health));
     }
 
     for (const auto &volume : snapshot.volumes) {
         const QString spanned = volume.diskIndices.size() > 1
                                     ? QStringLiteral(" · spans %1 disks").arg(volume.diskIndices.size())
                                     : QString();
-        m_table->addRow(QStringLiteral("Volume %1").arg(volume.mountPoint),
+        m_table->addRow(QStringLiteral("Volume %1%2")
+                            .arg(volume.mountPoint,
+                                 volume.label.isEmpty() ? QString() : QStringLiteral(" · ") + volume.label),
                         QStringLiteral("%1 free of %2%3")
                             .arg(gb(volume.freeBytes), gb(volume.totalBytes), spanned));
     }
 
-    // 系统盘使用率：优先 C:，否则取第一个卷；跨盘卷不参与
-    const core::VolumeInfo *systemVolume = nullptr;
-    for (const auto &volume : snapshot.volumes) {
-        if (volume.diskIndices.size() > 1) {
-            continue;
-        }
-        if (systemVolume == nullptr) {
-            systemVolume = &volume;
-        }
-        if (volume.mountPoint.startsWith(QStringLiteral("C:"), Qt::CaseInsensitive)) {
-            systemVolume = &volume;
-            break;
-        }
-    }
-
-    if (systemVolume != nullptr && systemVolume->totalBytes > 0) {
-        const double used = static_cast<double>(systemVolume->totalBytes - systemVolume->freeBytes);
-        const double total = static_cast<double>(systemVolume->totalBytes);
-        m_a->setValue(core::Metric<double>::available(used / total * 100.0), QStringLiteral("%"), 0);
-    } else {
-        m_a->setValue(core::Metric<double>::unavailable(QStringLiteral("volume usage unavailable")), QString(), 0);
-    }
-
-    const core::PhysicalDiskInfo *firstDisk =
+    const core::PhysicalDiskInfo *primary =
         snapshot.physicalDisks.empty() ? nullptr : &snapshot.physicalDisks.front();
-    m_b->setValue(firstDisk != nullptr ? firstDisk->readBytesPerSec
-                                       : core::Metric<double>::unavailable(QStringLiteral("no disk")),
-                  QStringLiteral("MB/s"), 1);
-    m_c->setValue(firstDisk != nullptr ? firstDisk->writeBytesPerSec
-                                       : core::Metric<double>::unavailable(QStringLiteral("no disk")),
-                  QStringLiteral("MB/s"), 1);
-    m_d->setValue(core::Metric<double>::available(static_cast<double>(snapshot.physicalDisks.size())), QString(), 0);
+
+    if (primary != nullptr) {
+        m_a->setValue(primary->temperatureC, QStringLiteral("°C"), 0, primary->temperatureSampledAtMs);
+        m_b->setValue(asMegabytes(primary->readBytesPerSec), QStringLiteral("MB/s"), 1);
+        m_c->setValue(asMegabytes(primary->writeBytesPerSec), QStringLiteral("MB/s"), 1);
+        m_d->setText(primary->health.state == core::HealthState::Unknown
+                         ? QStringLiteral("N/A")
+                         : healthText(primary->health.state));
+    } else {
+        const core::Metric<double> missing = core::Metric<double>::unavailable(QStringLiteral("no disk"));
+        m_a->setValue(missing, QString(), 0);
+        m_b->setValue(missing, QString(), 0);
+        m_c->setValue(missing, QString(), 0);
+        m_d->setText(QStringLiteral("N/A"));
+    }
 }
 
 } // namespace pulse::ui

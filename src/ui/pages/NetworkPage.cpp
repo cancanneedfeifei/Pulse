@@ -1,4 +1,4 @@
-﻿#include "ui/pages/NetworkPage.h"
+#include "ui/pages/NetworkPage.h"
 
 #include <QHBoxLayout>
 #include <QVBoxLayout>
@@ -12,14 +12,20 @@
 
 namespace pulse::ui {
 namespace {
-QString rate(double bytesPerSecond)
+
+constexpr double kMb = 1024.0 * 1024.0;
+constexpr double kGb = 1024.0 * 1024.0 * 1024.0;
+
+QString mb(double bytesPerSec)
 {
-    return QStringLiteral("%1 MB/s").arg(QString::number(bytesPerSecond / (1024.0 * 1024.0), 'f', 1));
+    return QStringLiteral("%1 MB/s").arg(QString::number(bytesPerSec / kMb, 'f', 1));
 }
+
 QString gb(quint64 bytes)
 {
-    return QStringLiteral("%1 GB").arg(QString::number(static_cast<double>(bytes) / (1024.0 * 1024.0 * 1024.0), 'f', 1));
+    return QStringLiteral("%1 GB").arg(QString::number(static_cast<double>(bytes) / kGb, 'f', 2));
 }
+
 } // namespace
 
 NetworkPage::NetworkPage(QWidget *parent)
@@ -35,8 +41,8 @@ NetworkPage::NetworkPage(QWidget *parent)
 
     m_a = new MetricTile(QStringLiteral("DOWNLOAD"), this);
     m_b = new MetricTile(QStringLiteral("UPLOAD"), this);
-    m_c = new MetricTile(QStringLiteral("TOTAL RX"), this);
-    m_d = new MetricTile(QStringLiteral("TOTAL TX"), this);
+    m_c = new MetricTile(QStringLiteral("SESSION RX"), this);
+    m_d = new MetricTile(QStringLiteral("SESSION TX"), this);
     auto *row = new QHBoxLayout();
     row->setSpacing(32);
     row->addWidget(m_a);
@@ -52,7 +58,7 @@ NetworkPage::NetworkPage(QWidget *parent)
     m_chart->setMinimumHeight(180);
     outer->addWidget(m_chart);
 
-    auto *panel = new SectionPanel(QStringLiteral("ADAPTERS"), this);
+    auto *panel = new SectionPanel(QStringLiteral("ADAPTERS (physical only)"), this);
     m_table = new KeyValueTable(this);
     panel->setContent(m_table);
     outer->addWidget(panel);
@@ -62,32 +68,52 @@ NetworkPage::NetworkPage(QWidget *parent)
 void NetworkPage::setSnapshot(const core::SystemSnapshot &snapshot)
 {
     m_table->clear();
+
+    double rxSum = 0.0;
+    double txSum = 0.0;
+    quint64 rxSession = 0;
+    quint64 txSession = 0;
+    int withRates = 0;
+
     for (const auto &nic : snapshot.network) {
-        m_table->addRow(nic.name.isEmpty() ? QStringLiteral("Adapter") : nic.name,
-                        QStringLiteral("%1 · %2")
-                            .arg(nic.type.isEmpty() ? QStringLiteral("N/A") : nic.type,
-                                 nic.isUp ? QStringLiteral("Connected") : QStringLiteral("Disconnected")));
-    }
-    if (snapshot.network.empty()) {
-        m_table->addRow(QStringLiteral("Adapters"), QStringLiteral("N/A"));
+        const QString link = nic.linkSpeedBps > 0
+                                 ? QStringLiteral("%1 Gbps").arg(QString::number(static_cast<double>(nic.linkSpeedBps) / 1e9, 'f', 1))
+                                 : QStringLiteral("link N/A");
+        const QString rx = nic.rxBytesPerSec.value.has_value() ? mb(*nic.rxBytesPerSec.value) : QStringLiteral("N/A");
+        const QString tx = nic.txBytesPerSec.value.has_value() ? mb(*nic.txBytesPerSec.value) : QStringLiteral("N/A");
+        const QString session = QStringLiteral("Σ %1 / %2")
+                                    .arg(gb(nic.totalRxBytes.value.value_or(0)),
+                                         gb(nic.totalTxBytes.value.value_or(0)));
+
+        m_table->addRow(QStringLiteral("%1 · %2").arg(nic.name, nic.type),
+                        QStringLiteral("↓ %1 · ↑ %2 · %3 · %4").arg(rx, tx, session, link));
+
+        if (nic.rxBytesPerSec.value.has_value()) {
+            rxSum += *nic.rxBytesPerSec.value;
+            ++withRates;
+        }
+        if (nic.txBytesPerSec.value.has_value()) {
+            txSum += *nic.txBytesPerSec.value;
+        }
+        rxSession += nic.totalRxBytes.value.value_or(0);
+        txSession += nic.totalTxBytes.value.value_or(0);
     }
 
     if (snapshot.network.empty()) {
-        m_a->setValue(core::Metric<double>::unavailable(), QString(), 0);
-        m_b->setValue(core::Metric<double>::unavailable(), QString(), 0);
-        m_c->setValue(core::Metric<double>::unavailable(), QString(), 0);
-        m_d->setValue(core::Metric<double>::unavailable(), QString(), 0);
-        m_chart->setSeries({});
-        return;
+        m_table->addRow(QStringLiteral("Adapters"), QStringLiteral("no physical adapter up"));
     }
 
-    const auto &nic = snapshot.network.front();
-    m_a->setValue(nic.rxBytesPerSec.value.has_value() ? core::Metric<double>::available(*nic.rxBytesPerSec.value / (1024.0 * 1024.0)) : core::Metric<double>::unavailable(), QStringLiteral("MB/s"), 1);
-    m_b->setValue(nic.txBytesPerSec.value.has_value() ? core::Metric<double>::available(*nic.txBytesPerSec.value / (1024.0 * 1024.0)) : core::Metric<double>::unavailable(), QStringLiteral("MB/s"), 1);
-    m_c->setValue(core::Metric<double>::unavailable(), QString(), 0);
-    m_d->setValue(core::Metric<double>::unavailable(), QString(), 0);
-    Q_UNUSED(rate);
-    Q_UNUSED(gb);
+    if (withRates > 0) {
+        m_a->setValue(core::Metric<double>::available(rxSum / kMb), QStringLiteral("MB/s"), 1);
+        m_b->setValue(core::Metric<double>::available(txSum / kMb), QStringLiteral("MB/s"), 1);
+    } else {
+        m_a->setValue(core::Metric<double>::unavailable(QStringLiteral("no rate yet (first sample)")), QString(), 0);
+        m_b->setValue(core::Metric<double>::unavailable(QStringLiteral("no rate yet (first sample)")), QString(), 0);
+    }
+
+    m_c->setValue(core::Metric<double>::available(static_cast<double>(rxSession) / kGb), QStringLiteral("GB"), 2);
+    m_d->setValue(core::Metric<double>::available(static_cast<double>(txSession) / kGb), QStringLiteral("GB"), 2);
+    m_chart->setSeries({});
 }
 
 } // namespace pulse::ui

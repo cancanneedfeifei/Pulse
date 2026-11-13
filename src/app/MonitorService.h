@@ -12,6 +12,8 @@ namespace pulse::core {
 class ICpuProvider;
 class IMemoryProvider;
 class IGpuProvider;
+class IStorageProvider;
+class INetworkProvider;
 } // namespace pulse::core
 
 namespace pulse::app {
@@ -28,6 +30,8 @@ public:
     MonitorService(std::unique_ptr<core::ICpuProvider> cpuProvider,
                    std::unique_ptr<core::IMemoryProvider> memoryProvider,
                    std::unique_ptr<core::IGpuProvider> gpuProvider,
+                   std::unique_ptr<core::IStorageProvider> storageProvider,
+                   std::unique_ptr<core::INetworkProvider> networkProvider,
                    QObject *parent = nullptr);
     ~MonitorService() override;
 

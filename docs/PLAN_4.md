@@ -392,3 +392,22 @@ Throttled (5s) | last sampled 14:03:22
 | T5 | SATA 路径与失败原因（本机不可验证，标注） | 分支覆盖 + 文档标注 |
 | T6 | `NetworkProvider` + 会话累计 | 速率与累计正确 |
 | T7 | UI：Storage/Network 页 + Overview 聚合 + Stale 标记 | 真机截图 + 对照 |
+---
+
+## 16. 执行状态（T1–T7 已完成）
+
+| Task | 结果 |
+|---|---|
+| T1 | ✅ 删除 `StorageInfo`，新增 `PhysicalDiskInfo`/`VolumeInfo`/`DiskHealth`/`MediaKind`；`Metric::isFresh()` 落地 |
+| T2 | ✅ `StorageParsing` 纯函数 + 6 个单测（SMART 解析、Kelvin 换算、CW→HealthState、PDH 实例名） |
+| T3 | ✅ `StorageProvider`：盘枚举、型号、SeekPenalty、容量、卷映射、PDH 读写 |
+| T4 | ✅ NVMe 温度（实测 45–50 °C）与健康（cw=0x00 → Good）；4 s/15 s 节流产生 `Stale` + 真实采样时间 |
+| T5 | ✅ SATA 路径走 `SMART_RCV_DRIVE_DATA`，失败带原因码（本机无 SATA，未实机验证） |
+| T6 | ✅ `NetworkProvider`：`GetAdaptersAddresses` + PDH 速率积分；会话累计按 `速率 × 间隔` |
+| T7 | ✅ Storage/Network 页与 Overview 聚合接线；`MetricTile` 增加 Stale 小圆点 + tooltip |
+
+实现偏差（相对 v4 计划）：
+
+1. **`GetIfTable2` 在 MinGW 13 头文件中不可用**（实测编译失败），改用 `GetAdaptersAddresses` 取适配器属性 + PDH 取速率；会话累计改为"速率 × 间隔"积分（与决策 4 的表述一致）。
+2. **"物理网卡"判定**：因无法取得 `MIB_IF_ROW2.InterfaceAndOperStatusFlags.HardwareInterface`，改为"有 PDH 计数器 + 类型 ∈ {6, 71} + Up"；实测可排除 VMware / Radmin 等虚拟适配器（它们没有对应 PDH 实例）。
+3. **虚拟网卡不再出现在详情页**（v4 曾允许"标灰展示"），因为它们连 PDH 计数器都没有，无法给出速率。

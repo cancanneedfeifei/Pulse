@@ -636,3 +636,20 @@ public:
 - 产品定位与页面信息架构 → [PROJECT.md](PROJECT.md)
 - 可验收的需求条目（FR / DA / UI / NF）→ [REQUIREMENTS.md](REQUIREMENTS.md)
 - Phase 路线、阶段门禁、工具链与构建命令 → [DEVELOPMENT.md](DEVELOPMENT.md)
+---
+
+## 附录 C：Phase 4 数据源实现（Storage & Network）
+
+| 数据 | 实现 |
+|---|---|
+| 磁盘枚举 / 型号 / 总线 | `\\.\PhysicalDriveN` + `IOCTL_STORAGE_QUERY_PROPERTY`(`StorageDeviceProperty`) |
+| 介质类型 | `StorageDeviceSeekPenaltyProperty`（1=HDD，0=SSD） |
+| 容量 | `IOCTL_DISK_GET_LENGTH_INFO`，被拒时回退 `IOCTL_DISK_GET_DRIVE_GEOMETRY_EX` |
+| 卷 / 归属 | `GetLogicalDrives` + `GetDiskFreeSpaceEx` + `IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS` |
+| 温度 / 健康 | NVMe `StorageDeviceProtocolSpecificProperty`（SMART log 0x02）→ 温度 + Critical Warning |
+| 读写速度 | PDH `\PhysicalDisk(<index> ...)\Disk Read|Write Bytes/sec` |
+| 网络适配器 | `GetAdaptersAddresses`（类型 6/71 且 Up） |
+| 网络速率 | PDH `\Network Interface(<desc>)\Bytes Received|Sent/sec` |
+| 会话累计 | `速率 × 采样间隔` 积分（`NetworkAccumulator`，纯函数可单测） |
+
+**降级**：SMART 不可读（SATA 未提权 / 设备不支持）→ 温度与健康 `N/A`，`detail` 记录 `AccessDenied`/`Unsupported` 等；网络无计数器 → 该适配器不展示。

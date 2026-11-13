@@ -120,3 +120,8 @@ QScrollBar::handle:vertical {
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
     height: 0;
 }
+
+#staleDot {
+    color: @secondaryText;
+    font-size: 10px;
+}

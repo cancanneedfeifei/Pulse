@@ -7,6 +7,8 @@
 #include "hardware/NvmlBackend.h"
 #include "platform/win/CpuProvider.h"
 #include "platform/win/GpuProvider.h"
+#include "platform/win/NetworkProvider.h"
+#include "platform/win/StorageProvider.h"
 #include "platform/win/MemoryProvider.h"
 #include "ui/mainwindow/MainWindow.h"
 #include "ui/theme/Theme.h"
@@ -27,7 +29,9 @@ int main(int argc, char *argv[])
     auto *service = new pulse::app::MonitorService(
         std::make_unique<pulse::platform::CpuProvider>(),
         std::make_unique<pulse::platform::MemoryProvider>(),
-        std::make_unique<pulse::platform::GpuProvider>(vendorBackend), &app);
+        std::make_unique<pulse::platform::GpuProvider>(vendorBackend),
+        std::make_unique<pulse::platform::StorageProvider>(),
+        std::make_unique<pulse::platform::NetworkProvider>(), &app);
 
     QObject::connect(service, &pulse::app::MonitorService::snapshotReady,
                      store, &pulse::core::SnapshotStore::append);

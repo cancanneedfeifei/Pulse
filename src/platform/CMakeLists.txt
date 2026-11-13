@@ -19,6 +19,10 @@ add_library(pulse_platform STATIC
     win/StorageParsing.cpp
     win/StorageProvider.h
     win/StorageProvider.cpp
+    win/NetworkAccumulator.h
+    win/NetworkAccumulator.cpp
+    win/NetworkProvider.h
+    win/NetworkProvider.cpp
 )
 
 target_include_directories(pulse_platform PUBLIC ${PROJECT_SOURCE_DIR}/src)
@@ -31,5 +35,6 @@ target_link_libraries(pulse_platform
         pulse_compile_options
         pdh
         advapi32
+        iphlpapi
         dxgi
 )

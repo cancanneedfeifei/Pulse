@@ -7,6 +7,8 @@
 #include "core/model/SystemSnapshot.h"
 #include "core/provider/ICpuProvider.h"
 #include "core/provider/IGpuProvider.h"
+#include "core/provider/INetworkProvider.h"
+#include "core/provider/IStorageProvider.h"
 #include "core/provider/IMemoryProvider.h"
 
 namespace {
@@ -81,7 +83,7 @@ void TestMonitorService::startEmitsSnapshots()
 {
     auto *cpu = new FakeCpuProvider();
     pulse::app::MonitorService service(std::unique_ptr<pulse::core::ICpuProvider>(cpu),
-                                       std::make_unique<FakeMemoryProvider>(), std::unique_ptr<pulse::core::IGpuProvider>());
+                                       std::make_unique<FakeMemoryProvider>(), std::unique_ptr<pulse::core::IGpuProvider>(), std::unique_ptr<pulse::core::IStorageProvider>(), std::unique_ptr<pulse::core::INetworkProvider>());
     service.setIntervalMs(100);
 
     QSignalSpy spy(&service, &pulse::app::MonitorService::snapshotReady);
@@ -107,7 +109,7 @@ void TestMonitorService::startEmitsSnapshots()
 void TestMonitorService::stopIsIdempotent()
 {
     pulse::app::MonitorService service(std::make_unique<FakeCpuProvider>(),
-                                       std::make_unique<FakeMemoryProvider>(), std::unique_ptr<pulse::core::IGpuProvider>());
+                                       std::make_unique<FakeMemoryProvider>(), std::unique_ptr<pulse::core::IGpuProvider>(), std::unique_ptr<pulse::core::IStorageProvider>(), std::unique_ptr<pulse::core::INetworkProvider>());
     service.stop();
     service.stop();
     service.start();
@@ -119,7 +121,7 @@ void TestMonitorService::stopIsIdempotent()
 void TestMonitorService::intervalIsStored()
 {
     pulse::app::MonitorService service(std::make_unique<FakeCpuProvider>(),
-                                       std::make_unique<FakeMemoryProvider>(), std::unique_ptr<pulse::core::IGpuProvider>());
+                                       std::make_unique<FakeMemoryProvider>(), std::unique_ptr<pulse::core::IGpuProvider>(), std::unique_ptr<pulse::core::IStorageProvider>(), std::unique_ptr<pulse::core::INetworkProvider>());
     QCOMPARE(service.intervalMs(), 1000);
     service.setIntervalMs(2000);
     QCOMPARE(service.intervalMs(), 2000);
@@ -128,7 +130,7 @@ void TestMonitorService::intervalIsStored()
 void TestMonitorService::failingProviderEmitsFailure()
 {
     pulse::app::MonitorService service(std::make_unique<FakeCpuProvider>(false),
-                                       std::make_unique<FakeMemoryProvider>(), std::unique_ptr<pulse::core::IGpuProvider>());
+                                       std::make_unique<FakeMemoryProvider>(), std::unique_ptr<pulse::core::IGpuProvider>(), std::unique_ptr<pulse::core::IStorageProvider>(), std::unique_ptr<pulse::core::INetworkProvider>());
     QSignalSpy spy(&service, &pulse::app::MonitorService::samplingFailed);
     service.start();
     QTRY_COMPARE_WITH_TIMEOUT(spy.count(), 1, 5000);

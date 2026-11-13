@@ -13,6 +13,8 @@ namespace pulse::core {
 class ICpuProvider;
 class IMemoryProvider;
 class IGpuProvider;
+class IStorageProvider;
+class INetworkProvider;
 } // namespace pulse::core
 
 namespace pulse::app {
@@ -26,6 +28,8 @@ public:
     SamplerWorker(std::unique_ptr<core::ICpuProvider> cpuProvider,
                   std::unique_ptr<core::IMemoryProvider> memoryProvider,
                   std::unique_ptr<core::IGpuProvider> gpuProvider,
+                  std::unique_ptr<core::IStorageProvider> storageProvider,
+                  std::unique_ptr<core::INetworkProvider> networkProvider,
                   QObject *parent = nullptr);
     ~SamplerWorker() override;
 
@@ -44,6 +48,8 @@ private:
     std::unique_ptr<core::ICpuProvider> m_cpuProvider;
     std::unique_ptr<core::IMemoryProvider> m_memoryProvider;
     std::unique_ptr<core::IGpuProvider> m_gpuProvider;
+    std::unique_ptr<core::IStorageProvider> m_storageProvider;
+    std::unique_ptr<core::INetworkProvider> m_networkProvider;
     QTimer *m_timer = nullptr;
     bool m_ready = false;
     QString m_initError;

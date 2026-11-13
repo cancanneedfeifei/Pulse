@@ -31,7 +31,7 @@
 | 框架 | Qt 6.12.0（Qt Widgets + QSS + QPainter） |
 | 构建 | CMake 3.30.5 + Ninja 1.12.1 |
 | 编译器 | MinGW-w64 GCC 13.1.0 |
-| 当前阶段 | **Phase 4 设计定稿（`docs/PLAN_4.md` v4），等待批准后编码**；Phase 3（CPU / Memory / GPU）已完成 |
+| 当前阶段 | **Phase 4（Storage & Network）已完成实现，待验收**；Phase 3（CPU / Memory / GPU）已完成 |
 
 产品范围与阶段计划见 [docs/PROJECT.md](docs/PROJECT.md)，架构细节见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)，环境与构建细节见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
 
