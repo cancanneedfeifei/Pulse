@@ -16,6 +16,27 @@ QString gb(quint64 bytes)
 {
     return QStringLiteral("%1 GB").arg(QString::number(static_cast<double>(bytes) / (1024.0 * 1024.0 * 1024.0), 'f', 0));
 }
+
+QString mediaText(core::MediaKind media)
+{
+    switch (media) {
+    case core::MediaKind::Ssd: return QStringLiteral("SSD");
+    case core::MediaKind::Hdd: return QStringLiteral("HDD");
+    case core::MediaKind::Unknown: break;
+    }
+    return QStringLiteral("Unknown");
+}
+
+QString healthText(core::HealthState state)
+{
+    switch (state) {
+    case core::HealthState::Good: return QStringLiteral("Healthy");
+    case core::HealthState::Warning: return QStringLiteral("Warning");
+    case core::HealthState::Critical: return QStringLiteral("Critical");
+    case core::HealthState::Unknown: break;
+    }
+    return QStringLiteral("N/A");
+}
 } // namespace
 
 StoragePage::StoragePage(QWidget *parent)
@@ -58,33 +79,63 @@ StoragePage::StoragePage(QWidget *parent)
 void StoragePage::setSnapshot(const core::SystemSnapshot &snapshot)
 {
     m_table->clear();
-    m_table->addRow(QStringLiteral("Count"), QString::number(snapshot.drives.size()));
+    m_table->addRow(QStringLiteral("Disks"), QString::number(snapshot.physicalDisks.size()));
+    m_table->addRow(QStringLiteral("Volumes"), QString::number(snapshot.volumes.size()));
 
-    double totalUsed = 0.0;
-    double totalSize = 0.0;
-    for (const auto &drive : snapshot.drives) {
-        if (drive.usedBytes.value.has_value()) {
-            totalUsed += static_cast<double>(*drive.usedBytes.value);
-        }
-        if (drive.totalBytes.value.has_value()) {
-            totalSize += static_cast<double>(*drive.totalBytes.value);
-        }
-        m_table->addRow(drive.model.isEmpty() ? QStringLiteral("Drive") : drive.model,
-                        QStringLiteral("%1 / %2 · %3")
-                            .arg(drive.usedBytes.value.has_value() ? gb(*drive.usedBytes.value) : QStringLiteral("N/A"),
-                                 drive.totalBytes.value.has_value() ? gb(*drive.totalBytes.value) : QStringLiteral("N/A"),
-                                 drive.mediaType.isEmpty() ? QStringLiteral("N/A") : drive.mediaType));
+    for (const auto &disk : snapshot.physicalDisks) {
+        const QString temp = disk.temperatureC.value.has_value()
+                                 ? QStringLiteral("%1 °C").arg(QString::number(*disk.temperatureC.value, 'f', 0))
+                                 : QStringLiteral("temp N/A");
+        m_table->addRow(QStringLiteral("Disk %1 · %2")
+                            .arg(disk.index)
+                            .arg(disk.model.isEmpty() ? QStringLiteral("Unknown") : disk.model),
+                        QStringLiteral("%1 · %2 · %3")
+                            .arg(disk.totalBytes > 0 ? gb(disk.totalBytes) : QStringLiteral("N/A"),
+                                 disk.busType.isEmpty() ? QStringLiteral("N/A") : disk.busType,
+                                 QStringLiteral("%1 · %2").arg(mediaText(disk.media), healthText(disk.health.state))));
     }
 
-    if (totalSize > 0.0) {
-        m_a->setValue(core::Metric<double>::available(totalUsed / totalSize * 100.0), QStringLiteral("%"), 0);
+    for (const auto &volume : snapshot.volumes) {
+        const QString spanned = volume.diskIndices.size() > 1
+                                    ? QStringLiteral(" · spans %1 disks").arg(volume.diskIndices.size())
+                                    : QString();
+        m_table->addRow(QStringLiteral("Volume %1").arg(volume.mountPoint),
+                        QStringLiteral("%1 free of %2%3")
+                            .arg(gb(volume.freeBytes), gb(volume.totalBytes), spanned));
+    }
+
+    // 系统盘使用率：优先 C:，否则取第一个卷；跨盘卷不参与
+    const core::VolumeInfo *systemVolume = nullptr;
+    for (const auto &volume : snapshot.volumes) {
+        if (volume.diskIndices.size() > 1) {
+            continue;
+        }
+        if (systemVolume == nullptr) {
+            systemVolume = &volume;
+        }
+        if (volume.mountPoint.startsWith(QStringLiteral("C:"), Qt::CaseInsensitive)) {
+            systemVolume = &volume;
+            break;
+        }
+    }
+
+    if (systemVolume != nullptr && systemVolume->totalBytes > 0) {
+        const double used = static_cast<double>(systemVolume->totalBytes - systemVolume->freeBytes);
+        const double total = static_cast<double>(systemVolume->totalBytes);
+        m_a->setValue(core::Metric<double>::available(used / total * 100.0), QStringLiteral("%"), 0);
     } else {
-        m_a->setValue(core::Metric<double>::unavailable(), QString(), 0);
+        m_a->setValue(core::Metric<double>::unavailable(QStringLiteral("volume usage unavailable")), QString(), 0);
     }
 
-    m_b->setValue(snapshot.drives.empty() ? core::Metric<double>::unavailable() : snapshot.drives.front().readBytesPerSec, QStringLiteral("MB/s"), 1);
-    m_c->setValue(snapshot.drives.empty() ? core::Metric<double>::unavailable() : snapshot.drives.front().writeBytesPerSec, QStringLiteral("MB/s"), 1);
-    m_d->setValue(core::Metric<double>::available(static_cast<double>(snapshot.drives.size())), QString(), 0);
+    const core::PhysicalDiskInfo *firstDisk =
+        snapshot.physicalDisks.empty() ? nullptr : &snapshot.physicalDisks.front();
+    m_b->setValue(firstDisk != nullptr ? firstDisk->readBytesPerSec
+                                       : core::Metric<double>::unavailable(QStringLiteral("no disk")),
+                  QStringLiteral("MB/s"), 1);
+    m_c->setValue(firstDisk != nullptr ? firstDisk->writeBytesPerSec
+                                       : core::Metric<double>::unavailable(QStringLiteral("no disk")),
+                  QStringLiteral("MB/s"), 1);
+    m_d->setValue(core::Metric<double>::available(static_cast<double>(snapshot.physicalDisks.size())), QString(), 0);
 }
 
 } // namespace pulse::ui

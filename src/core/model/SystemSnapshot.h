@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include <vector>
 
@@ -44,18 +44,45 @@ struct MemoryInfo {
     Metric<quint64> cachedBytes;
 };
 
-struct StorageInfo {
+/// 介质类型：SSD / HDD / 无法判定。
+enum class MediaKind { Unknown, Ssd, Hdd };
+
+/// 硬盘健康状态（语义化，非百分比）。
+enum class HealthState { Unknown, Good, Warning, Critical };
+
+/// 健康状态 + 原始告警字节（便于诊断与回归）。
+struct DiskHealth {
+    HealthState state = HealthState::Unknown;
+    quint8 rawCriticalWarning = 0;
+    quint8 percentageUsed = 0;
+    QString detail;
+};
+
+/// 一块物理磁盘。温度/健康/读写速度只在这里统计一次。
+struct PhysicalDiskInfo {
+    int index = 0;                 ///< PhysicalDriveN 的 N
     QString model;
-    QString busType;
-    QString mediaType;
-    bool isSystemDrive = false;
-    Metric<quint64> totalBytes;
-    Metric<quint64> usedBytes;
-    Metric<quint64> freeBytes;
+    QString busType;               ///< 展示用：NVMe / SATA / USB / RAID
+    MediaKind media = MediaKind::Unknown;
+    quint64 totalBytes = 0;
+
+    Metric<double> temperatureC;
+    qint64 temperatureSampledAtMs = 0;   ///< 上次**成功**采样时间（epoch ms，0=从未）
+
+    DiskHealth health;
+    qint64 healthSampledAtMs = 0;        ///< 上次**成功**采样时间
+
     Metric<double> readBytesPerSec;
     Metric<double> writeBytesPerSec;
-    Metric<double> temperatureC;
-    Metric<double> healthPercent;
+};
+
+/// 一个逻辑卷。跨盘卷只存一份，通过 diskIndices 表达归属。
+struct VolumeInfo {
+    QString mountPoint;            ///< "C:\"
+    QString label;
+    quint64 totalBytes = 0;
+    quint64 freeBytes = 0;
+    std::vector<int> diskIndices;  ///< 落在哪些物理盘（可能多于一个）
 };
 
 struct NetworkInfo {
@@ -65,8 +92,8 @@ struct NetworkInfo {
     quint64 linkSpeedBps = 0;
     Metric<double> rxBytesPerSec;
     Metric<double> txBytesPerSec;
-    Metric<quint64> totalRxBytes;
-    Metric<quint64> totalTxBytes;
+    Metric<quint64> totalRxBytes;   ///< 本程序会话累计
+    Metric<quint64> totalTxBytes;   ///< 本程序会话累计
 };
 
 enum class ChargeState { Unknown, Charging, Discharging, Full, NotCharging };
@@ -87,7 +114,8 @@ struct SystemSnapshot {
     CpuInfo cpu;
     std::vector<GpuInfo> gpus;
     MemoryInfo memory;
-    std::vector<StorageInfo> drives;
+    std::vector<PhysicalDiskInfo> physicalDisks;
+    std::vector<VolumeInfo> volumes;
     std::vector<NetworkInfo> network;
     PowerInfo power;
 };

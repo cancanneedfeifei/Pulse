@@ -152,18 +152,48 @@ void OverviewPage::setSnapshot(const core::SystemSnapshot &snapshot)
         m_network->setSpark({});
     }
 
-    // STORAGE
-    if (!snapshot.drives.empty()) {
-        const auto &drive = snapshot.drives.front();
-        if (drive.usedBytes.value.has_value() && drive.totalBytes.value.has_value()) {
-            const double used = static_cast<double>(*drive.usedBytes.value) / (1024.0 * 1024.0 * 1024.0);
-            const double total = static_cast<double>(*drive.totalBytes.value) / (1024.0 * 1024.0 * 1024.0);
-            m_storage->setPrimary(Metric<double>::available(used),
-                                  QStringLiteral("/ %1 GB").arg(QString::number(total, 'f', 0)), 0);
-            if (total > 0.0) {
-                m_storage->setSecondaryMeter(Metric<double>::available(used / total * 100.0));
-            }
+    // STORAGE：总容量按物理盘合计；已用只计完全归属单盘的卷；存在跨盘卷 → 已用 N/A
+    quint64 diskTotalBytes = 0;
+    bool hasDiskTotal = false;
+    for (const auto &disk : snapshot.physicalDisks) {
+        if (disk.totalBytes > 0) {
+            diskTotalBytes += disk.totalBytes;
+            hasDiskTotal = true;
         }
+    }
+
+    bool hasSpannedVolume = false;
+    quint64 usedBytes = 0;
+    for (const auto &volume : snapshot.volumes) {
+        if (volume.diskIndices.size() > 1) {
+            hasSpannedVolume = true;
+            continue;
+        }
+        if (volume.totalBytes > 0) {
+            usedBytes += volume.totalBytes - qMin(volume.freeBytes, volume.totalBytes);
+        }
+    }
+
+    if (hasDiskTotal && !hasSpannedVolume) {
+        const double used = static_cast<double>(usedBytes) / (1024.0 * 1024.0 * 1024.0);
+        const double total = static_cast<double>(diskTotalBytes) / (1024.0 * 1024.0 * 1024.0);
+        m_storage->setPrimary(Metric<double>::available(used),
+                              QStringLiteral("/ %1 GB").arg(QString::number(total, 'f', 0)), 0);
+        m_storage->setSecondaryMeterVisible(true);
+        if (total > 0.0) {
+            m_storage->setSecondaryMeter(Metric<double>::available(used / total * 100.0));
+        }
+        m_storage->setSecondaryText(QString());
+    } else if (hasDiskTotal) {
+        m_storage->setPrimary(Metric<double>::unavailable(
+                                  QStringLiteral("spanned volume: complete used capacity unknown")), QString(), 0);
+        m_storage->setSecondaryMeterVisible(false);
+        m_storage->setSecondaryText(QStringLiteral("Total %1 GB")
+                                        .arg(QString::number(static_cast<double>(diskTotalBytes) / (1024.0 * 1024.0 * 1024.0), 'f', 0)));
+    } else {
+        m_storage->setPrimary(Metric<double>::unavailable(QStringLiteral("no disk capacity")), QString(), 0);
+        m_storage->setSecondaryMeterVisible(false);
+        m_storage->setSecondaryText(QString());
     }
 
     // POWER

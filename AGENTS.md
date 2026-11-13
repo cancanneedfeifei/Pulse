@@ -31,7 +31,7 @@
 | 框架 | Qt 6.12.0（Qt Widgets + QSS + QPainter） |
 | 构建 | CMake 3.30.5 + Ninja 1.12.1 |
 | 编译器 | MinGW-w64 GCC 13.1.0 |
-| 当前阶段 | **Phase 4 规划评审中**：Storage & Network 调研与计划已完成（`docs/PLAN_4.md` v2），**尚未开始编码**；Phase 3（CPU / Memory / GPU）已完成 |
+| 当前阶段 | **Phase 4 设计定稿（`docs/PLAN_4.md` v4），等待批准后编码**；Phase 3（CPU / Memory / GPU）已完成 |
 
 产品范围与阶段计划见 [docs/PROJECT.md](docs/PROJECT.md)，架构细节见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)，环境与构建细节见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
 
@@ -368,6 +368,4 @@ CMake 目标：`pulse_core`、`pulse_platform`、`pulse_hardware`、`pulse_ui`�
 4. 仅英文 UI 文案 + `tr()`，中文界面留待翻译阶段。
 5. 默认非管理员运行，需要提权的传感器显示 `Unavailable`（不弹 UAC）。
 6. Windows 10 最低支持版本定为 19041（2004）。
-7. Overview 的 Storage 容量口径：物理盘合计 / 仅系统盘 / 全部逻辑分区（当前倾向"物理盘合计"）。
-8. Overview 的 Network 口径：全部活动网卡合计 / 仅主网卡（当前倾向"全部活动网卡合计"，详情页再拆分）。
-9. 是否补充 `danger` / `warning` 状态色与独立 `grid` token（当前未提供，禁止自行发明）。
+7. 是否补充 `danger` / `warning` 状态色与独立 `grid` token（当前未提供，禁止自行发明）。

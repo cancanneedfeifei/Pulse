@@ -24,7 +24,11 @@ struct Metric {
     DataStatus status = DataStatus::Loading;
     QString detail;
 
+    /// 是否有值（历史行为，保持不变）。
     bool isAvailable() const noexcept { return value.has_value(); }
+
+    /// 本轮是否采到了新数据；Stale（节流复用旧值）返回 false。
+    bool isFresh() const noexcept { return status == DataStatus::Available; }
 
     static Metric available(T v)
     {
