@@ -15,6 +15,10 @@ add_library(pulse_platform STATIC
     win/GpuPdhSource.cpp
     win/GpuProvider.h
     win/GpuProvider.cpp
+    win/StorageParsing.h
+    win/StorageParsing.cpp
+    win/StorageProvider.h
+    win/StorageProvider.cpp
 )
 
 target_include_directories(pulse_platform PUBLIC ${PROJECT_SOURCE_DIR}/src)
