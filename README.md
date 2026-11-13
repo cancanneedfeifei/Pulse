@@ -33,7 +33,7 @@
 - 真实数据链路：MonitorService（专用采样线程）+ SnapshotStore（300 点环形缓存）+ CPU（PDH % Processor Utility / % Processor Performance）与 Memory（GlobalMemoryStatusEx）两个 provider。
 - 12 个 Qt Test 测试套件（含 provider 契约测试与采样线程测试），ctest 全绿。
 
-**尚未实现**：GPU / 存储 / 网络 / 电源的采集（Phase 3–5），这些卡片当前显示 `N/A`。CPU 温度无可靠通用来源（需内核驱动），按规则保持 `N/A` 而不是编造数值。
+**尚未实现**：电源（电池 / 充电状态 / 功率）采集，属 Phase 5。CPU 核心温度无可靠通用来源（需内核驱动），按规则保持 `N/A`；CPU 页面显示的是 ACPI 热区温度（已标注来源）。
 
 ### 后续计划（按阶段交付）
 

@@ -180,7 +180,7 @@ CMake 目标：`pulse_core`、`pulse_platform`、`pulse_hardware`、`pulse_ui`�
 
 ## 6. 统一数据模型与数据真实性（不可妥协）
 
-1. **统一数据模型**：`SystemSnapshot` 是一次系统状态快照，包含 `CpuInfo` / `GpuInfo` / `MemoryInfo` / `StorageInfo` / `NetworkInfo` / `PowerInfo`。Overview 与详情页读取**同一份**快照，禁止各自采集、各自缓存。
+1. **统一数据模型**：`SystemSnapshot` 是一次系统状态快照，包含 `CpuInfo` / `GpuInfo` / `MemoryInfo` / `PhysicalDiskInfo` + `VolumeInfo`（物理盘与逻辑卷分开）/ `NetworkInfo` / `PowerInfo`。Overview 与详情页读取**同一份**快照，禁止各自采集、各自缓存。
 2. **状态五态**：每个指标是 `Metric<T>`（`std::optional<T> value` + `DataStatus`），状态只有 `Loading` / `Available` / `Unavailable` / `Error` / `Stale` 五种。
 3. **N/A 规则**：非 `Available` 一律显示 `N/A`，不可省略、不可留空、不可显示 `0`；悬停给出原因（硬件不存在 / 传感器不支持 / 需要管理员 / 采集失败 / 数据过期）。`Stale` 可保留最后有效值，但必须标注过期。
 4. **图表断线**：历史曲线遇到空值断开，不得插值伪造。

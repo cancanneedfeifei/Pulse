@@ -96,7 +96,7 @@ Pulse/
 │   ├── core/
 │   │   ├── model/
 │   │   │   ├── DataStatus.h           # DataStatus 五态 + Metric<T>
-│   │   │   ├── HardwareInfo.h         # CpuInfo/GpuInfo/MemoryInfo/StorageInfo/...
+│   │   │   ├── SystemSnapshot.h       # CpuInfo/GpuInfo/MemoryInfo/PhysicalDiskInfo/VolumeInfo/...
 │   │   │   └── SystemSnapshot.h       # 一次完整的系统状态快照
 │   │   ├── provider/
 │   │   │   ├── ICpuProvider.h         # 各域采集接口（纯虚）
@@ -301,18 +301,36 @@ struct MemoryInfo {
     Metric<quint64> cachedBytes;                // 可选补充（需未文档化 API）
 };
 
-struct StorageInfo {
+enum class MediaKind { Unknown, Ssd, Hdd };
+enum class HealthState { Unknown, Good, Warning, Critical };
+
+struct DiskHealth {
+    HealthState state = HealthState::Unknown;
+    quint8 rawCriticalWarning = 0;              // 保留原始告警字节
+    quint8 percentageUsed = 0;                  // 磨损信息（仅展示）
+    QString detail;
+};
+
+struct PhysicalDiskInfo {                        // 温度/健康/读写只按物理盘统计一次
+    int index = 0;                              // PhysicalDriveN
     QString model;
-    QString busType;                            // NVMe / SATA / USB ...
-    QString mediaType;                          // SSD / HDD / Unknown
-    bool isSystemDrive = false;
-    Metric<quint64> totalBytes;
-    Metric<quint64> usedBytes;
-    Metric<quint64> freeBytes;
-    Metric<double>  readBytesPerSec;
-    Metric<double>  writeBytesPerSec;
-    Metric<double>  temperatureC;               // 多数需管理员/驱动
-    Metric<double>  healthPercent;              // SMART 健康度（支持时）
+    QString busType;                            // NVMe / SATA / USB / RAID
+    MediaKind media = MediaKind::Unknown;
+    quint64 totalBytes = 0;
+    Metric<double> temperatureC;
+    qint64 temperatureSampledAtMs = 0;          // 上次成功采样（Stale 时 tooltip 用）
+    DiskHealth health;
+    qint64 healthSampledAtMs = 0;
+    Metric<double> readBytesPerSec;
+    Metric<double> writeBytesPerSec;
+};
+
+struct VolumeInfo {                              // 跨盘卷只存一份
+    QString mountPoint;                         // "C:\"
+    QString label;
+    quint64 totalBytes = 0;
+    quint64 freeBytes = 0;
+    std::vector<int> diskIndices;               // 归属的物理盘（可能多个）
 };
 
 struct NetworkInfo {
@@ -343,7 +361,8 @@ struct SystemSnapshot {
     CpuInfo cpu;
     std::vector<GpuInfo> gpus;                  // 多 GPU；主 GPU 标 isPrimary
     MemoryInfo memory;
-    std::vector<StorageInfo> drives;            // 物理盘列表
+    std::vector<PhysicalDiskInfo> physicalDisks;  // 物理盘列表
+    std::vector<VolumeInfo> volumes;             // 逻辑卷列表（与物理盘解耦）
     std::vector<NetworkInfo> network;           // 网卡列表
     PowerInfo power;
 };
