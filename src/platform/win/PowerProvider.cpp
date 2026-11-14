@@ -22,11 +22,6 @@ const GUID kGUID_DEVINTERFACE_BATTERY =
 constexpr qint64 kInfoIntervalMs = 30000;   // 容量/健康 30 s
 constexpr DWORD kNoBatteryFlag = 128;
 
-QString formatTime(qint64 epochMs)
-{
-    return QDateTime::fromMSecsSinceEpoch(epochMs).toString(QStringLiteral("HH:mm:ss"));
-}
-
 struct BatterySlot {
     QString path;
     HANDLE handle = INVALID_HANDLE_VALUE;
@@ -37,7 +32,9 @@ struct BatterySlot {
     quint64 fullChargedMWh = 0;
     quint64 cycleCount = 0;
     quint32 capabilities = 0;
-    qint64 infoSampledAtMs = 0;
+    qint64 infoSampledAtMs = 0;   // 最后一次成功
+    qint64 infoAttemptedAtMs = 0; // 最后一次尝试（含失败）
+    int lastInfoError = 0;
 
     long capacityMWh = 0;
     long voltageMv = 0;
@@ -74,6 +71,13 @@ QString PowerProvider::name() const
 
 bool PowerProvider::initialize(QString *)
 {
+    // D3：重复初始化时先释放旧句柄，避免泄漏
+    for (auto &slot : m_impl->batteries) {
+        if (slot.handle != INVALID_HANDLE_VALUE) {
+            ::CloseHandle(slot.handle);
+            slot.handle = INVALID_HANDLE_VALUE;
+        }
+    }
     m_impl->batteries.clear();
 
     HDEVINFO deviceInfo = ::SetupDiGetClassDevsW(&kGUID_DEVINTERFACE_BATTERY, nullptr, nullptr,
@@ -139,6 +143,9 @@ void PowerProvider::sample(core::PowerInfo &out)
     bool infoComplete = true;
     bool anyInfo = false;
     qint64 oldestInfoMs = 0;
+    qint64 oldestAttemptMs = 0;
+    int infoError = 0;
+    bool anyInfoAttempted = false;
 
     for (auto &slot : m_impl->batteries) {
         if (slot.handle == INVALID_HANDLE_VALUE) {
@@ -165,7 +172,20 @@ void PowerProvider::sample(core::PowerInfo &out)
         }
 
         // --- 容量 / 健康（30 s 节流）---
-        const bool infoDue = !slot.hasInfo || (now - slot.infoSampledAtMs) >= kInfoIntervalMs;
+        BatteryInfoState infoState;
+        infoState.hasValue = slot.hasInfo;
+        infoState.designedMWh = slot.designedMWh;
+        infoState.fullChargedMWh = slot.fullChargedMWh;
+        infoState.cycleCount = slot.cycleCount;
+        infoState.lastAttemptMs = slot.infoAttemptedAtMs;
+        infoState.lastSuccessMs = slot.infoSampledAtMs;
+        infoState.lastError = slot.lastInfoError;
+
+        const bool infoDue = isInfoQueryDue(infoState, now, kInfoIntervalMs);
+        if (infoDue) {
+            anyInfoAttempted = true;
+            slot.infoAttemptedAtMs = now;   // 每次实际尝试都记录（失败同样计入）
+        }
         if (infoDue) {
             BATTERY_QUERY_INFORMATION query{};
             query.BatteryTag = slot.tag;
@@ -195,8 +215,12 @@ void PowerProvider::sample(core::PowerInfo &out)
                 slot.cycleCount = info.CycleCount;
                 slot.hasInfo = true;
                 slot.infoSampledAtMs = now;
-            } else if (!slot.hasInfo) {
-                infoComplete = false;
+                slot.lastInfoError = 0;
+            } else {
+                slot.lastInfoError = static_cast<int>(::GetLastError());
+                if (slot.lastInfoError == 0) {
+                    slot.lastInfoError = ERROR_GEN_FAILURE;
+                }
             }
         }
 
@@ -210,6 +234,13 @@ void PowerProvider::sample(core::PowerInfo &out)
             }
         } else {
             infoComplete = false;
+        }
+        if (slot.infoAttemptedAtMs != 0
+            && (oldestAttemptMs == 0 || slot.infoAttemptedAtMs < oldestAttemptMs)) {
+            oldestAttemptMs = slot.infoAttemptedAtMs;
+        }
+        if (slot.lastInfoError != 0) {
+            infoError = slot.lastInfoError;
         }
 
         // --- 实时状态（每帧）---
@@ -330,19 +361,27 @@ void PowerProvider::sample(core::PowerInfo &out)
         out.batteryHealthPercent = core::Metric<double>::unavailable(why);
     }
 
-    // 30 s 节流的容量数据：本轮未刷新 → Stale + 真实采样时间
-    const bool infoRefreshedThisFrame = anyInfo && (now - oldestInfoMs) < 50;
-    if (anyInfo && infoComplete && !infoRefreshedThisFrame) {
-        const QString note = QStringLiteral("Throttled (30s) | last sampled %1").arg(formatTime(oldestInfoMs));
-        for (core::Metric<double> *metric : {&out.batteryHealthPercent}) {
-            if (metric->status == core::DataStatus::Available) {
-                metric->status = core::DataStatus::Stale;
-                metric->detail = note;
-            }
-        }
+    // 节流 / 失败 / 过期：由纯函数状态机推导，失败不再伪装成节流
+    BatteryInfoState aggregated;
+    aggregated.hasValue = anyInfo && infoComplete;
+    aggregated.designedMWh = designedSum;
+    aggregated.fullChargedMWh = fullSum;
+    aggregated.cycleCount = cycleSum;
+    aggregated.lastSuccessMs = oldestInfoMs;
+    aggregated.lastAttemptMs = oldestAttemptMs;
+    aggregated.lastError = infoError;
+
+    const auto outcome = infoOutcome(aggregated, now, kInfoIntervalMs, anyInfoAttempted);
+    if (out.batteryHealthPercent.value.has_value()) {
+        out.batteryHealthPercent.status = outcome.status;
+        out.batteryHealthPercent.detail = QStringLiteral("%1 | %2 / %3 mWh")
+                                              .arg(outcome.detail)
+                                              .arg(fullSum)
+                                              .arg(designedSum);
     }
 
-    if (anyStatus && powerCount > 0) {
+    // D1：容量与电压只依赖"是否存在有效电池状态"，与功率是否有效无关
+    if (anyStatus) {
         out.currentCapacityMWh = core::Metric<double>::available(capacitySum);
         if (voltageCount > 0) {
             out.voltageV = core::Metric<double>::available(voltageSum / voltageCount / 1000.0);

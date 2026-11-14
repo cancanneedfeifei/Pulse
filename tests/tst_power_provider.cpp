@@ -10,6 +10,7 @@ private slots:
     void samplesBattery();
     void acPowerHasNoRemainingTime();
     void computesHealthFromIoctl();
+    void doubleInitializeIsSafe();
 };
 
 void TestPowerProvider::samplesBattery()
@@ -88,6 +89,24 @@ void TestPowerProvider::computesHealthFromIoctl()
     // 本机探测值约 96.14%，允许电池状态变化但必须落在合理范围
     QVERIFY2(*power.batteryHealthPercent.value > 50.0 && *power.batteryHealthPercent.value <= 120.0,
              qPrintable(QStringLiteral("健康度异常: %1").arg(*power.batteryHealthPercent.value)));
+}
+
+void TestPowerProvider::doubleInitializeIsSafe()
+{
+    // D3：重复初始化必须先释放旧句柄，且行为保持一致（不崩溃、计数稳定）
+    pulse::platform::PowerProvider provider;
+    QString error;
+    QVERIFY2(provider.initialize(&error), qPrintable(error));
+
+    pulse::core::PowerInfo first;
+    provider.sample(first);
+
+    QVERIFY2(provider.initialize(&error), qPrintable(error));   // 第二次初始化
+
+    pulse::core::PowerInfo second;
+    provider.sample(second);
+
+    QCOMPARE(second.batteryCount, first.batteryCount);
 }
 
 QTEST_MAIN(TestPowerProvider)
