@@ -162,3 +162,20 @@ Stale 标记沿用 `MetricTile` 小圆点（健康/功率可能是 30 s 节流�
 本机实测（非管理员）：Designed 40150 mWh、FullCharged 38602 mWh、Cycle 0、健康度 **96.1%**、电压 14.865 V、AC 供电、剩余时间 `—`。
 
 **未实机验证**：放电状态下的功率符号与剩余时间（本机探测时一直插电）；多电池设备（本机仅 1 块）；台式机无电池路径（仅代码分支覆盖）。
+---
+
+## 11. T3 缺陷修复与验收（Phase 5 关闭）
+
+关闭审查发现 3 个问题，T3 已修复：
+
+| 编号 | 问题 | 修复 |
+|---|---|---|
+| D1 | 容量/电压被 `powerCount > 0` 门控，`BATTERY_UNKNOWN_RATE` 时误判 N/A | 门控改为 `anyStatus`，功率独立判断 |
+| D2 | 节流与查询失败共用 `Throttled` 提示、失败每秒重试 | 引入纯函数状态机（`isInfoQueryDue`/`recordInfo*`/`infoOutcome`），区分 `Throttled` 与 `QueryFailed (code)`，失败后 30 s 内不重试，`lastSuccessMs` 独立维护 |
+| D3 | 重复 `initialize()` 未释放旧句柄 | clear 前逐个 `CloseHandle` |
+
+测试：`tst_battery_parsing` 16 个用例（含节流窗口、首次失败、失败保留旧值、失败后不重试、超时重试、Stale 时间来源）、`tst_power_provider` 6 个用例（含重复初始化）；全仓 21 套件全绿，双构建 0 warning。
+
+**仍未验证（无硬件条件）**：放电时的功率符号与剩余时间、多电池聚合、无电池设备。以上仅为代码分支 + 单元测试覆盖，不等于实机验证。
+
+记录但未修复：D4（多电池 `PowerState` 按位或聚合启发式）、D5（健康度 >100% 缺少显式异常标记）。
