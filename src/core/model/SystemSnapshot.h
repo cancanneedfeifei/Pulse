@@ -102,10 +102,18 @@ struct PowerInfo {
     bool isBatteryPresent = false;
     bool isOnAcPower = true;
     ChargeState chargeState = ChargeState::Unknown;
+
+    int batteryCount = 0;                        ///< 枚举到的电池设备数
     Metric<double> batteryPercent;
-    Metric<qint64> secondsRemaining;
-    Metric<double> batteryPowerW;
-    Metric<double> batteryHealthPercent;
+    Metric<qint64> secondsRemaining;             ///< AC 供电时 Unavailable（UI 显示 "—"）
+    Metric<double> batteryPowerW;                ///< 归一化：放电为正、充电为负
+    Metric<double> rawRateMW;                    ///< 驱动原始符号（充电为正），供诊断
+    Metric<double> batteryHealthPercent;         ///< 加权：ΣFullCharged / ΣDesigned
+    Metric<quint64> designedCapacityMWh;
+    Metric<quint64> fullChargedCapacityMWh;
+    Metric<quint64> cycleCount;
+    Metric<double> currentCapacityMWh;
+    Metric<double> voltageV;
 };
 
 /// 一次完整的系统状态快照（ARCHITECTURE.md §6.2）。

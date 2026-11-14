@@ -8,6 +8,7 @@
 #include "platform/win/CpuProvider.h"
 #include "platform/win/GpuProvider.h"
 #include "platform/win/NetworkProvider.h"
+#include "platform/win/PowerProvider.h"
 #include "platform/win/StorageProvider.h"
 #include "platform/win/MemoryProvider.h"
 #include "ui/mainwindow/MainWindow.h"
@@ -31,7 +32,8 @@ int main(int argc, char *argv[])
         std::make_unique<pulse::platform::MemoryProvider>(),
         std::make_unique<pulse::platform::GpuProvider>(vendorBackend),
         std::make_unique<pulse::platform::StorageProvider>(),
-        std::make_unique<pulse::platform::NetworkProvider>(), &app);
+        std::make_unique<pulse::platform::NetworkProvider>(),
+        std::make_unique<pulse::platform::PowerProvider>(), &app);
 
     QObject::connect(service, &pulse::app::MonitorService::snapshotReady,
                      store, &pulse::core::SnapshotStore::append);

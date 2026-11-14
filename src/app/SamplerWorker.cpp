@@ -5,6 +5,7 @@
 
 #include "core/provider/ICpuProvider.h"
 #include "core/provider/INetworkProvider.h"
+#include "core/provider/IPowerProvider.h"
 #include "core/provider/IStorageProvider.h"
 #include "core/provider/IGpuProvider.h"
 #include "core/provider/IMemoryProvider.h"
@@ -19,6 +20,7 @@ SamplerWorker::SamplerWorker(std::unique_ptr<core::ICpuProvider> cpuProvider,
                              std::unique_ptr<core::IGpuProvider> gpuProvider,
                              std::unique_ptr<core::IStorageProvider> storageProvider,
                              std::unique_ptr<core::INetworkProvider> networkProvider,
+                             std::unique_ptr<core::IPowerProvider> powerProvider,
                              QObject *parent)
     : QObject(parent)
     , m_cpuProvider(std::move(cpuProvider))
@@ -26,6 +28,7 @@ SamplerWorker::SamplerWorker(std::unique_ptr<core::ICpuProvider> cpuProvider,
     , m_gpuProvider(std::move(gpuProvider))
     , m_storageProvider(std::move(storageProvider))
     , m_networkProvider(std::move(networkProvider))
+    , m_powerProvider(std::move(powerProvider))
 {
 }
 
@@ -68,6 +71,12 @@ void SamplerWorker::start(int intervalMs)
         QString networkError;
         if (!m_networkProvider->initialize(&networkError)) {
             m_networkProvider.reset();
+        }
+    }
+    if (m_powerProvider != nullptr) {
+        QString powerError;
+        if (!m_powerProvider->initialize(&powerError)) {
+            m_powerProvider.reset();
         }
     }
 
@@ -117,6 +126,9 @@ void SamplerWorker::tick()
     }
     if (m_networkProvider != nullptr) {
         m_networkProvider->sample(snapshot.network);
+    }
+    if (m_powerProvider != nullptr) {
+        m_powerProvider->sample(snapshot.power);
     }
 
     emit snapshotReady(snapshot);

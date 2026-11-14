@@ -23,6 +23,10 @@ add_library(pulse_platform STATIC
     win/NetworkAccumulator.cpp
     win/NetworkProvider.h
     win/NetworkProvider.cpp
+    win/BatteryParsing.h
+    win/BatteryParsing.cpp
+    win/PowerProvider.h
+    win/PowerProvider.cpp
 )
 
 target_include_directories(pulse_platform PUBLIC ${PROJECT_SOURCE_DIR}/src)
@@ -36,5 +40,6 @@ target_link_libraries(pulse_platform
         pdh
         advapi32
         iphlpapi
+        setupapi
         dxgi
 )

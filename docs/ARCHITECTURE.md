@@ -672,3 +672,17 @@ public:
 | 会话累计 | `速率 × 采样间隔` 积分（`NetworkAccumulator`，纯函数可单测） |
 
 **降级**：SMART 不可读（SATA 未提权 / 设备不支持）→ 温度与健康 `N/A`，`detail` 记录 `AccessDenied`/`Unsupported` 等；网络无计数器 → 该适配器不展示。
+---
+
+## 附录 D：Phase 5 电源数据源实现
+
+| 数据 | 实现 |
+|---|---|
+| 是否有电池 / AC / 电量 / 剩余时间 | `GetSystemPowerStatus`（`BatteryFlag=128` → 无电池；`BatteryLifePercent=255` → 无效；`BatteryLifeTime=-1` → 未知） |
+| 电池枚举 | `SetupDiGetClassDevs(GUID_DEVINTERFACE_BATTERY)` + `SetupDiEnumDeviceInterfaces` + `SetupDiGetDeviceInterfaceDetail` |
+| 容量 / 健康 / 循环 | `CreateFile` + `IOCTL_BATTERY_QUERY_TAG` + `IOCTL_BATTERY_QUERY_INFORMATION(BatteryInformation)`，30 s 节流 |
+| 实时容量 / 电压 / 功率 | `IOCTL_BATTERY_QUERY_STATUS`（每帧） |
+| 功率符号 | 采集层归一化：`normalized = -rawRate`（放电为正、充电为负），原始值保留在 `rawRateMW` |
+| 健康度 | 多电池加权 `ΣFullCharged / ΣDesigned × 100`；任一电池缺数据 → `N/A`（不静默忽略） |
+
+**降级**：无电池 → `isBatteryPresent=false`，UI 显示 `N/A` + `No battery`；AC 供电 → 剩余时间 `—`（不是 0，也不是错误）；容量不可读 → 健康度 `N/A` 并保留原因。

@@ -143,3 +143,22 @@ Stale 标记沿用 `MetricTile` 小圆点（健康/功率可能是 30 s 节流�
 1. **剩余时间在 AC 下**：本机返回未知。是否接受 `N/A`，还是希望显示"接电源中"作为文本？
 2. **功率符号**：放电为正 / 充电为负（Windows 惯例），确认采用？
 3. **无电池设备**（台式机）POWER 卡是显示 `N/A + No battery`，还是整卡置灰？建议前者（保持卡片高度不变）。
+---
+
+## 10. 执行状态（已实现）
+
+| 内容 | 结果 |
+|---|---|
+| `IPowerProvider` / `PowerProvider` | ✅ `GetSystemPowerStatus` + Battery Class Driver IOCTL |
+| 设备枚举 | ✅ `SetupDiGetClassDevs(GUID_DEVINTERFACE_BATTERY)`，多电池逐个处理 |
+| BatteryTag | ✅ 独立维护；`ERROR_FILE_NOT_FOUND` / `ERROR_INVALID_PARAMETER` 时重取一次，不无限重试 |
+| 容量 / 健康 | ✅ `IOCTL_BATTERY_QUERY_INFORMATION`；30 s 节流；多电池加权 `ΣFull/ΣDesigned` |
+| 实时状态 | ✅ `IOCTL_BATTERY_QUERY_STATUS`，位标志判读（`0x01`=AC ≠ 放电） |
+| 功率符号 | ✅ 采集层 `normalizeRateMw = -rawRate`（放电为正），保留 `rawRateMW` 供诊断 |
+| 剩余时间 | ✅ AC 供电 → `Unavailable("on AC power")`，UI 显示 `—` |
+| Stale | ✅ 容量数据节流帧标 `Stale` + 真实采样时间 |
+| UI | ✅ POWER 页（电量/状态/剩余/健康 + 明细表）、Overview POWER 卡 |
+
+本机实测（非管理员）：Designed 40150 mWh、FullCharged 38602 mWh、Cycle 0、健康度 **96.1%**、电压 14.865 V、AC 供电、剩余时间 `—`。
+
+**未实机验证**：放电状态下的功率符号与剩余时间（本机探测时一直插电）；多电池设备（本机仅 1 块）；台式机无电池路径（仅代码分支覆盖）。

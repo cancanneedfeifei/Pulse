@@ -199,10 +199,26 @@ void OverviewPage::setSnapshot(const core::SystemSnapshot &snapshot)
     // POWER
     if (snapshot.power.isBatteryPresent) {
         m_power->setPrimary(snapshot.power.batteryPercent, QStringLiteral("%"), 0);
-        m_power->setSecondaryText(snapshot.power.isOnAcPower ? QStringLiteral("On AC") : QStringLiteral("On battery"));
+        QString state;
+        switch (snapshot.power.chargeState) {
+        case core::ChargeState::Charging: state = QStringLiteral("Charging"); break;
+        case core::ChargeState::Discharging: state = QStringLiteral("On battery"); break;
+        case core::ChargeState::Full: state = QStringLiteral("Fully charged"); break;
+        case core::ChargeState::NotCharging: state = QStringLiteral("AC power"); break;
+        case core::ChargeState::Unknown: break;
+        }
+        if (state.isEmpty()) {
+            state = snapshot.power.isOnAcPower ? QStringLiteral("AC") : QStringLiteral("Battery");
+        }
+        if (snapshot.power.batteryHealthPercent.value.has_value()) {
+            state += QStringLiteral(" · %1 % health")
+                         .arg(QString::number(*snapshot.power.batteryHealthPercent.value, 'f', 0));
+        }
+        m_power->setSecondaryText(state);
     } else {
-        m_power->setPrimary(Metric<double>::unavailable(), QString(), 0);
-        m_power->setSecondaryText(QString()); // Phase 2 未采集电源，不做 "无电池" 的结论
+        m_power->setPrimary(Metric<double>::unavailable(QStringLiteral("no battery present")),
+                            QString(), 0);
+        m_power->setSecondaryText(QStringLiteral("No battery"));
     }
 }
 
