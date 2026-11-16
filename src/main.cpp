@@ -1,6 +1,10 @@
 #include <memory>
 
 #include <QApplication>
+#include <QDir>
+#include <QLockFile>
+#include <QMessageBox>
+#include <QStandardPaths>
 
 #include "app/MonitorService.h"
 #include "core/store/SnapshotStore.h"
@@ -22,6 +26,18 @@ int main(int argc, char *argv[])
     QApplication::setApplicationVersion(QStringLiteral("0.1.0"));
 
     app.setStyleSheet(pulse::ui::theme::loadStyleSheet());
+
+    // 单实例保护：托盘应用重复启动会产生多个图标与多条采样线程
+    const QString lockPath =
+        QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation))
+            .filePath(QStringLiteral("pulse-single-instance.lock"));
+    QLockFile instanceLock(lockPath);
+    instanceLock.setStaleLockTime(0);
+    if (!instanceLock.tryLock(100)) {
+        QMessageBox::information(nullptr, QStringLiteral("Pulse"),
+                                 QStringLiteral("Pulse 已在运行，请查看系统托盘。"));
+        return 0;
+    }
 
     pulse::ui::MainWindow window;
     pulse::ui::TrayController trayController(&window);

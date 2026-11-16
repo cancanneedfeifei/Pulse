@@ -42,9 +42,13 @@ private slots:
 
 private:
     void showTemperaturePopup();
+    void toggleTemperaturePopup();
     void updatePopupPosition();
     bool cursorIsInsideTrayOrPopup() const;
     void setTemperaturePopupEnabled(bool enabled);
+    void onHiddenToTray();
+    void updateHoverTimerState();
+    bool isTrayGeometryValid() const;
 
     MainWindow *m_mainWindow = nullptr;
     QSystemTrayIcon *m_trayIcon = nullptr;
@@ -55,6 +59,7 @@ private:
     std::unique_ptr<TemperaturePopup> m_popup;
     bool m_available = false;
     bool m_popupEnabled = true;
+    bool m_balloonShown = false;
 };
 
 } // namespace pulse::ui

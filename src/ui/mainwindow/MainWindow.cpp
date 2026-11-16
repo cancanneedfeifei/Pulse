@@ -174,6 +174,7 @@ void MainWindow::closeEvent(QCloseEvent *event)
     if (m_trayModeEnabled) {
         hide();
         event->ignore();
+        emit hiddenToTray();
         return;
     }
     QMainWindow::closeEvent(event);

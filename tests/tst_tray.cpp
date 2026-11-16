@@ -33,6 +33,7 @@ private slots:
     void trayMenuTogglesTemperatureCardAndOpensWindow();
     void trayMenuRequestsRealExit();
     void popupPositionRespectsMonitorAndTaskbarBounds();
+    void popupFallsBackWhenTrayGeometryIsInvalid();
 };
 
 void TestTray::availableTemperaturesUseSnapshotAndPrimaryGpu()
@@ -265,6 +266,19 @@ void TestTray::popupPositionRespectsMonitorAndTaskbarBounds()
     const QPoint leftMonitorPosition = pulse::ui::TrayController::popupPositionForScreen(
         leftBottomTray, popupSize, leftMonitorAvailable);
     QVERIFY(leftMonitorAvailable.contains(QRect(leftMonitorPosition, popupSize)));
+}
+
+void TestTray::popupFallsBackWhenTrayGeometryIsInvalid()
+{
+    // 图标被折叠进溢出区时 geometry() 无效，仍必须在可用区域内给出位置
+    const QSize popupSize(330, 150);
+    const QRect available(0, 0, 1920, 1040);
+    const QPoint position =
+        pulse::ui::TrayController::popupPositionForScreen(QRect(), popupSize, available);
+
+    QVERIFY2(available.contains(QRect(position, popupSize)), "兜底位置必须完整落在可用区域内");
+    QVERIFY(position.x() > available.center().x());   // 右下角锚定
+    QVERIFY(position.y() > available.center().y());
 }
 
 QTEST_MAIN(TestTray)

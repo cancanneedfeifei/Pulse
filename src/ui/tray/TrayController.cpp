@@ -18,13 +18,16 @@
 namespace pulse::ui {
 namespace {
 
-QIcon makeTrayIcon()
+/// 按目标像素尺寸矢量重绘（以 32×32 为逻辑坐标），保证各 DPI 下清晰。
+QPixmap renderTrayPixmap(int size)
 {
-    QPixmap pixmap(32, 32);
+    QPixmap pixmap(size, size);
     pixmap.fill(Qt::transparent);
 
     QPainter painter(&pixmap);
     painter.setRenderHint(QPainter::Antialiasing);
+    painter.scale(static_cast<double>(size) / 32.0, static_cast<double>(size) / 32.0);
+
     const auto &colors = theme::colors();
     painter.setPen(Qt::NoPen);
     painter.setBrush(colors.surface);
@@ -39,7 +42,17 @@ QIcon makeTrayIcon()
     pulse.lineTo(21, 15);
     pulse.lineTo(25, 15);
     painter.drawPath(pulse);
-    return QIcon(pixmap);
+    return pixmap;
+}
+
+QIcon makeTrayIcon()
+{
+    QIcon icon;
+    // 16/20/24/32/40/48/64：覆盖 100% / 125% / 150% / 200% 缩放与任务栏/溢出区尺寸
+    for (int size : {16, 20, 24, 32, 40, 48, 64}) {
+        icon.addPixmap(renderTrayPixmap(size));
+    }
+    return icon;
 }
 
 } // namespace
@@ -90,8 +103,10 @@ TrayController::TrayController(MainWindow *mainWindow, QObject *parent)
         m_trayIcon->setContextMenu(m_menu);
         connect(m_trayIcon, &QSystemTrayIcon::activated, this,
                 [this](QSystemTrayIcon::ActivationReason reason) {
-                    if (reason == QSystemTrayIcon::Trigger
-                        || reason == QSystemTrayIcon::DoubleClick) {
+                    // 左键切换温度卡片（几何无效时也能触发）；双击打开主窗口
+                    if (reason == QSystemTrayIcon::Trigger) {
+                        toggleTemperaturePopup();
+                    } else if (reason == QSystemTrayIcon::DoubleClick) {
                         showMainWindow();
                     }
                 });
@@ -101,7 +116,21 @@ TrayController::TrayController(MainWindow *mainWindow, QObject *parent)
 
     if (m_mainWindow != nullptr) {
         m_mainWindow->setTrayModeEnabled(m_available);
+        connect(m_mainWindow, &MainWindow::hiddenToTray, this, &TrayController::onHiddenToTray);
     }
+
+    updateHoverTimerState();
+}
+
+void TrayController::onHiddenToTray()
+{
+    if (m_balloonShown || m_trayIcon == nullptr) {
+        return;
+    }
+    m_balloonShown = true;
+    m_trayIcon->showMessage(tr("Pulse 已最小化到托盘"),
+                            tr("可在 Windows 任务栏设置中固定 Pulse 图标，方便查看温度。"),
+                            QSystemTrayIcon::Information, 6000);
 }
 
 TrayController::~TrayController()
@@ -125,6 +154,17 @@ bool TrayController::isAvailable() const
 QPoint TrayController::popupPositionForScreen(const QRect &trayRect, const QSize &popupSize,
                                               const QRect &availableGeometry)
 {
+    // 托盘几何无效（图标在溢出区/被隐藏）：退化为可用区域右下角
+    if (!trayRect.isValid()) {
+        int fallbackX = availableGeometry.right() - popupSize.width() - 11;
+        int fallbackY = availableGeometry.bottom() - popupSize.height() - 11;
+        fallbackX = qBound(availableGeometry.left(), fallbackX,
+                           qMax(availableGeometry.left(), availableGeometry.right() - popupSize.width() + 1));
+        fallbackY = qBound(availableGeometry.top(), fallbackY,
+                           qMax(availableGeometry.top(), availableGeometry.bottom() - popupSize.height() + 1));
+        return QPoint(fallbackX, fallbackY);
+    }
+
     int x = trayRect.center().x() - popupSize.width() / 2;
     int y = trayRect.top() - popupSize.height() - 8;
     if (y < availableGeometry.top()) {
@@ -163,10 +203,38 @@ void TrayController::checkHover()
     if (m_popup->isVisible() && !m_hideTimer->isActive()) {
         m_hideTimer->start();
     }
+
+    // 几何是否有效会变化（图标被折叠/展开），按需调整轮询频率
+    updateHoverTimerState();
+}
+
+bool TrayController::isTrayGeometryValid() const
+{
+    return m_trayIcon != nullptr && m_trayIcon->geometry().isValid();
+}
+
+void TrayController::updateHoverTimerState()
+{
+    if (!m_available || m_trayIcon == nullptr || !m_popupEnabled) {
+        m_hoverTimer->stop();
+        return;
+    }
+
+    // 几何有效时 100 ms 精准响应；无效时降到 800 ms 仅探测图标是否重新可见
+    const int interval = isTrayGeometryValid() ? 100 : 800;
+    if (!m_hoverTimer->isActive()) {
+        m_hoverTimer->setInterval(interval);
+        m_hoverTimer->start();
+    } else if (m_hoverTimer->interval() != interval) {
+        m_hoverTimer->setInterval(interval);
+    }
 }
 
 void TrayController::showMainWindow()
 {
+    // 恢复主窗口前先收起卡片，避免卡片残留遮挡
+    m_hideTimer->stop();
+    m_popup->hide();
     if (m_mainWindow == nullptr) {
         return;
     }
@@ -184,6 +252,16 @@ void TrayController::requestExit()
         m_trayIcon->hide();
     }
     emit exitRequested();
+}
+
+void TrayController::toggleTemperaturePopup()
+{
+    if (m_popup->isVisible()) {
+        m_hideTimer->stop();
+        m_popup->hide();
+        return;
+    }
+    showTemperaturePopup();
 }
 
 void TrayController::showTemperaturePopup()
@@ -235,6 +313,7 @@ void TrayController::setTemperaturePopupEnabled(bool enabled)
         m_hideTimer->stop();
         m_popup->hide();
     }
+    updateHoverTimerState();
 }
 
 } // namespace pulse::ui

@@ -42,6 +42,10 @@ public:
     /// 启用托盘模式后，关闭按钮改为隐藏主窗口。
     void setTrayModeEnabled(bool enabled);
 
+signals:
+    /// 主窗口因托盘模式被隐藏（用于首次提示）。
+    void hiddenToTray();
+
 protected:
     void closeEvent(QCloseEvent *event) override;
 
