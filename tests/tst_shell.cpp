@@ -33,9 +33,9 @@ void TestShell::sideNavLabelsInFixedOrder()
 {
     pulse::ui::SideNav nav;
     const QStringList expected{
-        QStringLiteral("OVERVIEW"), QStringLiteral("CPU"), QStringLiteral("GPU"),
-        QStringLiteral("MEMORY"), QStringLiteral("STORAGE"), QStringLiteral("NETWORK"),
-        QStringLiteral("POWER"), QStringLiteral("SETTINGS"),
+        QStringLiteral("总览"), QStringLiteral("CPU"), QStringLiteral("GPU"),
+        QStringLiteral("内存"), QStringLiteral("存储"), QStringLiteral("网络"),
+        QStringLiteral("电源"), QStringLiteral("设置"),
     };
     for (int i = 0; i < expected.size(); ++i) {
         QVERIFY(nav.buttonAt(i) != nullptr);

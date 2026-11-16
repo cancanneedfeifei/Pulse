@@ -102,8 +102,8 @@ void TestBatteryParsing::throttleWindowSuppressesQuery()
     // 到期前对外是 Stale，且值保留（本轮未执行查询）
     const auto outcome = infoOutcome(state, 31000, 30000, false);
     QCOMPARE(outcome.status, pulse::core::DataStatus::Stale);
-    QVERIFY(outcome.detail.contains(QStringLiteral("Throttled")));
-    QVERIFY(outcome.detail.contains(QStringLiteral("last sampled")));
+    QVERIFY(outcome.detail.contains(QStringLiteral("节流中")));
+    QVERIFY(outcome.detail.contains(QStringLiteral("上次采样")));
 }
 
 void TestBatteryParsing::firstFailureIsUnavailable()
@@ -114,7 +114,7 @@ void TestBatteryParsing::firstFailureIsUnavailable()
     QCOMPARE(state.hasValue, false);
     const auto outcome = infoOutcome(state, 6000, 30000, true);
     QCOMPARE(outcome.status, pulse::core::DataStatus::Unavailable);
-    QVERIFY2(outcome.detail.contains(QStringLiteral("QueryFailed (5)")), "必须带 Win32 错误码");
+    QVERIFY2(outcome.detail.contains(QStringLiteral("查询失败 (5)")), "必须带 Win32 错误码");
 }
 
 void TestBatteryParsing::failureAfterSuccessKeepsValueAsStale()
@@ -130,9 +130,9 @@ void TestBatteryParsing::failureAfterSuccessKeepsValueAsStale()
 
     const auto outcome = infoOutcome(state, 31000, 30000, true);
     QCOMPARE(outcome.status, pulse::core::DataStatus::Stale);
-    QVERIFY2(outcome.detail.contains(QStringLiteral("QueryFailed (31)")), "失败必须区别于节流");
-    QVERIFY(!outcome.detail.contains(QStringLiteral("Throttled")));
-    QVERIFY(outcome.detail.contains(QStringLiteral("last sampled")));
+    QVERIFY2(outcome.detail.contains(QStringLiteral("查询失败 (31)")), "失败必须区别于节流");
+    QVERIFY(!outcome.detail.contains(QStringLiteral("节流中")));
+    QVERIFY(outcome.detail.contains(QStringLiteral("上次采样")));
 }
 
 void TestBatteryParsing::failureWithinIntervalDoesNotRetry()

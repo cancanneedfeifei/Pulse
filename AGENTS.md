@@ -197,7 +197,7 @@ CMake 目标：`pulse_core`、`pulse_platform`、`pulse_hardware`、`pulse_ui`�
 - 文件名 = 主类名：`CpuPage.h` / `CpuPage.cpp`；一个文件一个主类。
 - 所有头文件用 `#pragma once`；优先前置声明，减少 include。
 - 命名空间：全部代码位于 `namespace pulse`，按层嵌套（`pulse::core`、`pulse::platform`、`pulse::ui`）。
-- 面向用户的字符串一律 `tr()` 包裹；UI 文案为英文，源码注释可中文。
+- 面向用户的字符串一律 `tr()` 包裹；**UI 文案为简体中文**（CPU/GPU/SSD 等专业术语、品牌、硬件型号、单位保持英文），源码注释可中文。
 
 ### 7.2 C++
 
@@ -366,7 +366,7 @@ CMake 目标：`pulse_core`、`pulse_platform`、`pulse_hardware`、`pulse_ui`�
 1. 构建目标拆分（4 个静态库 + 1 个可执行）是否接受。
 2. 采样通道：Phase 2–5 单线程，出现慢速 provider（> 50 ms）时再拆慢速通道。
 3. 图表完全自绘（禁用 Qt Charts），包含 Overview 的 Network 趋势图。
-4. 仅英文 UI 文案 + `tr()`，中文界面留待翻译阶段。
+4. UI 文案为简体中文 + `tr()`；专业术语 / 品牌 / 型号 / 单位保留英文。
 5. 默认非管理员运行，需要提权的传感器显示 `Unavailable`（不弹 UAC）。
 6. Windows 10 最低支持版本定为 19041（2004）。
 7. 是否补充 `danger` / `warning` 状态色与独立 `grid` token（当前未提供，禁止自行发明）。

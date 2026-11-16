@@ -61,7 +61,7 @@ QString failureText(int win32Error)
     if (win32Error == 0) {
         return QString();
     }
-    return QStringLiteral("QueryFailed (%1)").arg(win32Error);
+    return QStringLiteral("查询失败 (%1)").arg(win32Error);
 }
 
 } // namespace
@@ -104,7 +104,7 @@ InfoOutcome infoOutcome(const BatteryInfoState &state, qint64 nowMs, qint64 inte
             outcome.detail = failureText(state.lastError);
         } else {
             outcome.status = core::DataStatus::Unavailable;
-            outcome.detail = QStringLiteral("not sampled yet");
+            outcome.detail = QStringLiteral("尚未采样");
         }
         return outcome;
     }
@@ -116,7 +116,7 @@ InfoOutcome infoOutcome(const BatteryInfoState &state, qint64 nowMs, qint64 inte
             outcome.detail = QStringLiteral("BatteryIOCTL");
         } else {
             outcome.status = core::DataStatus::Stale;
-            outcome.detail = QStringLiteral("%1 | last sampled %2")
+            outcome.detail = QStringLiteral("%1 | 上次采样 %2")
                                  .arg(failureText(state.lastError), formatTime(state.lastSuccessMs));
         }
         return outcome;
@@ -127,15 +127,15 @@ InfoOutcome infoOutcome(const BatteryInfoState &state, qint64 nowMs, qint64 inte
         outcome.status = core::DataStatus::Stale;
         const QString failure = failureText(state.lastError);
         outcome.detail = failure.isEmpty()
-                             ? QStringLiteral("Throttled (30s) | last sampled %1").arg(formatTime(state.lastSuccessMs))
-                             : QStringLiteral("%1 | last sampled %2").arg(failure, formatTime(state.lastSuccessMs));
+                             ? QStringLiteral("节流中（30s）| 上次采样 %1").arg(formatTime(state.lastSuccessMs))
+                             : QStringLiteral("%1 | 上次采样 %2").arg(failure, formatTime(state.lastSuccessMs));
         return outcome;
     }
 
     // 到期且上一轮成功：本轮调用方应已重新采样
     if (state.lastError != 0) {
         outcome.status = core::DataStatus::Stale;
-        outcome.detail = QStringLiteral("%1 | last sampled %2")
+        outcome.detail = QStringLiteral("%1 | 上次采样 %2")
                              .arg(failureText(state.lastError), formatTime(state.lastSuccessMs));
         return outcome;
     }

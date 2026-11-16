@@ -28,12 +28,12 @@ MemoryPage::MemoryPage(QWidget *parent)
     outer->setContentsMargins(0, 0, 0, 0);
     outer->setSpacing(16);
 
-    outer->addWidget(new PageHeader(QStringLiteral("MEMORY"), this));
+    outer->addWidget(new PageHeader(QStringLiteral("内存"), this));
 
-    m_a = new MetricTile(QStringLiteral("USAGE"), this);
-    m_b = new MetricTile(QStringLiteral("USED"), this);
-    m_c = new MetricTile(QStringLiteral("AVAILABLE"), this);
-    m_d = new MetricTile(QStringLiteral("TOTAL"), this);
+    m_a = new MetricTile(QStringLiteral("使用率"), this);
+    m_b = new MetricTile(QStringLiteral("已用"), this);
+    m_c = new MetricTile(QStringLiteral("可用"), this);
+    m_d = new MetricTile(QStringLiteral("总计"), this);
     auto *row = new QHBoxLayout();
     row->setSpacing(32);
     row->addWidget(m_a);
@@ -49,7 +49,7 @@ MemoryPage::MemoryPage(QWidget *parent)
     m_chart->setMinimumHeight(180);
     outer->addWidget(m_chart);
 
-    auto *panel = new SectionPanel(QStringLiteral("DETAILS"), this);
+    auto *panel = new SectionPanel(QStringLiteral("详情"), this);
     m_table = new KeyValueTable(this);
     panel->setContent(m_table);
     outer->addWidget(panel);
@@ -76,9 +76,9 @@ void MemoryPage::setSnapshot(const core::SystemSnapshot &snapshot)
     }
 
     m_table->clear();
-    m_table->addRow(QStringLiteral("Total"), mem.totalBytes > 0 ? gb(mem.totalBytes) : QStringLiteral("N/A"));
-    m_table->addRow(QStringLiteral("Committed"), mem.committedBytes.value.has_value() ? gb(*mem.committedBytes.value) : QStringLiteral("N/A"));
-    m_table->addRow(QStringLiteral("Cached"), mem.cachedBytes.value.has_value() ? gb(*mem.cachedBytes.value) : QStringLiteral("N/A"));
+    m_table->addRow(QStringLiteral("总计"), mem.totalBytes > 0 ? gb(mem.totalBytes) : QStringLiteral("N/A"));
+    m_table->addRow(QStringLiteral("已提交"), mem.committedBytes.value.has_value() ? gb(*mem.committedBytes.value) : QStringLiteral("N/A"));
+    m_table->addRow(QStringLiteral("缓存"), mem.cachedBytes.value.has_value() ? gb(*mem.cachedBytes.value) : QStringLiteral("N/A"));
 }
 
 void MemoryPage::setHistory(const std::vector<std::optional<double>> &usagePercent)

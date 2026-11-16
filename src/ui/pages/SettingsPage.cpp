@@ -22,15 +22,15 @@ SettingsPage::SettingsPage(QWidget *parent)
     outer->setContentsMargins(0, 0, 0, 0);
     outer->setSpacing(16);
 
-    outer->addWidget(new PageHeader(QStringLiteral("SETTINGS"), this));
+    outer->addWidget(new PageHeader(QStringLiteral("设置"), this));
 
-    auto *appearance = new SectionPanel(QStringLiteral("APPEARANCE"), this);
-    auto *appearanceText = new QLabel(QStringLiteral("Dark theme (the only theme in Phase 1B)"), this);
+    auto *appearance = new SectionPanel(QStringLiteral("外观"), this);
+    auto *appearanceText = new QLabel(QStringLiteral("深色主题（当前唯一主题）"), this);
     appearanceText->setObjectName(QStringLiteral("settingsNote"));
     appearance->setContent(appearanceText);
     outer->addWidget(appearance);
 
-    auto *sampling = new SectionPanel(QStringLiteral("SAMPLING INTERVAL"), this);
+    auto *sampling = new SectionPanel(QStringLiteral("采样间隔"), this);
     m_interval = new QComboBox(this);
     m_interval->setObjectName(QStringLiteral("samplingInterval"));
     for (int ms : kIntervals) {
@@ -40,8 +40,8 @@ SettingsPage::SettingsPage(QWidget *parent)
     sampling->setContent(m_interval);
     outer->addWidget(sampling);
 
-    auto *about = new SectionPanel(QStringLiteral("ABOUT"), this);
-    auto *aboutText = new QLabel(QStringLiteral("Pulse 0.1.0 · Phase 1B demo build"), this);
+    auto *about = new SectionPanel(QStringLiteral("关于"), this);
+    auto *aboutText = new QLabel(QStringLiteral("Pulse 0.1.0 · 演示版本"), this);
     aboutText->setObjectName(QStringLiteral("settingsNote"));
     about->setContent(aboutText);
     outer->addWidget(about);

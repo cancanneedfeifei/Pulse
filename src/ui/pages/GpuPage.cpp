@@ -25,10 +25,10 @@ GpuPage::GpuPage(QWidget *parent)
     outer->addWidget(header);
 
     // 使用率 = PDH GPU Engine 聚合口径，不是厂商原生利用率
-    m_a = new MetricTile(QStringLiteral("USAGE (PDH AGGREGATE)"), this);
-    m_b = new MetricTile(QStringLiteral("TEMPERATURE"), this);
-    m_c = new MetricTile(QStringLiteral("VRAM USED"), this);
-    m_d = new MetricTile(QStringLiteral("POWER"), this);
+    m_a = new MetricTile(QStringLiteral("使用率（PDH 聚合）"), this);
+    m_b = new MetricTile(QStringLiteral("温度"), this);
+    m_c = new MetricTile(QStringLiteral("VRAM 已用"), this);
+    m_d = new MetricTile(QStringLiteral("功耗"), this);
     auto *row = new QHBoxLayout();
     row->setSpacing(32);
     row->addWidget(m_a);
@@ -44,7 +44,7 @@ GpuPage::GpuPage(QWidget *parent)
     m_chart->setMinimumHeight(180);
     outer->addWidget(m_chart);
 
-    auto *panel = new SectionPanel(QStringLiteral("DETAILS"), this);
+    auto *panel = new SectionPanel(QStringLiteral("详情"), this);
     m_table = new KeyValueTable(this);
     panel->setContent(m_table);
     outer->addWidget(panel);
@@ -82,9 +82,9 @@ void GpuPage::setSnapshot(const core::SystemSnapshot &snapshot)
     m_table->clear();
     for (const auto &gpu : snapshot.gpus) {
         const QString usage = gpu.usagePercent.value.has_value()
-                                  ? QStringLiteral("%1 % (PDH aggregate)")
+                                  ? QStringLiteral("%1%%（PDH 聚合）")
                                         .arg(QString::number(*gpu.usagePercent.value, 'f', 0))
-                                  : QStringLiteral("usage N/A");
+                                  : QStringLiteral("使用率 N/A");
         const QString vram =
             (gpu.vramUsedBytes.value.has_value() && gpu.vramTotalBytes.value.has_value())
                 ? QStringLiteral("%1 / %2 GB")
@@ -93,7 +93,7 @@ void GpuPage::setSnapshot(const core::SystemSnapshot &snapshot)
                 : QStringLiteral("VRAM N/A");
         const QString temp = gpu.temperatureC.value.has_value()
                                  ? QStringLiteral("%1 °C").arg(QString::number(*gpu.temperatureC.value, 'f', 0))
-                                 : QStringLiteral("temp N/A");
+                                 : QStringLiteral("温度 N/A");
         m_table->addRow(gpu.name, QStringLiteral("%1 · VRAM %2 · %3 · %4")
                                      .arg(usage, vram, temp, gpu.vendor));
     }

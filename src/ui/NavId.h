@@ -23,14 +23,14 @@ inline constexpr int kNavCount = static_cast<int>(NavId::Count);
 inline QString navLabel(NavId id)
 {
     switch (id) {
-    case NavId::Overview: return QStringLiteral("OVERVIEW");
+    case NavId::Overview: return QStringLiteral("总览");
     case NavId::Cpu:      return QStringLiteral("CPU");
     case NavId::Gpu:      return QStringLiteral("GPU");
-    case NavId::Memory:   return QStringLiteral("MEMORY");
-    case NavId::Storage:  return QStringLiteral("STORAGE");
-    case NavId::Network:  return QStringLiteral("NETWORK");
-    case NavId::Power:    return QStringLiteral("POWER");
-    case NavId::Settings: return QStringLiteral("SETTINGS");
+    case NavId::Memory:   return QStringLiteral("内存");
+    case NavId::Storage:  return QStringLiteral("存储");
+    case NavId::Network:  return QStringLiteral("网络");
+    case NavId::Power:    return QStringLiteral("电源");
+    case NavId::Settings: return QStringLiteral("设置");
     case NavId::Count:    break;
     }
     return {};

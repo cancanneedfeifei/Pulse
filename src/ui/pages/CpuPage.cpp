@@ -43,11 +43,11 @@ CpuPage::CpuPage(QWidget *parent)
     auto *header = new PageHeader(QStringLiteral("CPU"), this);
     outer->addWidget(header);
 
-    m_usage = new MetricTile(QStringLiteral("USAGE"), this);
+    m_usage = new MetricTile(QStringLiteral("使用率"), this);
     // 语义：ACPI 热区温度，不是 CPU 核心/封装温度
-    m_temp = new MetricTile(QStringLiteral("ACPI THERMAL ZONE"), this);
-    m_clock = new MetricTile(QStringLiteral("CLOCK"), this);
-    m_power = new MetricTile(QStringLiteral("PACKAGE POWER"), this);
+    m_temp = new MetricTile(QStringLiteral("ACPI 热区"), this);
+    m_clock = new MetricTile(QStringLiteral("频率"), this);
+    m_power = new MetricTile(QStringLiteral("封装功耗"), this);
     outer->addLayout(makeTileRow({m_usage, m_temp, m_clock, m_power}, this));
 
     m_chart = new LineChart(this);
@@ -56,7 +56,7 @@ CpuPage::CpuPage(QWidget *parent)
     m_chart->setMinimumHeight(180);
     outer->addWidget(m_chart);
 
-    auto *panel = new SectionPanel(QStringLiteral("PER CORE"), this);
+    auto *panel = new SectionPanel(QStringLiteral("各核心"), this);
     m_coreHost = new QWidget(this);
     auto *coreGrid = new QGridLayout(m_coreHost);
     coreGrid->setContentsMargins(0, 0, 0, 0);

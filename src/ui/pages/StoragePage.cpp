@@ -28,15 +28,15 @@ QString mediaText(core::MediaKind media)
     case core::MediaKind::Hdd: return QStringLiteral("HDD");
     case core::MediaKind::Unknown: break;
     }
-    return QStringLiteral("Unknown");
+    return QStringLiteral("未知");
 }
 
 QString healthText(core::HealthState state)
 {
     switch (state) {
-    case core::HealthState::Good: return QStringLiteral("Healthy");
-    case core::HealthState::Warning: return QStringLiteral("Warning");
-    case core::HealthState::Critical: return QStringLiteral("Critical");
+    case core::HealthState::Good: return QStringLiteral("良好");
+    case core::HealthState::Warning: return QStringLiteral("警告");
+    case core::HealthState::Critical: return QStringLiteral("严重");
     case core::HealthState::Unknown: break;
     }
     return QStringLiteral("N/A");
@@ -63,12 +63,12 @@ StoragePage::StoragePage(QWidget *parent)
     outer->setContentsMargins(0, 0, 0, 0);
     outer->setSpacing(16);
 
-    outer->addWidget(new PageHeader(QStringLiteral("STORAGE"), this));
+    outer->addWidget(new PageHeader(QStringLiteral("存储"), this));
 
-    m_a = new MetricTile(QStringLiteral("TEMPERATURE"), this);
-    m_b = new MetricTile(QStringLiteral("READ"), this);
-    m_c = new MetricTile(QStringLiteral("WRITE"), this);
-    m_d = new MetricTile(QStringLiteral("HEALTH"), this);
+    m_a = new MetricTile(QStringLiteral("温度"), this);
+    m_b = new MetricTile(QStringLiteral("读取"), this);
+    m_c = new MetricTile(QStringLiteral("写入"), this);
+    m_d = new MetricTile(QStringLiteral("健康度"), this);
     auto *row = new QHBoxLayout();
     row->setSpacing(32);
     row->addWidget(m_a);
@@ -84,7 +84,7 @@ StoragePage::StoragePage(QWidget *parent)
     m_chart->setMinimumHeight(160);
     outer->addWidget(m_chart);
 
-    auto *panel = new SectionPanel(QStringLiteral("DISKS & VOLUMES"), this);
+    auto *panel = new SectionPanel(QStringLiteral("磁盘与卷"), this);
     m_table = new KeyValueTable(this);
     panel->setContent(m_table);
     outer->addWidget(panel);
@@ -94,18 +94,18 @@ StoragePage::StoragePage(QWidget *parent)
 void StoragePage::setSnapshot(const core::SystemSnapshot &snapshot)
 {
     m_table->clear();
-    m_table->addRow(QStringLiteral("Disks"), QString::number(snapshot.physicalDisks.size()));
+    m_table->addRow(QStringLiteral("磁盘数量"), QString::number(snapshot.physicalDisks.size()));
 
     for (const auto &disk : snapshot.physicalDisks) {
         const QString temp = disk.temperatureC.value.has_value()
                                  ? QStringLiteral("%1 °C").arg(QString::number(*disk.temperatureC.value, 'f', 0))
-                                 : QStringLiteral("temp N/A");
+                                 : QStringLiteral("温度 N/A");
         const QString health = disk.health.state == core::HealthState::Unknown
-                                   ? QStringLiteral("health N/A")
+                                   ? QStringLiteral("健康度 N/A")
                                    : healthText(disk.health.state);
-        m_table->addRow(QStringLiteral("Disk %1 · %2")
+        m_table->addRow(QStringLiteral("磁盘 %1 · %2")
                             .arg(disk.index)
-                            .arg(disk.model.isEmpty() ? QStringLiteral("Unknown") : disk.model),
+                            .arg(disk.model.isEmpty() ? QStringLiteral("未知") : disk.model),
                         QStringLiteral("%1 · %2 · %3 · %4 · %5")
                             .arg(disk.totalBytes > 0 ? gb(disk.totalBytes) : QStringLiteral("N/A"),
                                  disk.busType.isEmpty() ? QStringLiteral("N/A") : disk.busType,
@@ -114,12 +114,12 @@ void StoragePage::setSnapshot(const core::SystemSnapshot &snapshot)
 
     for (const auto &volume : snapshot.volumes) {
         const QString spanned = volume.diskIndices.size() > 1
-                                    ? QStringLiteral(" · spans %1 disks").arg(volume.diskIndices.size())
+                                    ? QStringLiteral(" · 跨 %1 块盘").arg(volume.diskIndices.size())
                                     : QString();
-        m_table->addRow(QStringLiteral("Volume %1%2")
+        m_table->addRow(QStringLiteral("卷 %1%2")
                             .arg(volume.mountPoint,
                                  volume.label.isEmpty() ? QString() : QStringLiteral(" · ") + volume.label),
-                        QStringLiteral("%1 free of %2%3")
+                        QStringLiteral("%1 可用 / 共 %2%3")
                             .arg(gb(volume.freeBytes), gb(volume.totalBytes), spanned));
     }
 
@@ -134,7 +134,7 @@ void StoragePage::setSnapshot(const core::SystemSnapshot &snapshot)
                          ? QStringLiteral("N/A")
                          : healthText(primary->health.state));
     } else {
-        const core::Metric<double> missing = core::Metric<double>::unavailable(QStringLiteral("no disk"));
+        const core::Metric<double> missing = core::Metric<double>::unavailable(QStringLiteral("无磁盘"));
         m_a->setValue(missing, QString(), 0);
         m_b->setValue(missing, QString(), 0);
         m_c->setValue(missing, QString(), 0);

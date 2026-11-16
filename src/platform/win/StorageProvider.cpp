@@ -284,7 +284,7 @@ bool StorageProvider::initialize(QString *error)
 
     if (m_impl->disks.empty()) {
         if (error != nullptr) {
-            *error = QStringLiteral("no physical disk found");
+            *error = QStringLiteral("未找到物理磁盘");
         }
         return false;
     }

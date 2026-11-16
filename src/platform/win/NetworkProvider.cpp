@@ -76,7 +76,7 @@ bool NetworkProvider::initialize(QString *error)
     }
     if (status != NO_ERROR) {
         if (error != nullptr) {
-            *error = QStringLiteral("GetAdaptersAddresses failed (%1)").arg(status);
+            *error = QStringLiteral("GetAdaptersAddresses 失败 (%1)").arg(status);
         }
         return false;
     }
@@ -166,17 +166,17 @@ void NetworkProvider::sample(std::vector<core::NetworkInfo> &out)
 
         info.rxBytesPerSec = rxOk
                                  ? core::Metric<double>::available(rxRate)
-                                 : core::Metric<double>::unavailable(QStringLiteral("PDH first sample or no counter"));
+                                 : core::Metric<double>::unavailable(QStringLiteral("PDH 首帧或无计数器"));
         info.txBytesPerSec = txOk
                                  ? core::Metric<double>::available(txRate)
-                                 : core::Metric<double>::unavailable(QStringLiteral("PDH first sample or no counter"));
+                                 : core::Metric<double>::unavailable(QStringLiteral("PDH 首帧或无计数器"));
 
         auto rxTotal = core::Metric<quint64>::available(m_impl->accumulator.sessionRx(adapter.key));
-        rxTotal.detail = QStringLiteral("session total (Pulse, integrated)");
+        rxTotal.detail = QStringLiteral("本次会话累计（Pulse 积分）");
         info.totalRxBytes = rxTotal;
 
         auto txTotal = core::Metric<quint64>::available(m_impl->accumulator.sessionTx(adapter.key));
-        txTotal.detail = QStringLiteral("session total (Pulse, integrated)");
+        txTotal.detail = QStringLiteral("本次会话累计（Pulse 积分）");
         info.totalTxBytes = txTotal;
 
         out.push_back(std::move(info));

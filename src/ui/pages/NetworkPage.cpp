@@ -37,12 +37,12 @@ NetworkPage::NetworkPage(QWidget *parent)
     outer->setContentsMargins(0, 0, 0, 0);
     outer->setSpacing(16);
 
-    outer->addWidget(new PageHeader(QStringLiteral("NETWORK"), this));
+    outer->addWidget(new PageHeader(QStringLiteral("网络"), this));
 
-    m_a = new MetricTile(QStringLiteral("DOWNLOAD"), this);
-    m_b = new MetricTile(QStringLiteral("UPLOAD"), this);
-    m_c = new MetricTile(QStringLiteral("SESSION RX"), this);
-    m_d = new MetricTile(QStringLiteral("SESSION TX"), this);
+    m_a = new MetricTile(QStringLiteral("下载"), this);
+    m_b = new MetricTile(QStringLiteral("上传"), this);
+    m_c = new MetricTile(QStringLiteral("本次接收"), this);
+    m_d = new MetricTile(QStringLiteral("本次发送"), this);
     auto *row = new QHBoxLayout();
     row->setSpacing(32);
     row->addWidget(m_a);
@@ -58,7 +58,7 @@ NetworkPage::NetworkPage(QWidget *parent)
     m_chart->setMinimumHeight(180);
     outer->addWidget(m_chart);
 
-    auto *panel = new SectionPanel(QStringLiteral("ADAPTERS (physical only)"), this);
+    auto *panel = new SectionPanel(QStringLiteral("网卡（仅物理）"), this);
     m_table = new KeyValueTable(this);
     panel->setContent(m_table);
     outer->addWidget(panel);
@@ -78,7 +78,7 @@ void NetworkPage::setSnapshot(const core::SystemSnapshot &snapshot)
     for (const auto &nic : snapshot.network) {
         const QString link = nic.linkSpeedBps > 0
                                  ? QStringLiteral("%1 Gbps").arg(QString::number(static_cast<double>(nic.linkSpeedBps) / 1e9, 'f', 1))
-                                 : QStringLiteral("link N/A");
+                                 : QStringLiteral("链路 N/A");
         const QString rx = nic.rxBytesPerSec.value.has_value() ? mb(*nic.rxBytesPerSec.value) : QStringLiteral("N/A");
         const QString tx = nic.txBytesPerSec.value.has_value() ? mb(*nic.txBytesPerSec.value) : QStringLiteral("N/A");
         const QString session = QStringLiteral("Σ %1 / %2")
@@ -100,15 +100,15 @@ void NetworkPage::setSnapshot(const core::SystemSnapshot &snapshot)
     }
 
     if (snapshot.network.empty()) {
-        m_table->addRow(QStringLiteral("Adapters"), QStringLiteral("no physical adapter up"));
+        m_table->addRow(QStringLiteral("网卡"), QStringLiteral("无已连接的物理网卡"));
     }
 
     if (withRates > 0) {
         m_a->setValue(core::Metric<double>::available(rxSum / kMb), QStringLiteral("MB/s"), 1);
         m_b->setValue(core::Metric<double>::available(txSum / kMb), QStringLiteral("MB/s"), 1);
     } else {
-        m_a->setValue(core::Metric<double>::unavailable(QStringLiteral("no rate yet (first sample)")), QString(), 0);
-        m_b->setValue(core::Metric<double>::unavailable(QStringLiteral("no rate yet (first sample)")), QString(), 0);
+        m_a->setValue(core::Metric<double>::unavailable(QStringLiteral("暂无速率（首帧）")), QString(), 0);
+        m_b->setValue(core::Metric<double>::unavailable(QStringLiteral("暂无速率（首帧）")), QString(), 0);
     }
 
     m_c->setValue(core::Metric<double>::available(static_cast<double>(rxSession) / kGb), QStringLiteral("GB"), 2);

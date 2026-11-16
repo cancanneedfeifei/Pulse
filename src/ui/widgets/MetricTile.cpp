@@ -61,7 +61,7 @@ void MetricTile::setValue(const core::Metric<double> &value, QString unit, int d
 
     QString tooltip = value.detail;
     if (stale && sampledAtMs > 0) {
-        tooltip = QStringLiteral("Last sampled: %1")
+        tooltip = QStringLiteral("上次采样：%1")
                       .arg(QDateTime::fromMSecsSinceEpoch(sampledAtMs).toString(QStringLiteral("HH:mm:ss")));
     }
     m_value->setToolTip(tooltip);

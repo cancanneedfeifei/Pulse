@@ -39,14 +39,14 @@ void SamplerWorker::start(int intervalMs)
     QString error;
     const bool cpuOk = (m_cpuProvider != nullptr) && m_cpuProvider->initialize(&error);
     if (!cpuOk) {
-        m_initError = error.isEmpty() ? QStringLiteral("cpu provider unavailable") : error;
+        m_initError = error.isEmpty() ? QStringLiteral("CPU 数据源不可用") : error;
         emit failed(m_initError);
         return;
     }
 
     QString memoryError;
     if (m_memoryProvider == nullptr || !m_memoryProvider->initialize(&memoryError)) {
-        m_initError = memoryError.isEmpty() ? QStringLiteral("memory provider unavailable")
+        m_initError = memoryError.isEmpty() ? QStringLiteral("内存数据源不可用")
                                             : memoryError;
         emit failed(m_initError);
         return;

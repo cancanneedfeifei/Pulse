@@ -31,8 +31,8 @@ OverviewPage::OverviewPage(QWidget *parent)
     outer->setContentsMargins(0, 0, 0, 0);
     outer->setSpacing(16);
 
-    auto *header = new PageHeader(QStringLiteral("OVERVIEW"), this);
-    header->setSubtitle(QStringLiteral("System status at a glance"));
+    auto *header = new PageHeader(QStringLiteral("总览"), this);
+    header->setSubtitle(QStringLiteral("系统状态一览"));
     outer->addWidget(header);
 
     auto *grid = new QGridLayout();
@@ -42,10 +42,10 @@ OverviewPage::OverviewPage(QWidget *parent)
 
     m_cpu = new MetricCard(QStringLiteral("CPU"), NavId::Cpu, this);
     m_gpu = new MetricCard(QStringLiteral("GPU"), NavId::Gpu, this);
-    m_memory = new MetricCard(QStringLiteral("MEMORY"), NavId::Memory, this);
-    m_network = new MetricCard(QStringLiteral("NETWORK"), NavId::Network, this);
-    m_storage = new MetricCard(QStringLiteral("STORAGE"), NavId::Storage, this);
-    m_power = new MetricCard(QStringLiteral("POWER"), NavId::Power, this);
+    m_memory = new MetricCard(QStringLiteral("内存"), NavId::Memory, this);
+    m_network = new MetricCard(QStringLiteral("网络"), NavId::Network, this);
+    m_storage = new MetricCard(QStringLiteral("存储"), NavId::Storage, this);
+    m_power = new MetricCard(QStringLiteral("电源"), NavId::Power, this);
 
     for (auto *card : cards()) {
         card->setMinimumHeight(200);
@@ -83,7 +83,7 @@ void OverviewPage::setSnapshot(const core::SystemSnapshot &snapshot)
     m_cpu->setSecondaryMeterVisible(false);
     if (snapshot.cpu.temperatureC.value.has_value()) {
         m_cpu->setSecondaryText(
-            QStringLiteral("ACPI zone %1 °C").arg(QString::number(*snapshot.cpu.temperatureC.value, 'f', 0)));
+            QStringLiteral("ACPI 热区 %1 °C").arg(QString::number(*snapshot.cpu.temperatureC.value, 'f', 0)));
     } else {
         m_cpu->setSecondaryText(QString());
     }
@@ -108,7 +108,7 @@ void OverviewPage::setSnapshot(const core::SystemSnapshot &snapshot)
         } else if (gpu->usagePercent.value.has_value()) {
             m_gpu->setPrimary(gpu->usagePercent, QStringLiteral("%"), 0);
         } else {
-            m_gpu->setPrimary(core::Metric<double>::unavailable(QStringLiteral("no gpu data")), QString(), 0);
+            m_gpu->setPrimary(core::Metric<double>::unavailable(QStringLiteral("无 GPU 数据")), QString(), 0);
         }
         m_gpu->setSecondaryMeterVisible(false);
 
@@ -120,9 +120,9 @@ void OverviewPage::setSnapshot(const core::SystemSnapshot &snapshot)
         }
         m_gpu->setFooter(gpu->name);
     } else {
-        m_gpu->setPrimary(core::Metric<double>::unavailable(QStringLiteral("no gpu")), QString(), 0);
+        m_gpu->setPrimary(core::Metric<double>::unavailable(QStringLiteral("无 GPU")), QString(), 0);
         m_gpu->setSecondaryText(QString());
-        m_gpu->setFooter(QStringLiteral("not detected"));
+        m_gpu->setFooter(QStringLiteral("未检测到"));
         m_gpu->setSecondaryMeterVisible(false);
     }
 
@@ -186,12 +186,12 @@ void OverviewPage::setSnapshot(const core::SystemSnapshot &snapshot)
         m_storage->setSecondaryText(QString());
     } else if (hasDiskTotal) {
         m_storage->setPrimary(Metric<double>::unavailable(
-                                  QStringLiteral("spanned volume: complete used capacity unknown")), QString(), 0);
+                                  QStringLiteral("跨盘卷：无法确定完整已用容量")), QString(), 0);
         m_storage->setSecondaryMeterVisible(false);
-        m_storage->setSecondaryText(QStringLiteral("Total %1 GB")
+        m_storage->setSecondaryText(QStringLiteral("总计 %1 GB")
                                         .arg(QString::number(static_cast<double>(diskTotalBytes) / (1024.0 * 1024.0 * 1024.0), 'f', 0)));
     } else {
-        m_storage->setPrimary(Metric<double>::unavailable(QStringLiteral("no disk capacity")), QString(), 0);
+        m_storage->setPrimary(Metric<double>::unavailable(QStringLiteral("无磁盘容量")), QString(), 0);
         m_storage->setSecondaryMeterVisible(false);
         m_storage->setSecondaryText(QString());
     }
@@ -201,24 +201,24 @@ void OverviewPage::setSnapshot(const core::SystemSnapshot &snapshot)
         m_power->setPrimary(snapshot.power.batteryPercent, QStringLiteral("%"), 0);
         QString state;
         switch (snapshot.power.chargeState) {
-        case core::ChargeState::Charging: state = QStringLiteral("Charging"); break;
-        case core::ChargeState::Discharging: state = QStringLiteral("On battery"); break;
-        case core::ChargeState::Full: state = QStringLiteral("Fully charged"); break;
-        case core::ChargeState::NotCharging: state = QStringLiteral("AC power"); break;
+        case core::ChargeState::Charging: state = QStringLiteral("充电中"); break;
+        case core::ChargeState::Discharging: state = QStringLiteral("电池供电"); break;
+        case core::ChargeState::Full: state = QStringLiteral("已充满"); break;
+        case core::ChargeState::NotCharging: state = QStringLiteral("交流电源"); break;
         case core::ChargeState::Unknown: break;
         }
         if (state.isEmpty()) {
-            state = snapshot.power.isOnAcPower ? QStringLiteral("AC") : QStringLiteral("Battery");
+            state = snapshot.power.isOnAcPower ? QStringLiteral("交流电源") : QStringLiteral("电池");
         }
         if (snapshot.power.batteryHealthPercent.value.has_value()) {
-            state += QStringLiteral(" · %1 % health")
+            state += QStringLiteral(" · 健康度 %1%")
                          .arg(QString::number(*snapshot.power.batteryHealthPercent.value, 'f', 0));
         }
         m_power->setSecondaryText(state);
     } else {
-        m_power->setPrimary(Metric<double>::unavailable(QStringLiteral("no battery present")),
+        m_power->setPrimary(Metric<double>::unavailable(QStringLiteral("未检测到电池")),
                             QString(), 0);
-        m_power->setSecondaryText(QStringLiteral("No battery"));
+        m_power->setSecondaryText(QStringLiteral("无电池"));
     }
 }
 

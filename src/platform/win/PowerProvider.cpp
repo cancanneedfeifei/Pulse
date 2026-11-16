@@ -321,7 +321,7 @@ void PowerProvider::sample(core::PowerInfo &out)
     // 功率：归一化后求和；全部未知 → N/A（不当 0）
     if (powerCount > 0) {
         out.batteryPowerW = core::Metric<double>::available(powerSum / 1000.0);
-        out.batteryPowerW.detail = QStringLiteral("BatteryIOCTL, normalized (discharge positive)");
+        out.batteryPowerW.detail = QStringLiteral("BatteryIOCTL，已归一化（放电为正）");
     } else {
         out.batteryPowerW = core::Metric<double>::unavailable(
             anyUnknownRate ? QStringLiteral("BATTERY_UNKNOWN_RATE") : QStringLiteral("no battery status"));
