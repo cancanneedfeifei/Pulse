@@ -90,7 +90,7 @@ TrayController::TrayController(MainWindow *mainWindow, QObject *parent)
     m_hideTimer = new QTimer(this);
     m_hideTimer->setObjectName(QStringLiteral("trayHideTimer"));
     m_hideTimer->setSingleShot(true);
-    m_hideTimer->setInterval(400);
+    m_hideTimer->setInterval(100);
     connect(m_hideTimer, &QTimer::timeout, this, [this]() {
         if (!cursorIsInsideTrayOrPopup()) {
             m_popup->hide();
