@@ -80,6 +80,7 @@ void OverviewPage::setSnapshot(const core::SystemSnapshot &snapshot)
     // CPU：温度优先，Phase 2 无温度来源时回落到使用率
     // 主值固定为使用率：ACPI 热区温度语义不等于 CPU 温度，不能当作 CPU 主值展示
     m_cpu->setPrimary(snapshot.cpu.usagePercent, QStringLiteral("%"), 0);
+    m_cpu->setActivity(snapshot.cpu.usagePercent);
     m_cpu->setSecondaryMeterVisible(false);
     if (snapshot.cpu.temperatureC.value.has_value()) {
         m_cpu->setSecondaryText(
@@ -102,6 +103,7 @@ void OverviewPage::setSnapshot(const core::SystemSnapshot &snapshot)
     }
 
     if (gpu != nullptr) {
+        m_gpu->setActivity(gpu->usagePercent);
         // 主值优先温度（NVML），没有温度再退回使用率，最后退回显存
         if (gpu->temperatureC.value.has_value()) {
             m_gpu->setPrimary(gpu->temperatureC, QStringLiteral("°C"), 0);
@@ -120,6 +122,7 @@ void OverviewPage::setSnapshot(const core::SystemSnapshot &snapshot)
         }
         m_gpu->setFooter(gpu->name);
     } else {
+        m_gpu->setActivity(core::Metric<double>::unavailable(QStringLiteral("无 GPU")));
         m_gpu->setPrimary(core::Metric<double>::unavailable(QStringLiteral("无 GPU")), QString(), 0);
         m_gpu->setSecondaryText(QString());
         m_gpu->setFooter(QStringLiteral("未检测到"));
@@ -135,6 +138,7 @@ void OverviewPage::setSnapshot(const core::SystemSnapshot &snapshot)
     } else {
         m_memory->setPrimary(Metric<double>::unavailable(), QString(), 0);
     }
+    m_memory->setActivity(snapshot.memory.usagePercent);
     m_memory->setSecondaryMeterVisible(true);
     m_memory->setSecondaryMeter(snapshot.memory.usagePercent);
 
@@ -150,6 +154,12 @@ void OverviewPage::setSnapshot(const core::SystemSnapshot &snapshot)
             net.txBytesPerSec.value.has_value() ? formatRate(*net.txBytesPerSec.value) : QStringLiteral("N/A")));
         m_network->setFooter(net.name);
         m_network->setSpark({});
+        m_network->setActivity(core::Metric<double>::unavailable());
+    } else {
+        m_network->setPrimary(core::Metric<double>::unavailable(), QString(), 0);
+        m_network->setSecondaryText(QStringLiteral("↓ N/A · ↑ N/A"));
+        m_network->setFooter(QStringLiteral("未检测到已连接网卡"));
+        m_network->setActivity(core::Metric<double>::unavailable());
     }
 
     // STORAGE：总容量按物理盘合计；已用只计完全归属单盘的卷；存在跨盘卷 → 已用 N/A
@@ -180,6 +190,7 @@ void OverviewPage::setSnapshot(const core::SystemSnapshot &snapshot)
         m_storage->setPrimary(Metric<double>::available(used),
                               QStringLiteral("/ %1 GB").arg(QString::number(total, 'f', 0)), 0);
         m_storage->setSecondaryMeterVisible(true);
+        m_storage->setActivity(Metric<double>::available(used / total * 100.0));
         if (total > 0.0) {
             m_storage->setSecondaryMeter(Metric<double>::available(used / total * 100.0));
         }
@@ -188,17 +199,20 @@ void OverviewPage::setSnapshot(const core::SystemSnapshot &snapshot)
         m_storage->setPrimary(Metric<double>::unavailable(
                                   QStringLiteral("跨盘卷：无法确定完整已用容量")), QString(), 0);
         m_storage->setSecondaryMeterVisible(false);
+        m_storage->setActivity(Metric<double>::unavailable());
         m_storage->setSecondaryText(QStringLiteral("总计 %1 GB")
                                         .arg(QString::number(static_cast<double>(diskTotalBytes) / (1024.0 * 1024.0 * 1024.0), 'f', 0)));
     } else {
         m_storage->setPrimary(Metric<double>::unavailable(QStringLiteral("无磁盘容量")), QString(), 0);
         m_storage->setSecondaryMeterVisible(false);
+        m_storage->setActivity(Metric<double>::unavailable());
         m_storage->setSecondaryText(QString());
     }
 
     // POWER
     if (snapshot.power.isBatteryPresent) {
         m_power->setPrimary(snapshot.power.batteryPercent, QStringLiteral("%"), 0);
+        m_power->setActivity(snapshot.power.batteryPercent);
         QString state;
         switch (snapshot.power.chargeState) {
         case core::ChargeState::Charging: state = QStringLiteral("充电中"); break;
@@ -216,6 +230,7 @@ void OverviewPage::setSnapshot(const core::SystemSnapshot &snapshot)
         }
         m_power->setSecondaryText(state);
     } else {
+        m_power->setActivity(Metric<double>::unavailable());
         m_power->setPrimary(Metric<double>::unavailable(QStringLiteral("未检测到电池")),
                             QString(), 0);
         m_power->setSecondaryText(QStringLiteral("无电池"));

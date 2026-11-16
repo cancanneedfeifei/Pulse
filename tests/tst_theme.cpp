@@ -22,6 +22,10 @@ void TestTheme::colorsMatchDesignTokens()
     QCOMPARE(c.text.name(), QStringLiteral("#e8edf2"));
     QCOMPARE(c.secondaryText.name(), QStringLiteral("#8b98a8"));
     QCOMPARE(c.border.name(), QStringLiteral("#28323e"));
+    QCOMPARE(c.warning.name(), QStringLiteral("#ffb454"));
+    QCOMPARE(c.danger.name(), QStringLiteral("#ff6573"));
+    QCOMPARE(c.cyan.name(), QStringLiteral("#5fd9e8"));
+    QCOMPARE(c.blue.name(), QStringLiteral("#78a5ff"));
 }
 
 void TestTheme::metricsMatchDesignTokens()

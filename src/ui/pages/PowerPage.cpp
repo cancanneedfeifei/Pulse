@@ -9,6 +9,7 @@
 #include "ui/widgets/MetricTile.h"
 #include "ui/widgets/PageHeader.h"
 #include "ui/widgets/SectionPanel.h"
+#include "ui/widgets/HardwareHero.h"
 
 namespace pulse::ui {
 namespace {
@@ -47,6 +48,9 @@ PowerPage::PowerPage(QWidget *parent)
 
     outer->addWidget(new PageHeader(QStringLiteral("电源"), this));
 
+    m_hero = new HardwareHero(HardwareKind::Power, this);
+    outer->addWidget(m_hero);
+
     m_a = new MetricTile(QStringLiteral("电量"), this);
     m_b = new MetricTile(QStringLiteral("电源状态"), this);
     m_c = new MetricTile(QStringLiteral("剩余时间"), this);
@@ -76,6 +80,12 @@ PowerPage::PowerPage(QWidget *parent)
 void PowerPage::setSnapshot(const core::SystemSnapshot &snapshot)
 {
     const core::PowerInfo &power = snapshot.power;
+    const QString powerSummary = power.isBatteryPresent
+                                     ? QStringLiteral("电池 · %1").arg(stateText(power))
+                                     : QStringLiteral("未检测到电池 · 交流供电信息按系统状态显示");
+    m_hero->setSummary(QStringLiteral("电源与电池"), powerSummary);
+    m_hero->setActivity(power.isBatteryPresent ? power.batteryPercent
+                                               : core::Metric<double>::unavailable());
 
     m_table->clear();
     m_table->addRow(QStringLiteral("电池数量"), QString::number(power.batteryCount));

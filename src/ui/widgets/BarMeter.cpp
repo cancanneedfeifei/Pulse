@@ -65,7 +65,8 @@ void BarMeter::paintEvent(QPaintEvent *event)
     if (!isNa() && ratio() > 0.0) {
         QRectF fill = track;
         fill.setWidth(track.width() * ratio());
-        painter.setBrush(c.primary);
+        const double percent = *m_value.value;
+        painter.setBrush(percent >= 95.0 ? c.danger : (percent >= 80.0 ? c.warning : c.primary));
         painter.drawRoundedRect(fill, theme::metrics().radiusBar, theme::metrics().radiusBar);
     }
 }

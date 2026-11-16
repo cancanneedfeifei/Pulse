@@ -12,6 +12,7 @@
 #include "ui/widgets/PageHeader.h"
 #include "ui/theme/Theme.h"
 #include "ui/widgets/SectionPanel.h"
+#include "ui/widgets/HardwareHero.h"
 
 namespace pulse::ui {
 namespace {
@@ -42,6 +43,9 @@ CpuPage::CpuPage(QWidget *parent)
 
     auto *header = new PageHeader(QStringLiteral("CPU"), this);
     outer->addWidget(header);
+
+    m_hero = new HardwareHero(HardwareKind::Processor, this);
+    outer->addWidget(m_hero);
 
     m_usage = new MetricTile(QStringLiteral("使用率"), this);
     // 语义：ACPI 热区温度，不是 CPU 核心/封装温度
@@ -74,6 +78,13 @@ CpuPage::CpuPage(QWidget *parent)
 void CpuPage::setSnapshot(const core::SystemSnapshot &snapshot)
 {
     const auto &cpu = snapshot.cpu;
+    QString coreInfo = QStringLiteral("核心 / 线程信息不可用");
+    if (cpu.physicalCores > 0 && cpu.logicalCores > 0) {
+        coreInfo = QStringLiteral("%1 核 · %2 线程").arg(cpu.physicalCores).arg(cpu.logicalCores);
+    }
+    m_hero->setSummary(cpu.modelName.isEmpty() ? QStringLiteral("CPU 型号 N/A") : cpu.modelName,
+                       coreInfo);
+    m_hero->setActivity(cpu.usagePercent);
     m_usage->setValue(cpu.usagePercent, QStringLiteral("%"), 0);
     m_temp->setValue(cpu.temperatureC, QStringLiteral("°C"), 0);
     m_clock->setValue(cpu.currentClockMHz, QStringLiteral("MHz"), 0);

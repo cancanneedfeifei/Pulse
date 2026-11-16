@@ -6,8 +6,26 @@
 #include <QVBoxLayout>
 
 #include "ui/widgets/BarMeter.h"
+#include "ui/widgets/HardwareVisual.h"
 
 namespace pulse::ui {
+namespace {
+
+HardwareKind hardwareKindFor(NavId id)
+{
+    switch (id) {
+    case NavId::Cpu: return HardwareKind::Processor;
+    case NavId::Gpu: return HardwareKind::GraphicsCard;
+    case NavId::Memory: return HardwareKind::Memory;
+    case NavId::Storage: return HardwareKind::Storage;
+    case NavId::Network: return HardwareKind::Network;
+    case NavId::Power: return HardwareKind::Power;
+    case NavId::Overview: case NavId::Settings: case NavId::Count: break;
+    }
+    return HardwareKind::Processor;
+}
+
+} // namespace
 
 MetricCard::MetricCard(QString title, NavId target, QWidget *parent)
     : QWidget(parent)
@@ -19,12 +37,28 @@ MetricCard::MetricCard(QString title, NavId target, QWidget *parent)
     setCursor(Qt::PointingHandCursor);
 
     m_layout = new QVBoxLayout(this);
-    m_layout->setContentsMargins(16, 14, 16, 14);
-    m_layout->setSpacing(6);
+    m_layout->setContentsMargins(14, 12, 14, 12);
+    m_layout->setSpacing(3);
+
+    auto *heading = new QHBoxLayout();
+    heading->setContentsMargins(0, 0, 0, 0);
+    heading->setSpacing(6);
 
     m_title = new QLabel(title, this);
     m_title->setObjectName(QStringLiteral("cardTitle"));
-    m_layout->addWidget(m_title);
+    heading->addWidget(m_title);
+    heading->addStretch(1);
+    auto *hint = new QLabel(QStringLiteral("实时"), this);
+    hint->setObjectName(QStringLiteral("cardHint"));
+    heading->addWidget(hint);
+    m_layout->addLayout(heading);
+
+    auto *body = new QHBoxLayout();
+    body->setContentsMargins(0, 0, 0, 0);
+    body->setSpacing(2);
+    m_contentLayout = new QVBoxLayout();
+    m_contentLayout->setContentsMargins(0, 0, 0, 0);
+    m_contentLayout->setSpacing(4);
 
     auto *valueRow = new QHBoxLayout();
     valueRow->setContentsMargins(0, 0, 0, 0);
@@ -39,11 +73,11 @@ MetricCard::MetricCard(QString title, NavId target, QWidget *parent)
     valueRow->addWidget(m_unit, 0, Qt::AlignBottom);
     valueRow->addStretch(1);
 
-    m_layout->addLayout(valueRow);
+    m_contentLayout->addLayout(valueRow);
 
     m_secondary = new QLabel(this);
     m_secondary->setObjectName(QStringLiteral("cardSecondary"));
-    m_layout->addWidget(m_secondary);
+    m_contentLayout->addWidget(m_secondary);
 
     m_meterHost = new QWidget(this);
     auto *meterLayout = new QVBoxLayout(m_meterHost);
@@ -52,20 +86,28 @@ MetricCard::MetricCard(QString title, NavId target, QWidget *parent)
     meter->setObjectName(QStringLiteral("cardMeter"));
     meterLayout->addWidget(meter);
     m_meterHost->hide();
-    m_layout->addWidget(m_meterHost);
+    m_contentLayout->addWidget(m_meterHost);
+
+    body->addLayout(m_contentLayout, 3);
+    m_visual = new HardwareVisual(hardwareKindFor(target), this);
+    m_visual->setObjectName(QStringLiteral("cardHardwareVisual"));
+    m_visual->setMinimumWidth(96);
+    m_visual->setMaximumWidth(138);
+    body->addWidget(m_visual, 2);
+    m_layout->addLayout(body, 1);
 
     m_spark = new LineChart(this);
     m_spark->setObjectName(QStringLiteral("cardSpark"));
     m_spark->setMode(ChartMode::Spark);
-    m_spark->setMinimumHeight(48);
+    m_spark->setMinimumHeight(32);
+    m_spark->setMaximumHeight(42);
     m_spark->hide();
-    m_layout->addWidget(m_spark, 1);
+    m_layout->addWidget(m_spark);
 
     m_footer = new QLabel(this);
     m_footer->setObjectName(QStringLiteral("cardFooter"));
     m_layout->addWidget(m_footer);
 
-    m_layout->addStretch(1);
 }
 
 void MetricCard::setPrimary(const core::Metric<double> &value, QString unit, int decimals)
@@ -112,6 +154,11 @@ void MetricCard::setSpark(std::vector<Series> series)
 {
     m_spark->setVisible(!series.empty());
     m_spark->setSeries(std::move(series));
+}
+
+void MetricCard::setActivity(const core::Metric<double> &percent)
+{
+    m_visual->setActivity(percent);
 }
 
 QString MetricCard::primaryText() const

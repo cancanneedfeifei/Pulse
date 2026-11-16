@@ -1,6 +1,7 @@
 ﻿#include <QtTest>
 
 #include <QLabel>
+#include <QImage>
 
 #include "core/model/DataStatus.h"
 #include "ui/widgets/BarMeter.h"
@@ -8,6 +9,7 @@
 #include "ui/widgets/MetricTile.h"
 #include "ui/widgets/PageHeader.h"
 #include "ui/widgets/StatusPill.h"
+#include "ui/widgets/HardwareVisual.h"
 
 class TestWidgets : public QObject
 {
@@ -20,6 +22,8 @@ private slots:
     void statusPillStoresTextAndState();
     void keyValueTableCountsRows();
     void pageHeaderKeepsTitle();
+    void hardwareVisualKeepsItsHardwareKind();
+    void hardwareVisualsPaintAtScalableSizes();
 };
 
 void TestWidgets::barMeterClampsToRange()
@@ -81,6 +85,41 @@ void TestWidgets::pageHeaderKeepsTitle()
 {
     pulse::ui::PageHeader header(QStringLiteral("CPU"));
     QCOMPARE(header.title(), QStringLiteral("CPU"));
+}
+
+void TestWidgets::hardwareVisualKeepsItsHardwareKind()
+{
+    const pulse::ui::HardwareVisual visual(pulse::ui::HardwareKind::GraphicsCard);
+    QCOMPARE(visual.hardwareKind(), pulse::ui::HardwareKind::GraphicsCard);
+}
+
+void TestWidgets::hardwareVisualsPaintAtScalableSizes()
+{
+    const pulse::ui::HardwareKind kinds[] = {
+        pulse::ui::HardwareKind::Processor,
+        pulse::ui::HardwareKind::GraphicsCard,
+        pulse::ui::HardwareKind::Memory,
+        pulse::ui::HardwareKind::Storage,
+        pulse::ui::HardwareKind::Network,
+        pulse::ui::HardwareKind::Power,
+    };
+
+    for (const auto kind : kinds) {
+        pulse::ui::HardwareVisual visual(kind);
+        visual.resize(230, 120);
+        visual.setActivity(pulse::core::Metric<double>::available(68.0));
+        QImage image(230, 120, QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::transparent);
+        visual.render(&image);
+
+        int paintedPixels = 0;
+        for (int y = 0; y < image.height(); ++y) {
+            for (int x = 0; x < image.width(); ++x) {
+                paintedPixels += qAlpha(image.pixel(x, y)) > 0 ? 1 : 0;
+            }
+        }
+        QVERIFY(paintedPixels > 100);
+    }
 }
 
 QTEST_MAIN(TestWidgets)

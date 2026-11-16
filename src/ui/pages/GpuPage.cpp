@@ -9,6 +9,7 @@
 #include "ui/widgets/MetricTile.h"
 #include "ui/widgets/PageHeader.h"
 #include "ui/widgets/SectionPanel.h"
+#include "ui/widgets/HardwareHero.h"
 
 namespace pulse::ui {
 
@@ -23,6 +24,9 @@ GpuPage::GpuPage(QWidget *parent)
 
     auto *header = new PageHeader(QStringLiteral("GPU"), this);
     outer->addWidget(header);
+
+    m_hero = new HardwareHero(HardwareKind::GraphicsCard, this);
+    outer->addWidget(m_hero);
 
     // 使用率 = PDH GPU Engine 聚合口径，不是厂商原生利用率
     m_a = new MetricTile(QStringLiteral("使用率（PDH 聚合）"), this);
@@ -54,6 +58,8 @@ GpuPage::GpuPage(QWidget *parent)
 void GpuPage::setSnapshot(const core::SystemSnapshot &snapshot)
 {
     if (snapshot.gpus.empty()) {
+        m_hero->setSummary(QStringLiteral("未检测到 GPU"), QStringLiteral("GPU 数据不可用"));
+        m_hero->setActivity(core::Metric<double>::unavailable(QStringLiteral("无 GPU")));
         m_a->setValue(core::Metric<double>::unavailable(), QString(), 0);
         m_b->setValue(core::Metric<double>::unavailable(), QString(), 0);
         m_c->setValue(core::Metric<double>::unavailable(), QString(), 0);
@@ -70,6 +76,9 @@ void GpuPage::setSnapshot(const core::SystemSnapshot &snapshot)
         }
     }
     const auto &gpu = *primary;
+    m_hero->setSummary(gpu.name.isEmpty() ? QStringLiteral("GPU 型号 N/A") : gpu.name,
+                       gpu.vendor.isEmpty() ? QStringLiteral("厂商信息 N/A") : gpu.vendor);
+    m_hero->setActivity(gpu.usagePercent);
     m_a->setValue(gpu.usagePercent, QStringLiteral("%"), 0);
     m_b->setValue(gpu.temperatureC, QStringLiteral("°C"), 0);
     if (gpu.vramUsedBytes.value.has_value()) {

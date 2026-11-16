@@ -10,6 +10,7 @@ namespace pulse::ui {
 class KeyValueTable;
 class LineChart;
 class MetricTile;
+class HardwareHero;
 
 class MemoryPage : public Page
 {
@@ -28,6 +29,7 @@ private:
     MetricTile *m_d = nullptr;
     LineChart *m_chart = nullptr;
     KeyValueTable *m_table = nullptr;
+    HardwareHero *m_hero = nullptr;
 };
 
 } // namespace pulse::ui

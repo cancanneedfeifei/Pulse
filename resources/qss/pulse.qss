@@ -1,4 +1,4 @@
-﻿/* Pulse — 全局样式表。@token 由 Theme::loadStyleSheet() 替换为实际色值。 */
+/* Pulse hardware dashboard. @token values are resolved by Theme::loadStyleSheet(). */
 
 QWidget {
     color: @text;
@@ -6,91 +6,107 @@ QWidget {
     font-size: 13px;
 }
 
-#centralWidget, #contentArea, #pageStack {
-    background: @background;
-}
+#centralWidget, #contentArea, #pageStack { background: @background; }
 
-/* ---------- 顶部栏 ---------- */
 #topBar {
     background: @background;
     border-bottom: 1px solid @border;
 }
-
-#brandLabel { color: @primary; font-size: 20px; font-weight: 600; letter-spacing: 2px; }
+#brandLabel { color: @primary; font-size: 20px; font-weight: 700; letter-spacing: 2px; }
 #hostLabel { color: @secondaryText; font-size: 12px; background: transparent; }
-/* ---------- 左侧导航 ---------- */
+#clockLabel {
+    color: @text;
+    background: @surface;
+    border: 1px solid @border;
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-family: "Cascadia Mono", "Consolas", monospace;
+}
+
 #sideNav { background: @background; border-right: 1px solid @border; }
 #navButton {
     background: transparent;
-    border: none;
-    border-radius: 6px;
+    border: 1px solid transparent;
+    border-radius: 7px;
     color: @secondaryText;
     text-align: left;
     padding-left: 16px;
     font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 1px;
+    font-weight: 650;
+    letter-spacing: 0.8px;
 }
 #navButton:hover { background: @secondarySurface; color: @text; }
 #navButton:checked {
     background: @secondarySurface;
     color: @text;
+    border: 1px solid @border;
     border-left: 2px solid @primary;
-    padding-left: 14px;
+    padding-left: 15px;
 }
 #navSeparator { background: @border; border: none; }
 
-/* ---------- 内容区 ---------- */
-#pageTitle { color: @text; font-size: 20px; font-weight: 600; background: transparent; }
+#pageTitle { color: @text; font-size: 23px; font-weight: 650; background: transparent; }
 #pageSubtitle { color: @secondaryText; font-size: 12px; background: transparent; }
 #pagePlaceholder { color: @secondaryText; font-size: 13px; background: transparent; }
 
-/* ---------- 卡片 ---------- */
-#metricCard { background: @surface; border: 1px solid @border; border-radius: 6px; }
-#metricCard:hover { background: @secondarySurface; border: 1px solid rgba(163, 255, 95, 0.25); }
-
-#cardTitle { color: @secondaryText; font-size: 11px; font-weight: 600; letter-spacing: 1px; background: transparent; }
-#cardPrimary { color: @text; font-family: "Cascadia Mono", "Consolas", monospace; font-size: 30px; font-weight: 600; background: transparent; }
-#cardUnit { color: @secondaryText; font-size: 11px; background: transparent; }
-#cardSecondary { color: @secondaryText; font-size: 12px; background: transparent; }
-#cardFooter { color: @secondaryText; font-size: 11px; background: transparent; }
-
-/* ---------- 通用组件 ---------- */
-#sectionPanel { background: @surface; border: 1px solid @border; border-radius: 6px; }
-#sectionTitle { color: @secondaryText; font-size: 12px; font-weight: 600; letter-spacing: 1px; background: transparent; }
-#metricTileLabel { color: @secondaryText; font-size: 11px; background: transparent; }
-#metricTileValue { color: @text; font-family: "Cascadia Mono", "Consolas", monospace; font-size: 22px; font-weight: 500; background: transparent; }
-#kvKey { color: @secondaryText; font-size: 12px; background: transparent; }
-#kvValue { color: @text; font-family: "Cascadia Mono", "Consolas", monospace; font-size: 12px; background: transparent; }
-#statusDot { color: @secondaryText; background: transparent; }
-#statusDot[active="true"] { color: @primary; }
-#statusText { color: @secondaryText; font-size: 12px; background: transparent; }
-
-/* ---------- 表单控件 ---------- */
-#settingsNote {
-    color: @secondaryText;
-    font-size: 12px;
+#metricCard {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 @surface, stop:1 @secondarySurface);
+    border: 1px solid @border;
+    border-radius: 8px;
+}
+#metricCard:hover { border: 1px solid rgba(163, 255, 95, 0.52); }
+#cardTitle { color: @secondaryText; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; background: transparent; }
+#cardPrimary {
+    color: @text;
+    font-family: "Cascadia Mono", "Consolas", monospace;
+    font-size: 29px;
+    font-weight: 650;
     background: transparent;
 }
+#cardUnit { color: @secondaryText; font-size: 11px; background: transparent; }
+#cardSecondary { color: @text; font-size: 12px; background: transparent; }
+#cardFooter { color: @secondaryText; font-size: 10px; background: transparent; }
+#cardHint { color: @primary; font-size: 9px; font-weight: 700; letter-spacing: 1px; background: transparent; }
+#hardwareHero {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 @surface, stop:1 @secondarySurface);
+    border: 1px solid @border;
+    border-radius: 8px;
+}
+#hardwareEyebrow { color: @cyan; font-size: 9px; font-weight: 700; letter-spacing: 1.4px; background: transparent; }
+#hardwareName { color: @text; font-size: 19px; font-weight: 600; background: transparent; }
+#hardwareDetail { color: @secondaryText; font-size: 12px; background: transparent; }
 
+#sectionPanel, #metricTileCard {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 @surface, stop:1 @secondarySurface);
+    border: 1px solid @border;
+    border-radius: 8px;
+}
+#sectionTitle { color: @secondaryText; font-size: 11px; font-weight: 700; letter-spacing: 1px; background: transparent; }
+#metricTileLabel { color: @secondaryText; font-size: 11px; background: transparent; }
+#metricTileValue {
+    color: @text;
+    font-family: "Cascadia Mono", "Consolas", monospace;
+    font-size: 22px;
+    font-weight: 600;
+    background: transparent;
+}
+#kvKey { color: @secondaryText; font-size: 11px; background: transparent; }
+#kvValue { color: @text; font-family: "Cascadia Mono", "Consolas", monospace; font-size: 11px; background: transparent; }
+#statusDot { color: @secondaryText; background: transparent; }
+#statusDot[active="true"] { color: @success; }
+#statusText { color: @secondaryText; font-size: 12px; background: transparent; }
+
+#settingsNote { color: @secondaryText; font-size: 12px; background: transparent; }
 QComboBox {
     background: @secondarySurface;
     border: 1px solid @border;
-    border-radius: 4px;
-    padding: 4px 10px;
+    border-radius: 6px;
+    padding: 6px 10px;
     color: @text;
     min-width: 140px;
 }
-
-QComboBox:hover {
-    border: 1px solid rgba(163, 255, 95, 0.25);
-}
-
-QComboBox::drop-down {
-    border: none;
-    width: 20px;
-}
-
+QComboBox:hover { border: 1px solid rgba(163, 255, 95, 0.4); }
+QComboBox::drop-down { border: none; width: 20px; }
 QComboBox QAbstractItemView {
     background: @surface;
     border: 1px solid @border;
@@ -100,28 +116,9 @@ QComboBox QAbstractItemView {
     outline: none;
 }
 
-#pageScroll, #pageScroll > QWidget > QWidget {
-    background: transparent;
-    border: none;
-}
-
-QScrollBar:vertical {
-    background: transparent;
-    width: 10px;
-    margin: 0;
-}
-
-QScrollBar::handle:vertical {
-    background: @border;
-    border-radius: 5px;
-    min-height: 32px;
-}
-
-QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
-    height: 0;
-}
-
-#staleDot {
-    color: @secondaryText;
-    font-size: 10px;
-}
+#pageScroll, #pageScroll > QWidget > QWidget { background: transparent; border: none; }
+QScrollBar:vertical { background: transparent; width: 10px; margin: 0; }
+QScrollBar::handle:vertical { background: @border; border-radius: 5px; min-height: 32px; }
+QScrollBar::handle:vertical:hover { background: @secondaryText; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+#staleDot { color: @warning; font-size: 10px; }

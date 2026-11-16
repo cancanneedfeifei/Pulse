@@ -37,6 +37,10 @@ add_library(pulse_ui STATIC
     widgets/LineChart.cpp
     widgets/MetricCard.h
     widgets/MetricCard.cpp
+    widgets/HardwareVisual.h
+    widgets/HardwareVisual.cpp
+    widgets/HardwareHero.h
+    widgets/HardwareHero.cpp
     mainwindow/TopBar.h
     mainwindow/TopBar.cpp
     mainwindow/SideNav.h

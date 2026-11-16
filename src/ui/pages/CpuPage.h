@@ -12,6 +12,7 @@ namespace pulse::ui {
 class BarMeter;
 class LineChart;
 class MetricTile;
+class HardwareHero;
 
 class CpuPage : public Page
 {
@@ -31,6 +32,7 @@ private:
     MetricTile *m_power = nullptr;
     LineChart *m_chart = nullptr;
     QWidget *m_coreHost = nullptr;
+    HardwareHero *m_hero = nullptr;
 };
 
 } // namespace pulse::ui

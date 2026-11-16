@@ -6,6 +6,7 @@
 #include "ui/NavId.h"
 #include "ui/pages/OverviewPage.h"
 #include "ui/widgets/MetricCard.h"
+#include "ui/widgets/HardwareVisual.h"
 
 namespace {
 
@@ -34,6 +35,8 @@ private slots:
     void clickingCpuCardRequestsCpuPage();
     void allUnavailableDoesNotCrashAndKeepsCards();
     void unavailablePrimaryRendersNa();
+    void allCardsHaveHardwareIllustrations();
+    void cardsFitMinimumWindowWidth();
 };
 
 void TestOverview::hasSixCards()
@@ -81,6 +84,28 @@ void TestOverview::unavailablePrimaryRendersNa()
     page.setSnapshot(sampleSnapshot());
     page.setSnapshot(pulse::core::SystemSnapshot{});
     QCOMPARE(page.cards().front()->primaryText(), QStringLiteral("N/A"));
+}
+
+void TestOverview::allCardsHaveHardwareIllustrations()
+{
+    pulse::ui::OverviewPage page;
+    const auto cards = page.cards();
+    for (auto *card : cards) {
+        QCOMPARE(card->findChildren<pulse::ui::HardwareVisual *>().size(), 1);
+    }
+}
+
+void TestOverview::cardsFitMinimumWindowWidth()
+{
+    pulse::ui::OverviewPage page;
+    page.resize(1024, 640);
+    page.show();
+    QVERIFY(QTest::qWaitForWindowExposed(&page));
+    for (auto *card : page.cards()) {
+        QVERIFY(card->width() > 0);
+        QVERIFY(card->height() > 0);
+        QVERIFY(card->geometry().right() < page.width());
+    }
 }
 
 QTEST_MAIN(TestOverview)

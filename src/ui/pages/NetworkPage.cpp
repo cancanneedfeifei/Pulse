@@ -9,6 +9,7 @@
 #include "ui/widgets/MetricTile.h"
 #include "ui/widgets/PageHeader.h"
 #include "ui/widgets/SectionPanel.h"
+#include "ui/widgets/HardwareHero.h"
 
 namespace pulse::ui {
 namespace {
@@ -39,6 +40,9 @@ NetworkPage::NetworkPage(QWidget *parent)
 
     outer->addWidget(new PageHeader(QStringLiteral("网络"), this));
 
+    m_hero = new HardwareHero(HardwareKind::Network, this);
+    outer->addWidget(m_hero);
+
     m_a = new MetricTile(QStringLiteral("下载"), this);
     m_b = new MetricTile(QStringLiteral("上传"), this);
     m_c = new MetricTile(QStringLiteral("本次接收"), this);
@@ -68,6 +72,15 @@ NetworkPage::NetworkPage(QWidget *parent)
 void NetworkPage::setSnapshot(const core::SystemSnapshot &snapshot)
 {
     m_table->clear();
+    if (snapshot.network.empty()) {
+        m_hero->setSummary(QStringLiteral("未检测到已连接网卡"), QStringLiteral("网络接口结构示意"));
+    } else {
+        const auto &nic = snapshot.network.front();
+        m_hero->setSummary(nic.name.isEmpty() ? QStringLiteral("网卡名称 N/A") : nic.name,
+                           QStringLiteral("%1 · %2").arg(nic.type.isEmpty() ? QStringLiteral("类型 N/A") : nic.type,
+                                                         nic.isUp ? QStringLiteral("已连接") : QStringLiteral("未连接")));
+    }
+    m_hero->setActivity(core::Metric<double>::unavailable());
 
     double rxSum = 0.0;
     double txSum = 0.0;

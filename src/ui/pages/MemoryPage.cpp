@@ -10,6 +10,7 @@
 #include "ui/widgets/PageHeader.h"
 #include "ui/theme/Theme.h"
 #include "ui/widgets/SectionPanel.h"
+#include "ui/widgets/HardwareHero.h"
 
 namespace pulse::ui {
 namespace {
@@ -29,6 +30,9 @@ MemoryPage::MemoryPage(QWidget *parent)
     outer->setSpacing(16);
 
     outer->addWidget(new PageHeader(QStringLiteral("内存"), this));
+
+    m_hero = new HardwareHero(HardwareKind::Memory, this);
+    outer->addWidget(m_hero);
 
     m_a = new MetricTile(QStringLiteral("使用率"), this);
     m_b = new MetricTile(QStringLiteral("已用"), this);
@@ -59,6 +63,9 @@ MemoryPage::MemoryPage(QWidget *parent)
 void MemoryPage::setSnapshot(const core::SystemSnapshot &snapshot)
 {
     const auto &mem = snapshot.memory;
+    m_hero->setSummary(mem.totalBytes > 0 ? gb(mem.totalBytes) : QStringLiteral("内存容量 N/A"),
+                       QStringLiteral("物理内存模块结构示意"));
+    m_hero->setActivity(mem.usagePercent);
     m_a->setValue(mem.usagePercent, QStringLiteral("%"), 0);
 
     auto toGb = [](const core::Metric<quint64> &m) {

@@ -14,6 +14,11 @@ struct Colors {
     QColor text;
     QColor secondaryText;
     QColor border;
+    QColor success;
+    QColor warning;
+    QColor danger;
+    QColor cyan;
+    QColor blue;
 };
 
 /// 间距与形状 token（docs/UI_DESIGN.md §5.3）。

@@ -11,6 +11,7 @@
 #include "ui/pages/PowerPage.h"
 #include "ui/pages/SettingsPage.h"
 #include "ui/pages/StoragePage.h"
+#include "ui/widgets/HardwareVisual.h"
 
 class TestPages : public QObject
 {
@@ -19,6 +20,7 @@ class TestPages : public QObject
 private slots:
     void pagesHaveExpectedObjectNames();
     void pagesRenderNaWithEmptySnapshot();
+    void everyHardwareDetailPageHasItsOwnIllustration();
 };
 
 void TestPages::pagesHaveExpectedObjectNames()
@@ -70,6 +72,23 @@ void TestPages::pagesRenderNaWithEmptySnapshot()
     power.setSnapshot(empty);
     QCOMPARE(power.findChildren<QLabel *>(QStringLiteral("metricTileValue")).first()->text(),
              QStringLiteral("N/A"));
+}
+
+void TestPages::everyHardwareDetailPageHasItsOwnIllustration()
+{
+    pulse::ui::CpuPage cpu;
+    pulse::ui::GpuPage gpu;
+    pulse::ui::MemoryPage memory;
+    pulse::ui::StoragePage storage;
+    pulse::ui::NetworkPage network;
+    pulse::ui::PowerPage power;
+
+    QCOMPARE(cpu.findChildren<pulse::ui::HardwareVisual *>().size(), 1);
+    QCOMPARE(gpu.findChildren<pulse::ui::HardwareVisual *>().size(), 1);
+    QCOMPARE(memory.findChildren<pulse::ui::HardwareVisual *>().size(), 1);
+    QCOMPARE(storage.findChildren<pulse::ui::HardwareVisual *>().size(), 1);
+    QCOMPARE(network.findChildren<pulse::ui::HardwareVisual *>().size(), 1);
+    QCOMPARE(power.findChildren<pulse::ui::HardwareVisual *>().size(), 1);
 }
 
 QTEST_MAIN(TestPages)

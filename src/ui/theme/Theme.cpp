@@ -14,6 +14,11 @@ const Colors kColors{
     QColor(0xE8, 0xED, 0xF2), // text
     QColor(0x8B, 0x98, 0xA8), // secondaryText
     QColor(0x28, 0x32, 0x3E), // border
+    QColor(0xA3, 0xFF, 0x5F), // success
+    QColor(0xFF, 0xB4, 0x54), // warning
+    QColor(0xFF, 0x65, 0x73), // danger
+    QColor(0x5F, 0xD9, 0xE8), // cyan
+    QColor(0x78, 0xA5, 0xFF), // blue
 };
 
 const Metrics kMetrics{};
@@ -40,6 +45,11 @@ QString substituteTokens(const QString &qss, const Colors &c)
     out.replace(QStringLiteral("@text"), c.text.name());
     out.replace(QStringLiteral("@secondaryText"), c.secondaryText.name());
     out.replace(QStringLiteral("@border"), c.border.name());
+    out.replace(QStringLiteral("@success"), c.success.name());
+    out.replace(QStringLiteral("@warning"), c.warning.name());
+    out.replace(QStringLiteral("@danger"), c.danger.name());
+    out.replace(QStringLiteral("@cyan"), c.cyan.name());
+    out.replace(QStringLiteral("@blue"), c.blue.name());
     return out;
 }
 

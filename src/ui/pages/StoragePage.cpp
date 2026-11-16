@@ -9,6 +9,7 @@
 #include "ui/widgets/MetricTile.h"
 #include "ui/widgets/PageHeader.h"
 #include "ui/widgets/SectionPanel.h"
+#include "ui/widgets/HardwareHero.h"
 
 namespace pulse::ui {
 namespace {
@@ -65,6 +66,9 @@ StoragePage::StoragePage(QWidget *parent)
 
     outer->addWidget(new PageHeader(QStringLiteral("存储"), this));
 
+    m_hero = new HardwareHero(HardwareKind::Storage, this);
+    outer->addWidget(m_hero);
+
     m_a = new MetricTile(QStringLiteral("温度"), this);
     m_b = new MetricTile(QStringLiteral("读取"), this);
     m_c = new MetricTile(QStringLiteral("写入"), this);
@@ -94,6 +98,35 @@ StoragePage::StoragePage(QWidget *parent)
 void StoragePage::setSnapshot(const core::SystemSnapshot &snapshot)
 {
     m_table->clear();
+    if (snapshot.physicalDisks.size() == 1) {
+        const auto &disk = snapshot.physicalDisks.front();
+        QString deviceType = QStringLiteral("存储设备结构示意");
+        auto visualKind = StorageVisualKind::Generic;
+        switch (disk.media) {
+        case core::MediaKind::Ssd:
+            deviceType = QStringLiteral("SSD 存储设备结构示意");
+            visualKind = StorageVisualKind::Ssd;
+            break;
+        case core::MediaKind::Hdd:
+            deviceType = QStringLiteral("机械硬盘结构示意");
+            visualKind = StorageVisualKind::Hdd;
+            break;
+        case core::MediaKind::Unknown:
+            break;
+        }
+        m_hero->setSummary(disk.model.isEmpty() ? QStringLiteral("磁盘型号 N/A") : disk.model,
+                           QStringLiteral("%1 · %2")
+                               .arg(disk.busType.isEmpty() ? QStringLiteral("总线 N/A") : disk.busType,
+                                    deviceType));
+        m_hero->visual()->setStorageKind(visualKind);
+    } else {
+        const QString driveCount = snapshot.physicalDisks.empty()
+                                       ? QStringLiteral("未检测到物理磁盘")
+                                       : QStringLiteral("%1 块物理磁盘").arg(snapshot.physicalDisks.size());
+        m_hero->setSummary(driveCount, QStringLiteral("存储设备结构示意 · 明细按磁盘与卷列出"));
+        m_hero->visual()->setStorageKind(StorageVisualKind::Generic);
+    }
+    m_hero->setActivity(core::Metric<double>::unavailable());
     m_table->addRow(QStringLiteral("磁盘数量"), QString::number(snapshot.physicalDisks.size()));
 
     for (const auto &disk : snapshot.physicalDisks) {

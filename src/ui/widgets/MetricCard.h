@@ -13,6 +13,8 @@ class QVBoxLayout;
 
 namespace pulse::ui {
 
+class HardwareVisual;
+
 /// Overview 卡片：标题 + 主值 + 次值 + 可选迷你趋势；整卡可点击。
 class MetricCard : public QWidget
 {
@@ -27,6 +29,7 @@ public:
     void setSecondaryMeterVisible(bool visible);
     void setFooter(QString text);
     void setSpark(std::vector<Series> series);
+    void setActivity(const core::Metric<double> &percent);
 
     QString primaryText() const;
     NavId target() const { return m_target; }
@@ -46,6 +49,8 @@ private:
     QWidget *m_meterHost = nullptr;
     QLabel *m_footer = nullptr;
     LineChart *m_spark = nullptr;
+    HardwareVisual *m_visual = nullptr;
+    QVBoxLayout *m_contentLayout = nullptr;
     QVBoxLayout *m_layout = nullptr;
 };
 
