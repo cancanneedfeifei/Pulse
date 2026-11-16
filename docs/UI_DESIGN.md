@@ -176,7 +176,9 @@ Detail         每核占用 / 盘列表 / 网卡列表 / 键值表              
 
 派生色**只允许**通过透明度产生：hover 边框 `primary` 25%、图表网格 `border` 35%、面积填充 `primary` 8%。
 
-> **不引入红/黄状态色**（`danger`/`warning` 尚未确认）。1B 的异常状态统一用 `N/A` + 文字说明表达。
+托盘温度卡片按本次功能需求增加模块识别色，不改变上述 7 个基础 token：CPU 使用 `blue`（`#78A5FF`），GPU 使用 `purple`（`#B08CFF`）；实时/过期状态分别复用现有 `success` / `warning` token。
+
+> 不新增状态色 token。常规页面的异常状态仍用 `N/A` + 文字说明表达；托盘卡片仅复用现有 `warning` token 标识过期状态。
 
 ### 5.2 字体
 

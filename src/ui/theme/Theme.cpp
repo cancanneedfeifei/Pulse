@@ -19,6 +19,7 @@ const Colors kColors{
     QColor(0xFF, 0x65, 0x73), // danger
     QColor(0x5F, 0xD9, 0xE8), // cyan
     QColor(0x78, 0xA5, 0xFF), // blue
+    QColor(0xB0, 0x8C, 0xFF), // purple
 };
 
 const Metrics kMetrics{};
@@ -50,6 +51,7 @@ QString substituteTokens(const QString &qss, const Colors &c)
     out.replace(QStringLiteral("@danger"), c.danger.name());
     out.replace(QStringLiteral("@cyan"), c.cyan.name());
     out.replace(QStringLiteral("@blue"), c.blue.name());
+    out.replace(QStringLiteral("@purple"), c.purple.name());
     return out;
 }
 

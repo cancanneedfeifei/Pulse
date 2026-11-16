@@ -26,6 +26,7 @@ void TestTheme::colorsMatchDesignTokens()
     QCOMPARE(c.danger.name(), QStringLiteral("#ff6573"));
     QCOMPARE(c.cyan.name(), QStringLiteral("#5fd9e8"));
     QCOMPARE(c.blue.name(), QStringLiteral("#78a5ff"));
+    QCOMPARE(c.purple.name(), QStringLiteral("#b08cff"));
 }
 
 void TestTheme::metricsMatchDesignTokens()
@@ -45,6 +46,7 @@ void TestTheme::styleSheetHasTokensSubstituted()
     QVERIFY(!css.isEmpty());
     QVERIFY(!css.contains(QStringLiteral("@background")));
     QVERIFY(css.contains(QStringLiteral("#0b0f14")));
+    QVERIFY(css.contains(QStringLiteral("#b08cff")));
 }
 
 QTEST_MAIN(TestTheme)

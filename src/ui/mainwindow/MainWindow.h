@@ -9,6 +9,7 @@
 #include "ui/NavId.h"
 
 class QStackedWidget;
+class QCloseEvent;
 
 namespace pulse::ui {
 
@@ -38,6 +39,12 @@ public:
     void setHistory(const std::vector<std::optional<double>> &cpuUsage,
                     const std::vector<std::optional<double>> &memoryUsage);
 
+    /// 启用托盘模式后，关闭按钮改为隐藏主窗口。
+    void setTrayModeEnabled(bool enabled);
+
+protected:
+    void closeEvent(QCloseEvent *event) override;
+
 private:
     void buildUi();
 
@@ -47,6 +54,7 @@ private:
     class OverviewPage *m_overview = nullptr;
     class CpuPage *m_cpuPage = nullptr;
     class MemoryPage *m_memoryPage = nullptr;
+    bool m_trayModeEnabled = false;
 };
 
 } // namespace pulse::ui

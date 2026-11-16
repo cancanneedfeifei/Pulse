@@ -201,6 +201,9 @@ Pulse/
 
 - `MainWindow` 负责顶部栏 + 侧栏 + 内容区（`QStackedWidget`），不持有任何 provider。
 - 页面从 `core::SnapshotStore` **只读**取当前快照与历史序列；UI 不缓存第二份数据，更不自行采集。
+- `TrayController` 与 `TemperaturePopup` 只消费 `SnapshotStore::snapshotAppended` 已发布的快照；100 ms 定时器只检查光标与托盘/卡片矩形，不访问硬件或采集服务。卡片显示期间另用 1000 ms UI 定时器重算缓存快照的年龄标记，不采样也不读取新数据。
+- 托盘可用时主窗口关闭按钮隐藏窗口；托盘“退出 Pulse”先隐藏托盘资源，再请求应用退出，由既有 `aboutToQuit` 停止采样服务。
+- 托盘温度只接受 `Available` / `Stale` 且带值的 Metric；`N/A` 表示无效/缺失数据，显式 `Stale` 或超过 3000 ms 的快照标注“已过期”。
 - Overview 与详情页读取的是**同一份** `SystemSnapshot`，禁止各自维护采集逻辑。
 - 页面只做布局与绑定；组件只做绘制与显示；没有业务判断分支以外的逻辑。
 - 所有颜色/间距/字号来自 `Theme`；QSS 从资源加载，token 替换后应用到 `QApplication`。
@@ -439,7 +442,7 @@ Windows APIs / Hardware SDKs
 **刷新节奏**
 
 - 采样：默认 1000 ms（Settings 可调 500–5000 ms），下一次 tick 生效。
-- UI 重绘：由采样完成事件驱动，合并到同一次更新；不额外起高频轮询定时器。慢速通道（10 s）只更新 `Stale` 无关的补充指标，不触发整页重绘。
+- UI 重绘：由采样完成事件驱动，合并到同一次更新；除托盘悬停检测使用的 100 ms 光标轮询外，不额外起高频定时器。悬停轮询不触发硬件采集。慢速通道（10 s）只更新 `Stale` 无关的补充指标，不触发整页重绘。
 
 **关键约束**：provider 的 `sample()` 不抛异常、不阻塞等待（不得在采样线程里 `WaitForSingleObject(INFINITE)`）、不操作 UI、不持有 UI 指针。
 

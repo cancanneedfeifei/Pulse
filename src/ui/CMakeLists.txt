@@ -47,6 +47,10 @@ add_library(pulse_ui STATIC
     mainwindow/SideNav.cpp
     mainwindow/MainWindow.h
     mainwindow/MainWindow.cpp
+    tray/TemperaturePopup.h
+    tray/TemperaturePopup.cpp
+    tray/TrayController.h
+    tray/TrayController.cpp
 )
 
 target_include_directories(pulse_ui PUBLIC ${PROJECT_SOURCE_DIR}/src)

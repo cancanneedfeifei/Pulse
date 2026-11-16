@@ -12,6 +12,7 @@
 #include "platform/win/StorageProvider.h"
 #include "platform/win/MemoryProvider.h"
 #include "ui/mainwindow/MainWindow.h"
+#include "ui/tray/TrayController.h"
 #include "ui/theme/Theme.h"
 
 int main(int argc, char *argv[])
@@ -23,6 +24,7 @@ int main(int argc, char *argv[])
     app.setStyleSheet(pulse::ui::theme::loadStyleSheet());
 
     pulse::ui::MainWindow window;
+    pulse::ui::TrayController trayController(&window);
 
     auto *store = new pulse::core::SnapshotStore(pulse::core::SnapshotStore::kDefaultCapacity, &app);
     // 厂商后端是可选的：没有 NVIDIA 驱动时 initialize() 失败，GPU 通用能力照常
@@ -38,12 +40,15 @@ int main(int argc, char *argv[])
     QObject::connect(service, &pulse::app::MonitorService::snapshotReady,
                      store, &pulse::core::SnapshotStore::append);
     QObject::connect(store, &pulse::core::SnapshotStore::snapshotAppended, &window,
-                     [&window, store](const pulse::core::SystemSnapshot &snapshot) {
+                     [&window, &trayController, store](const pulse::core::SystemSnapshot &snapshot) {
                          window.setSnapshot(snapshot);
                          window.setHistory(store->cpuUsageSeries(), store->memoryUsageSeries());
+                         trayController.updateSnapshot(snapshot);
                      });
     QObject::connect(&app, &QCoreApplication::aboutToQuit,
                      service, &pulse::app::MonitorService::stop);
+    QObject::connect(&trayController, &pulse::ui::TrayController::exitRequested,
+                     &app, &QCoreApplication::quit);
 
     window.show();
     service->start();

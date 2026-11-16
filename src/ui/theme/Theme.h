@@ -19,6 +19,7 @@ struct Colors {
     QColor danger;
     QColor cyan;
     QColor blue;
+    QColor purple;
 };
 
 /// 间距与形状 token（docs/UI_DESIGN.md §5.3）。

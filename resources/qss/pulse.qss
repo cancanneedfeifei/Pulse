@@ -122,3 +122,30 @@ QScrollBar::handle:vertical { background: @border; border-radius: 5px; min-heigh
 QScrollBar::handle:vertical:hover { background: @secondaryText; }
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
 #staleDot { color: @warning; font-size: 10px; }
+
+#temperaturePopup {
+    background: @surface;
+    border: 1px solid @border;
+    border-radius: 8px;
+}
+#temperatureBrand { color: @primary; font-size: 10px; font-weight: 750; letter-spacing: 1.5px; }
+#temperatureCaption { color: @secondaryText; font-size: 10px; }
+#cpuTemperaturePanel, #gpuTemperaturePanel {
+    background: @secondarySurface;
+    border: 1px solid @border;
+    border-radius: 6px;
+}
+#cpuTemperaturePanel { border-top: 2px solid @blue; }
+#gpuTemperaturePanel { border-top: 2px solid @purple; }
+#cpuTemperaturePanel #temperatureTitle { color: @blue; }
+#gpuTemperaturePanel #temperatureTitle { color: @purple; }
+#temperatureTitle { font-size: 11px; font-weight: 700; letter-spacing: 0.5px; }
+#cpuTemperatureStatus, #gpuTemperatureStatus { color: @success; font-size: 9px; }
+#cpuTemperatureStatus[stale="true"], #gpuTemperatureStatus[stale="true"] { color: @warning; }
+#cpuTemperatureValue, #gpuTemperatureValue {
+    color: @text;
+    font-family: "Cascadia Mono", "Consolas", monospace;
+    font-size: 24px;
+    font-weight: 650;
+}
+#temperatureSubtitle { color: @secondaryText; font-size: 9px; }

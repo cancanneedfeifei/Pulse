@@ -1,6 +1,7 @@
 ﻿#include "ui/mainwindow/MainWindow.h"
 
 #include <QHBoxLayout>
+#include <QCloseEvent>
 #include <QLabel>
 #include <QScrollArea>
 #include <QShortcut>
@@ -161,6 +162,21 @@ void MainWindow::setHistory(const std::vector<std::optional<double>> &cpuUsage,
     if (m_memoryPage != nullptr) {
         m_memoryPage->setHistory(memoryUsage);
     }
+}
+
+void MainWindow::setTrayModeEnabled(bool enabled)
+{
+    m_trayModeEnabled = enabled;
+}
+
+void MainWindow::closeEvent(QCloseEvent *event)
+{
+    if (m_trayModeEnabled) {
+        hide();
+        event->ignore();
+        return;
+    }
+    QMainWindow::closeEvent(event);
 }
 
 } // namespace pulse::ui
