@@ -34,8 +34,11 @@ int main(int argc, char *argv[])
     QLockFile instanceLock(lockPath);
     instanceLock.setStaleLockTime(0);
     if (!instanceLock.tryLock(100)) {
-        QMessageBox::information(nullptr, QStringLiteral("Pulse"),
-                                 QStringLiteral("Pulse 已在运行，请查看系统托盘。"));
+        QMessageBox duplicateBox(QMessageBox::Information, QStringLiteral("Pulse"),
+                                 QStringLiteral("Pulse 已在运行，请查看系统托盘。"),
+                                 QMessageBox::Ok);
+        duplicateBox.setObjectName(QStringLiteral("duplicateInstanceBox"));
+        duplicateBox.exec();
         return 0;
     }
 

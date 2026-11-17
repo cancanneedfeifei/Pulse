@@ -184,3 +184,21 @@ QMenu#trayMenu::indicator:checked {
     background: @primary;
     border-color: @primary;
 }
+/* ---- 重复启动提示框（系统浅色对话框上使用深色文字）---- */
+QMessageBox QLabel {
+    color: @background;
+}
+QMessageBox QPushButton {
+    color: @background;
+    background: #E4E9EE;
+    border: 1px solid #C9D1D9;
+    border-radius: 4px;
+    padding: 4px 20px;
+    min-width: 52px;
+}
+QMessageBox QPushButton:hover {
+    background: #D7DEE6;
+}
+QMessageBox QPushButton:pressed {
+    background: #C9D1D9;
+}
