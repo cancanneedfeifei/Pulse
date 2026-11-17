@@ -82,6 +82,12 @@ TrayController::TrayController(MainWindow *mainWindow, QObject *parent)
             this, &TrayController::setTemperaturePopupEnabled);
     connect(exitAction, &QAction::triggered, this, &TrayController::requestExit);
 
+    // 菜单弹出时收起温度卡片，避免两层浮层重叠
+    connect(m_menu, &QMenu::aboutToShow, this, [this]() {
+        m_hideTimer->stop();
+        m_popup->hide();
+    });
+
     m_hoverTimer = new QTimer(this);
     m_hoverTimer->setObjectName(QStringLiteral("trayHoverTimer"));
     m_hoverTimer->setInterval(100);

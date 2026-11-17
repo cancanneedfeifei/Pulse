@@ -149,3 +149,38 @@ QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
     font-weight: 650;
 }
 #temperatureSubtitle { color: @secondaryText; font-size: 9px; }
+/* ---- 托盘右键菜单 ---- */
+QMenu#trayMenu {
+    background-color: @surface;
+    border: 1px solid @border;
+    padding: 6px;
+}
+QMenu#trayMenu::item {
+    color: @text;
+    background: transparent;
+    padding: 7px 28px 7px 12px;
+    border-radius: 4px;
+}
+QMenu#trayMenu::item:selected {
+    background-color: @secondarySurface;
+    color: @primary;
+}
+QMenu#trayMenu::item:disabled {
+    color: @secondaryText;
+}
+QMenu#trayMenu::separator {
+    height: 1px;
+    background: @border;
+    margin: 5px 10px;
+}
+QMenu#trayMenu::indicator {
+    width: 12px;
+    height: 12px;
+    border: 1px solid @border;
+    border-radius: 3px;
+    background: @background;
+}
+QMenu#trayMenu::indicator:checked {
+    background: @primary;
+    border-color: @primary;
+}
