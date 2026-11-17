@@ -214,3 +214,19 @@ QMessageBox QPushButton:pressed {
     font-family: "Cascadia Mono", "Consolas", monospace;
     font-size: 10px;
 }
+/* ---- GPU 多设备选择器 ---- */
+#gpuSelector { background: transparent; }
+#gpuSelectorButton {
+    background: @secondarySurface;
+    color: @secondaryText;
+    border: 1px solid @border;
+    border-radius: 6px;
+    padding: 6px 14px;
+    font-size: 12px;
+}
+#gpuSelectorButton:hover { color: @text; }
+#gpuSelectorButton:checked {
+    background: @surface;
+    color: @primary;
+    border-color: @primary;
+}

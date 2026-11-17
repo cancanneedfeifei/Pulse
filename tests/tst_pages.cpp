@@ -1,6 +1,7 @@
 ﻿#include <QtTest>
 
 #include <QLabel>
+#include <QPushButton>
 
 #include "core/model/SystemSnapshot.h"
 #include "ui/pages/CpuPage.h"
@@ -21,6 +22,13 @@ private slots:
     void pagesHaveExpectedObjectNames();
     void pagesRenderNaWithEmptySnapshot();
     void everyHardwareDetailPageHasItsOwnIllustration();
+    void gpuSelectorAppearsForMultipleGpus();
+    void gpuSelectorHiddenForSingleGpu();
+    void gpuSelectorDefaultsToPrimaryGpu();
+    void switchingGpuUpdatesAllMetrics();
+    void selectionSurvivesGpuReordering();
+    void selectionFallsBackWhenGpuDisappears();
+    void emptyGpuListStaysSafe();
 };
 
 void TestPages::pagesHaveExpectedObjectNames()
@@ -89,6 +97,166 @@ void TestPages::everyHardwareDetailPageHasItsOwnIllustration()
     QCOMPARE(storage.findChildren<pulse::ui::HardwareVisual *>().size(), 1);
     QCOMPARE(network.findChildren<pulse::ui::HardwareVisual *>().size(), 1);
     QCOMPARE(power.findChildren<pulse::ui::HardwareVisual *>().size(), 1);
+}
+
+
+namespace {
+
+pulse::core::GpuInfo makeGpu(const QString &name, const QString &vendor, quint16 vendorId,
+                             quint16 deviceId, bool primary, double usage, double temperature)
+{
+    pulse::core::GpuInfo gpu;
+    gpu.name = name;
+    gpu.vendor = vendor;
+    gpu.vendorId = vendorId;
+    gpu.deviceId = deviceId;
+    gpu.isPrimary = primary;
+    gpu.usagePercent = pulse::core::Metric<double>::available(usage);
+    gpu.temperatureC = pulse::core::Metric<double>::available(temperature);
+    gpu.vramUsedBytes = pulse::core::Metric<quint64>::available(2ull * 1024ull * 1024ull * 1024ull);
+    gpu.vramTotalBytes = pulse::core::Metric<quint64>::available(4ull * 1024ull * 1024ull * 1024ull);
+    return gpu;
+}
+
+pulse::core::SystemSnapshot twoGpuSnapshot()
+{
+    pulse::core::SystemSnapshot snapshot;
+    snapshot.gpus.push_back(makeGpu(QStringLiteral("NVIDIA GeForce RTX 3050 Laptop GPU"),
+                                    QStringLiteral("NVIDIA"), 0x10DE, 0x25A2, false, 55.0, 60.0));
+    snapshot.gpus.push_back(makeGpu(QStringLiteral("Intel(R) UHD Graphics"),
+                                    QStringLiteral("Intel"), 0x8086, 0x9A68, true, 10.0, 45.0));
+    return snapshot;
+}
+
+QList<QPushButton *> selectorButtons(pulse::ui::GpuPage &page)
+{
+    return page.findChildren<QPushButton *>(QStringLiteral("gpuSelectorButton"));
+}
+
+QPushButton *buttonContaining(pulse::ui::GpuPage &page, const QString &textPart)
+{
+    const auto buttons = selectorButtons(page);
+    for (auto *button : buttons) {
+        if (button->text().contains(textPart)) {
+            return button;
+        }
+    }
+    return nullptr;
+}
+
+QString tileText(pulse::ui::GpuPage &page, int index)
+{
+    const auto labels = page.findChildren<QLabel *>(QStringLiteral("metricTileValue"));
+    if (index < 0 || index >= labels.size()) {
+        return QString();
+    }
+    return labels.at(index)->text();
+}
+
+QString checkedButtonText(pulse::ui::GpuPage &page)
+{
+    const auto buttons = selectorButtons(page);
+    for (auto *button : buttons) {
+        if (button->isChecked()) {
+            return button->text();
+        }
+    }
+    return QString();
+}
+
+} // namespace
+
+void TestPages::gpuSelectorAppearsForMultipleGpus()
+{
+    pulse::ui::GpuPage page;
+    page.setSnapshot(twoGpuSnapshot());
+
+    auto *selector = page.findChild<QWidget *>(QStringLiteral("gpuSelector"));
+    QVERIFY(selector != nullptr);
+    QVERIFY2(!selector->isHidden(), "双 GPU 时选择器必须可见");
+    QCOMPARE(selectorButtons(page).size(), 2);
+}
+
+void TestPages::gpuSelectorHiddenForSingleGpu()
+{
+    pulse::core::SystemSnapshot single;
+    single.gpus.push_back(makeGpu(QStringLiteral("Intel(R) UHD Graphics"), QStringLiteral("Intel"),
+                                  0x8086, 0x9A68, true, 10.0, 45.0));
+
+    pulse::ui::GpuPage page;
+    page.setSnapshot(single);
+
+    auto *selector = page.findChild<QWidget *>(QStringLiteral("gpuSelector"));
+    QVERIFY(selector != nullptr);
+    QVERIFY2(selector->isHidden(), "单 GPU 时选择器必须隐藏");
+}
+
+void TestPages::gpuSelectorDefaultsToPrimaryGpu()
+{
+    pulse::ui::GpuPage page;
+    page.setSnapshot(twoGpuSnapshot());
+
+    QVERIFY2(checkedButtonText(page).contains(QStringLiteral("Intel")),
+             "默认必须选中主 GPU（本快照中 Intel 为主）");
+    QCOMPARE(tileText(page, 1), QStringLiteral("45 °C"));
+}
+
+void TestPages::switchingGpuUpdatesAllMetrics()
+{
+    pulse::ui::GpuPage page;
+    page.setSnapshot(twoGpuSnapshot());
+
+    QPushButton *nvidia = buttonContaining(page, QStringLiteral("NVIDIA"));
+    QVERIFY(nvidia != nullptr);
+    nvidia->click();
+
+    QVERIFY(checkedButtonText(page).contains(QStringLiteral("NVIDIA")));
+    QCOMPARE(tileText(page, 0), QStringLiteral("55 %"));    // 使用率
+    QCOMPARE(tileText(page, 1), QStringLiteral("60 °C"));   // 温度
+}
+
+void TestPages::selectionSurvivesGpuReordering()
+{
+    pulse::ui::GpuPage page;
+    page.setSnapshot(twoGpuSnapshot());
+    buttonContaining(page, QStringLiteral("NVIDIA"))->click();
+
+    // 顺序反转后再来一帧：必须仍选中 NVIDIA
+    pulse::core::SystemSnapshot reordered = twoGpuSnapshot();
+    std::swap(reordered.gpus[0], reordered.gpus[1]);
+    page.setSnapshot(reordered);
+
+    QVERIFY2(checkedButtonText(page).contains(QStringLiteral("NVIDIA")),
+             "数组顺序变化后不得切换到其它设备");
+    QCOMPARE(tileText(page, 1), QStringLiteral("60 °C"));
+}
+
+void TestPages::selectionFallsBackWhenGpuDisappears()
+{
+    pulse::ui::GpuPage page;
+    page.setSnapshot(twoGpuSnapshot());
+    buttonContaining(page, QStringLiteral("NVIDIA"))->click();
+
+    // 选中的 NVIDIA 消失，只剩 Intel（主卡）
+    pulse::core::SystemSnapshot onlyIntel;
+    onlyIntel.gpus.push_back(makeGpu(QStringLiteral("Intel(R) UHD Graphics"), QStringLiteral("Intel"),
+                                     0x8086, 0x9A68, true, 10.0, 45.0));
+    page.setSnapshot(onlyIntel);
+
+    QCOMPARE(tileText(page, 1), QStringLiteral("45 °C"));
+    auto *selector = page.findChild<QWidget *>(QStringLiteral("gpuSelector"));
+    QVERIFY(selector->isHidden());
+}
+
+void TestPages::emptyGpuListStaysSafe()
+{
+    pulse::ui::GpuPage page;
+    page.setSnapshot(pulse::core::SystemSnapshot());
+
+    QCOMPARE(tileText(page, 1), QStringLiteral("N/A"));
+    auto *selector = page.findChild<QWidget *>(QStringLiteral("gpuSelector"));
+    QVERIFY(selector != nullptr);
+    QVERIFY(selector->isHidden());
 }
 
 QTEST_MAIN(TestPages)

@@ -1,17 +1,72 @@
-﻿#include "ui/pages/GpuPage.h"
+#include "ui/pages/GpuPage.h"
 
+#include <QAbstractButton>
+#include <QButtonGroup>
 #include <QHBoxLayout>
+#include <QPushButton>
+#include <QSignalBlocker>
 #include <QVBoxLayout>
 
 #include "core/model/SystemSnapshot.h"
+#include "ui/theme/Theme.h"
+#include "ui/widgets/HardwareHero.h"
 #include "ui/widgets/KeyValueTable.h"
 #include "ui/widgets/LineChart.h"
 #include "ui/widgets/MetricTile.h"
 #include "ui/widgets/PageHeader.h"
 #include "ui/widgets/SectionPanel.h"
-#include "ui/widgets/HardwareHero.h"
 
 namespace pulse::ui {
+namespace {
+
+constexpr double kGb = 1024.0 * 1024.0 * 1024.0;
+
+QString typeText(core::GpuType type)
+{
+    switch (type) {
+    case core::GpuType::Integrated: return QStringLiteral("核显");
+    case core::GpuType::Discrete: return QStringLiteral("独立显卡");
+    case core::GpuType::Unknown: break;
+    }
+    return QStringLiteral("类型未知");
+}
+
+QString sensorStateText(const core::GpuSensorState &state)
+{
+    switch (state.status) {
+    case core::SensorStatus::Supported: return QStringLiteral("支持");
+    case core::SensorStatus::Unsupported: return QStringLiteral("不支持");
+    case core::SensorStatus::Unavailable: return QStringLiteral("不可用");
+    case core::SensorStatus::PermissionDenied: return QStringLiteral("权限不足");
+    case core::SensorStatus::Error: return QStringLiteral("读取失败");
+    case core::SensorStatus::Unknown: break;
+    }
+    return QStringLiteral("未知");
+}
+
+QString metricText(const core::Metric<double> &metric, int decimals, const QString &unit)
+{
+    if (!metric.value.has_value()) {
+        return QStringLiteral("N/A");
+    }
+    QString text = QString::number(*metric.value, 'f', decimals);
+    if (!unit.isEmpty()) {
+        text += QLatin1Char(' ') + unit;
+    }
+    return text;
+}
+
+QString memoryText(const core::GpuInfo &gpu)
+{
+    if (!gpu.vramUsedBytes.value.has_value() || !gpu.vramTotalBytes.value.has_value()) {
+        return QStringLiteral("N/A");
+    }
+    const double used = static_cast<double>(*gpu.vramUsedBytes.value) / kGb;
+    const double total = static_cast<double>(*gpu.vramTotalBytes.value) / kGb;
+    return QStringLiteral("%1 / %2 GB").arg(QString::number(used, 'f', 1), QString::number(total, 'f', 1));
+}
+
+} // namespace
 
 GpuPage::GpuPage(QWidget *parent)
     : Page(parent)
@@ -24,6 +79,25 @@ GpuPage::GpuPage(QWidget *parent)
 
     auto *header = new PageHeader(QStringLiteral("GPU"), this);
     outer->addWidget(header);
+
+    // 多 GPU 选择器：单卡时隐藏
+    m_selectorHost = new QWidget(this);
+    m_selectorHost->setObjectName(QStringLiteral("gpuSelector"));
+    m_selectorLayout = new QHBoxLayout(m_selectorHost);
+    m_selectorLayout->setContentsMargins(0, 0, 0, 0);
+    m_selectorLayout->setSpacing(8);
+    m_selectorHost->setVisible(false);
+
+    m_selectorGroup = new QButtonGroup(this);
+    m_selectorGroup->setExclusive(true);
+    connect(m_selectorGroup, &QButtonGroup::idClicked, this, [this](int id) {
+        if (id < 0 || id >= m_selectorKeys.size()) {
+            return;
+        }
+        m_selectedKey = m_selectorKeys.at(id);
+        render();
+    });
+    outer->addWidget(m_selectorHost);
 
     m_hero = new HardwareHero(HardwareKind::GraphicsCard, this);
     outer->addWidget(m_hero);
@@ -55,57 +129,152 @@ GpuPage::GpuPage(QWidget *parent)
     outer->addStretch(1);
 }
 
+QString GpuPage::deviceKey(const core::GpuInfo &gpu)
+{
+    // GpuInfo 无 LUID 字段（模型锁定），用厂商 + 设备 ID + 名称作为稳定组合键。
+    return QStringLiteral("%1:%2:%3")
+        .arg(static_cast<int>(gpu.vendorId))
+        .arg(static_cast<int>(gpu.deviceId))
+        .arg(gpu.name);
+}
+
 void GpuPage::setSnapshot(const core::SystemSnapshot &snapshot)
 {
-    if (snapshot.gpus.empty()) {
-        m_hero->setSummary(QStringLiteral("未检测到 GPU"), QStringLiteral("GPU 数据不可用"));
-        m_hero->setActivity(core::Metric<double>::unavailable(QStringLiteral("无 GPU")));
-        m_a->setValue(core::Metric<double>::unavailable(), QString(), 0);
-        m_b->setValue(core::Metric<double>::unavailable(), QString(), 0);
-        m_c->setValue(core::Metric<double>::unavailable(), QString(), 0);
-        m_d->setValue(core::Metric<double>::unavailable(), QString(), 0);
-        m_chart->setSeries({});
-        return;
+    m_snapshot = snapshot;
+    rebuildSelector(m_snapshot.gpus);
+    render();
+}
+
+void GpuPage::rebuildSelector(const std::vector<core::GpuInfo> &gpus)
+{
+    QStringList keys;
+    keys.reserve(static_cast<int>(gpus.size()));
+    for (const auto &gpu : gpus) {
+        keys.append(deviceKey(gpu));
     }
 
-    const core::GpuInfo *primary = &snapshot.gpus.front();
-    for (const auto &candidate : snapshot.gpus) {
-        if (candidate.isPrimary) {
-            primary = &candidate;
+    m_selectorHost->setVisible(gpus.size() > 1);
+    if (keys == m_selectorKeys) {
+        return;   // 设备集合未变，无需重建按钮
+    }
+
+    const auto buttons = m_selectorGroup->buttons();
+    for (QAbstractButton *button : buttons) {
+        m_selectorGroup->removeButton(button);
+        delete button;
+    }
+    while (QLayoutItem *item = m_selectorLayout->takeAt(0)) {
+        delete item;
+    }
+
+    m_selectorKeys = keys;
+    for (int i = 0; i < static_cast<int>(gpus.size()); ++i) {
+        const auto &gpu = gpus.at(static_cast<size_t>(i));
+        auto *button = new QPushButton(gpu.name.isEmpty() ? QStringLiteral("GPU %1").arg(i + 1)
+                                                          : gpu.name,
+                                       m_selectorHost);
+        button->setObjectName(QStringLiteral("gpuSelectorButton"));
+        button->setCheckable(true);
+        button->setCursor(Qt::PointingHandCursor);
+        m_selectorGroup->addButton(button, i);
+        m_selectorLayout->addWidget(button);
+    }
+    m_selectorLayout->addStretch(1);
+}
+
+const core::GpuInfo *GpuPage::resolveSelected()
+{
+    const auto &gpus = m_snapshot.gpus;
+    if (gpus.empty()) {
+        m_selectedKey.clear();
+        return nullptr;
+    }
+
+    if (!m_selectedKey.isEmpty()) {
+        for (const auto &gpu : gpus) {
+            if (deviceKey(gpu) == m_selectedKey) {
+                return &gpu;
+            }
+        }
+    }
+
+    // 选中设备消失：回退主 GPU，其次第一块
+    const core::GpuInfo *fallback = nullptr;
+    for (const auto &gpu : gpus) {
+        if (gpu.isPrimary) {
+            fallback = &gpu;
             break;
         }
     }
-    const auto &gpu = *primary;
+    if (fallback == nullptr) {
+        fallback = &gpus.front();
+    }
+    m_selectedKey = deviceKey(*fallback);
+    return fallback;
+}
+
+void GpuPage::render()
+{
+    const core::GpuInfo *selected = resolveSelected();
+    if (selected == nullptr) {
+        m_hero->setSummary(QStringLiteral("未检测到 GPU"), QStringLiteral("GPU 数据不可用"));
+        m_hero->setActivity(core::Metric<double>::unavailable(QStringLiteral("无 GPU")));
+        const core::Metric<double> missing = core::Metric<double>::unavailable();
+        m_a->setValue(missing, QString(), 0);
+        m_b->setValue(missing, QString(), 0);
+        m_c->setValue(missing, QString(), 0);
+        m_d->setValue(missing, QString(), 0);
+        m_chart->setSeries({});
+        m_table->clear();
+        return;
+    }
+
+    // 同步选择器选中态（阻断信号，避免重入 render）
+    const auto buttons = m_selectorGroup->buttons();
+    for (QAbstractButton *button : buttons) {
+        const int id = m_selectorGroup->id(button);
+        if (id < 0 || id >= m_selectorKeys.size()) {
+            continue;
+        }
+        QSignalBlocker blocker(button);
+        button->setChecked(m_selectorKeys.at(id) == m_selectedKey);
+    }
+
+    const core::GpuInfo &gpu = *selected;
+
     m_hero->setSummary(gpu.name.isEmpty() ? QStringLiteral("GPU 型号 N/A") : gpu.name,
-                       gpu.vendor.isEmpty() ? QStringLiteral("厂商信息 N/A") : gpu.vendor);
+                       QStringLiteral("%1 · %2")
+                           .arg(gpu.vendor.isEmpty() ? QStringLiteral("厂商 N/A") : gpu.vendor,
+                                typeText(gpu.type)));
     m_hero->setActivity(gpu.usagePercent);
+
     m_a->setValue(gpu.usagePercent, QStringLiteral("%"), 0);
     m_b->setValue(gpu.temperatureC, QStringLiteral("°C"), 0);
     if (gpu.vramUsedBytes.value.has_value()) {
-        m_c->setValue(core::Metric<double>::available(static_cast<double>(*gpu.vramUsedBytes.value) / (1024.0 * 1024.0 * 1024.0)), QStringLiteral("GB"), 1);
+        m_c->setValue(core::Metric<double>::available(
+                          static_cast<double>(*gpu.vramUsedBytes.value) / kGb),
+                      QStringLiteral("GB"), 1);
     } else {
         m_c->setValue(core::Metric<double>::unavailable(), QString(), 0);
     }
     m_d->setValue(gpu.powerW, QStringLiteral("W"), 1);
 
     m_table->clear();
-    for (const auto &gpu : snapshot.gpus) {
-        const QString usage = gpu.usagePercent.value.has_value()
-                                  ? QStringLiteral("%1%%（PDH 聚合）")
-                                        .arg(QString::number(*gpu.usagePercent.value, 'f', 0))
-                                  : QStringLiteral("使用率 N/A");
-        const QString vram =
-            (gpu.vramUsedBytes.value.has_value() && gpu.vramTotalBytes.value.has_value())
-                ? QStringLiteral("%1 / %2 GB")
-                      .arg(QString::number(static_cast<double>(*gpu.vramUsedBytes.value) / (1024.0 * 1024.0 * 1024.0), 'f', 1),
-                           QString::number(static_cast<double>(*gpu.vramTotalBytes.value) / (1024.0 * 1024.0 * 1024.0), 'f', 1))
-                : QStringLiteral("VRAM N/A");
-        const QString temp = gpu.temperatureC.value.has_value()
-                                 ? QStringLiteral("%1 °C").arg(QString::number(*gpu.temperatureC.value, 'f', 0))
-                                 : QStringLiteral("温度 N/A");
-        m_table->addRow(gpu.name, QStringLiteral("%1 · VRAM %2 · %3 · %4")
-                                     .arg(usage, vram, temp, gpu.vendor));
-    }
+    m_table->addRow(QStringLiteral("型号"), gpu.name.isEmpty() ? QStringLiteral("N/A") : gpu.name);
+    m_table->addRow(QStringLiteral("厂商"), gpu.vendor.isEmpty() ? QStringLiteral("N/A") : gpu.vendor);
+    m_table->addRow(QStringLiteral("类型"), typeText(gpu.type));
+    m_table->addRow(QStringLiteral("使用率"), metricText(gpu.usagePercent, 0, QStringLiteral("%")));
+    m_table->addRow(QStringLiteral("温度"), metricText(gpu.temperatureC, 0, QStringLiteral("°C")));
+    m_table->addRow(QStringLiteral("显存"), memoryText(gpu));
+    m_table->addRow(QStringLiteral("核心频率"), metricText(gpu.coreClockMHz, 0, QStringLiteral("MHz")));
+    m_table->addRow(QStringLiteral("显存频率"), metricText(gpu.memoryClockMHz, 0, QStringLiteral("MHz")));
+    m_table->addRow(QStringLiteral("功耗"), metricText(gpu.powerW, 1, QStringLiteral("W")));
+    m_table->addRow(QStringLiteral("风扇"), metricText(gpu.fanPercent, 0, QStringLiteral("%")));
+    m_table->addRow(QStringLiteral("传感器状态"),
+                    QStringLiteral("温度 %1 · 功耗 %2 · 频率 %3")
+                        .arg(sensorStateText(gpu.temperatureStatus),
+                             sensorStateText(gpu.powerStatus),
+                             sensorStateText(gpu.clockStatus)));
 }
 
 } // namespace pulse::ui
