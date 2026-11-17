@@ -17,6 +17,7 @@ class KeyValueTable;
 class LineChart;
 class MetricTile;
 class HardwareHero;
+class RangeSelector;
 
 class GpuPage : public Page
 {
@@ -25,6 +26,7 @@ class GpuPage : public Page
 public:
     explicit GpuPage(QWidget *parent = nullptr);
     void setSnapshot(const core::SystemSnapshot &snapshot) override;
+    void applyHistory(const core::HistorySnapshot &history) override;
 
 private:
     /// 设备稳定标识：VendorId + DeviceId + 设备名（GpuInfo 无 LUID 字段，模型不得修改）。
@@ -32,6 +34,7 @@ private:
 
     void rebuildSelector(const std::vector<core::GpuInfo> &gpus);
     void render();
+    void renderCharts();
     const core::GpuInfo *resolveSelected();
 
     MetricTile *m_a = nullptr;
@@ -39,6 +42,10 @@ private:
     MetricTile *m_c = nullptr;
     MetricTile *m_d = nullptr;
     LineChart *m_chart = nullptr;
+    LineChart *m_tempChart = nullptr;
+    RangeSelector *m_range = nullptr;
+    core::HistorySnapshot m_history;
+    int m_rangeSeconds = 60;
     KeyValueTable *m_table = nullptr;
     HardwareHero *m_hero = nullptr;
 

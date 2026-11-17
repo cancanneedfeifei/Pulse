@@ -6,9 +6,14 @@
 #include <QMainWindow>
 
 #include "core/model/SystemSnapshot.h"
+#include "core/model/HistorySnapshot.h"
 #include "ui/NavId.h"
 
 class QStackedWidget;
+
+namespace pulse::ui {
+class Page;
+} // namespace pulse::ui
 class QCloseEvent;
 
 namespace pulse::ui {
@@ -36,10 +41,8 @@ public:
     void setSnapshot(const core::SystemSnapshot &snapshot);
 
     /// 历史序列（来自 SnapshotStore），用于详情页与 Overview 的曲线。
-    void setHistory(const std::vector<std::optional<double>> &cpuUsage,
-                    const std::vector<std::optional<double>> &memoryUsage,
-                    const std::vector<std::optional<double>> &networkRx = {},
-                    const std::vector<std::optional<double>> &networkTx = {});
+    /// F1：一份历史快照，分发到所有页面（各页自行决定画什么）。
+    void setHistory(const core::HistorySnapshot &history);
 
     /// 启用托盘模式后，关闭按钮改为隐藏主窗口。
     void setTrayModeEnabled(bool enabled);
@@ -61,6 +64,7 @@ private:
     class CpuPage *m_cpuPage = nullptr;
     class MemoryPage *m_memoryPage = nullptr;
     class NetworkPage *m_networkPage = nullptr;
+    std::vector<Page *> m_pages;   // F1：历史统一分发目标
     bool m_trayModeEnabled = false;
 };
 

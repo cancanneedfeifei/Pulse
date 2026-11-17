@@ -14,6 +14,7 @@
 #include "ui/widgets/SectionPanel.h"
 #include "ui/theme/Theme.h"
 #include "ui/widgets/HardwareHero.h"
+#include "ui/widgets/RangeSelector.h"
 
 namespace pulse::ui {
 namespace {
@@ -65,7 +66,14 @@ NetworkPage::NetworkPage(QWidget *parent)
     m_chart->setRange(0.0, 100.0);
     m_chart->setMinimumHeight(200);
 
-    auto *throughput = new SectionPanel(QStringLiteral("吞吐量（KB/s · 最近 60 秒）"), this);
+    m_range = new RangeSelector(this);
+    connect(m_range, &RangeSelector::rangeChanged, this, [this](int seconds) {
+        m_rangeSeconds = seconds;
+        renderChart();
+    });
+    outer->addWidget(m_range);
+
+    auto *throughput = new SectionPanel(QStringLiteral("吞吐量"), this);
     throughput->setContent(m_chart);
     outer->addWidget(throughput);
 
@@ -140,45 +148,47 @@ void NetworkPage::setSnapshot(const core::SystemSnapshot &snapshot)
     // 曲线由 setHistory 维护，避免每帧清空
 }
 
-void NetworkPage::setHistory(const std::vector<std::optional<double>> &rx,
-                             const std::vector<std::optional<double>> &tx)
+void NetworkPage::applyHistory(const core::HistorySnapshot &history)
 {
-    constexpr size_t kMaxPoints = 60;   // 1 Hz 采样 → 约 60 秒
+    m_history = history;
+    renderChart();
+}
 
-    const auto tailOf = [](const std::vector<std::optional<double>> &src) {
-        if (src.size() <= kMaxPoints) {
-            return src;
-        }
-        return std::vector<std::optional<double>>(src.end() - kMaxPoints, src.end());
-    };
+void NetworkPage::renderChart()
+{
+    constexpr double kKb = 1024.0;
 
-    const auto rxTail = tailOf(rx);
-    const auto txTail = tailOf(tx);
-    if (rxTail.size() < 2 && txTail.size() < 2) {
-        // 曲线由 setHistory 维护，避免每帧清空
+    if (m_history.netRx.isEmpty()) {
+        m_chart->setTimeSpanSeconds(m_rangeSeconds);
+        m_chart->setUnitSuffix(QStringLiteral("KB/s"));
+        m_chart->setSeries({});
         return;
     }
 
-    std::vector<std::optional<double>> rxKb(rxTail.size());
-    std::vector<std::optional<double>> txKb(txTail.size());
+    const qint64 now = m_history.netRx.timestampsMs.back();
+    const auto rx = m_history.netRx.window(now, m_rangeSeconds);
+    const auto tx = m_history.netTx.window(now, m_rangeSeconds);
+
+    std::vector<std::optional<double>> rxKb(rx.values.size());
+    std::vector<std::optional<double>> txKb(tx.values.size());
     double peak = 0.0;
 
-    for (size_t i = 0; i < rxTail.size(); ++i) {
-        if (rxTail[i].has_value()) {
-            rxKb[i] = *rxTail[i] / 1024.0;   // KB/s
+    for (std::size_t i = 0; i < rx.values.size(); ++i) {
+        if (rx.values.at(i).has_value()) {
+            rxKb[i] = *rx.values.at(i) / kKb;
             peak = std::max(peak, *rxKb[i]);
         }
     }
-    for (size_t i = 0; i < txTail.size(); ++i) {
-        if (txTail[i].has_value()) {
-            txKb[i] = *txTail[i] / 1024.0;
+    for (std::size_t i = 0; i < tx.values.size(); ++i) {
+        if (tx.values.at(i).has_value()) {
+            txKb[i] = *tx.values.at(i) / kKb;
             peak = std::max(peak, *txKb[i]);
         }
     }
 
-    // 纵轴留 20% 余量，且至少 1 KB/s，避免全零时压扁
+    m_chart->setTimeSpanSeconds(m_rangeSeconds);
+    m_chart->setUnitSuffix(QStringLiteral("KB/s"));
     m_chart->setRange(0.0, std::max(1.0, peak * 1.2));
     m_chart->setSeries({Series{theme::colors().cyan, rxKb}, Series{theme::colors().purple, txKb}});
 }
-
 } // namespace pulse::ui

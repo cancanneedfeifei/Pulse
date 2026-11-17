@@ -2,6 +2,9 @@
 
 #include <QAbstractButton>
 #include <QButtonGroup>
+#include <algorithm>
+
+#include <QDateTime>
 #include <QHBoxLayout>
 #include <QPushButton>
 #include <QSignalBlocker>
@@ -14,6 +17,7 @@
 #include "ui/widgets/LineChart.h"
 #include "ui/widgets/MetricTile.h"
 #include "ui/widgets/PageHeader.h"
+#include "ui/widgets/RangeSelector.h"
 #include "ui/widgets/SectionPanel.h"
 
 namespace pulse::ui {
@@ -96,6 +100,7 @@ GpuPage::GpuPage(QWidget *parent)
         }
         m_selectedKey = m_selectorKeys.at(id);
         render();
+        renderCharts();
     });
     outer->addWidget(m_selectorHost);
 
@@ -116,11 +121,28 @@ GpuPage::GpuPage(QWidget *parent)
     row->addStretch(1);
     outer->addLayout(row);
 
+    m_range = new RangeSelector(this);
+    connect(m_range, &RangeSelector::rangeChanged, this, [this](int seconds) {
+        m_rangeSeconds = seconds;
+        renderCharts();
+    });
+    outer->addWidget(m_range);
+
+    auto *usagePanel = new SectionPanel(QStringLiteral("使用率历史"), this);
     m_chart = new LineChart(this);
     m_chart->setMode(ChartMode::Axis);
     m_chart->setRange(0.0, 100.0);
-    m_chart->setMinimumHeight(180);
-    outer->addWidget(m_chart);
+    m_chart->setMinimumHeight(150);
+    usagePanel->setContent(m_chart);
+    outer->addWidget(usagePanel);
+
+    auto *tempPanel = new SectionPanel(QStringLiteral("温度历史"), this);
+    m_tempChart = new LineChart(this);
+    m_tempChart->setMode(ChartMode::Axis);
+    m_tempChart->setRange(0.0, 110.0);
+    m_tempChart->setMinimumHeight(150);
+    tempPanel->setContent(m_tempChart);
+    outer->addWidget(tempPanel);
 
     auto *panel = new SectionPanel(QStringLiteral("详情"), this);
     m_table = new KeyValueTable(this);
@@ -275,6 +297,50 @@ void GpuPage::render()
                         .arg(sensorStateText(gpu.temperatureStatus),
                              sensorStateText(gpu.powerStatus),
                              sensorStateText(gpu.clockStatus)));
+}
+
+void GpuPage::applyHistory(const core::HistorySnapshot &history)
+{
+    m_history = history;
+    renderCharts();
+}
+
+void GpuPage::renderCharts()
+{
+    if (m_range == nullptr) {
+        return;
+    }
+
+    const core::GpuHistoryEntry *entry = m_history.gpu(m_selectedKey);
+    const qint64 now = m_history.cpuUsage.isEmpty()
+                           ? QDateTime::currentMSecsSinceEpoch()
+                           : m_history.cpuUsage.timestampsMs.back();
+
+    m_chart->setTimeSpanSeconds(m_rangeSeconds);
+    m_chart->setUnitSuffix(QStringLiteral("%"));
+    m_chart->setRange(0.0, 100.0);
+    m_tempChart->setTimeSpanSeconds(m_rangeSeconds);
+    m_tempChart->setUnitSuffix(QStringLiteral("°C"));
+
+    if (entry == nullptr) {
+        m_chart->setSeries({});
+        m_tempChart->setSeries({});
+        return;
+    }
+
+    const auto usage = entry->usage.window(now, m_rangeSeconds);
+    const auto temperature = entry->temperature.window(now, m_rangeSeconds);
+
+    double peak = 0.0;
+    for (const auto &value : temperature.values) {
+        if (value.has_value()) {
+            peak = std::max(peak, *value);
+        }
+    }
+    m_tempChart->setRange(0.0, std::max(100.0, peak * 1.1));
+
+    m_chart->setSeries({Series{theme::colors().primary, usage.values}});
+    m_tempChart->setSeries({Series{theme::colors().purple, temperature.values}});
 }
 
 } // namespace pulse::ui

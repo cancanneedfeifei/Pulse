@@ -114,6 +114,30 @@ void LineChart::drawSeries(QPainter &painter, const QRectF &plot, const Series &
     }
 }
 
+void LineChart::setTimeSpanSeconds(int seconds)
+{
+    m_timeSpanSeconds = qMax(0, seconds);
+    update();
+}
+
+void LineChart::setUnitSuffix(const QString &suffix)
+{
+    m_unitSuffix = suffix;
+    update();
+}
+
+bool LineChart::hasData() const
+{
+    for (const auto &series : m_series) {
+        for (const auto &value : series.points) {
+            if (value.has_value()) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 void LineChart::paintEvent(QPaintEvent *event)
 {
     Q_UNUSED(event);
@@ -126,6 +150,9 @@ void LineChart::paintEvent(QPaintEvent *event)
     QRectF plot = rect().adjusted(0, 4, 0, -4);
     if (m_mode == ChartMode::Axis) {
         plot.setLeft(plot.left() + kAxisWidth);
+        if (m_timeSpanSeconds > 0) {
+            plot.setBottom(plot.bottom() - 18);
+        }
     }
 
     QColor grid = c.border;
@@ -142,8 +169,11 @@ void LineChart::paintEvent(QPaintEvent *event)
             const double value = m_min + (m_max - m_min) * t;
             painter.setPen(c.secondaryText);
             const QRectF labelRect(0, y - fm.height() / 2.0, kAxisWidth - 8, fm.height());
-            painter.drawText(labelRect, Qt::AlignRight | Qt::AlignVCenter,
-                             QString::number(value, 'f', 0));
+            QString text = QString::asprintf("%.0f", value);
+            if (!m_unitSuffix.isEmpty() && i == kTickCount - 1) {
+                text += QStringLiteral(" ") + m_unitSuffix;
+            }
+            painter.drawText(labelRect, Qt::AlignRight | Qt::AlignVCenter, text);
             painter.setPen(QPen(grid, 1.0));
         }
     } else {
@@ -153,6 +183,23 @@ void LineChart::paintEvent(QPaintEvent *event)
 
     for (const auto &series : m_series) {
         drawSeries(painter, plot, series);
+    }
+
+    // X 轴：真实时间跨度标签（左：-span，右：现在）
+    if (m_mode == ChartMode::Axis && m_timeSpanSeconds > 0) {
+        const QFontMetrics fm(font());
+        const QRectF base(plot.left(), plot.bottom() + 3, plot.width(), fm.height());
+        painter.setPen(c.secondaryText);
+        painter.drawText(base, Qt::AlignLeft | Qt::AlignTop,
+                         QStringLiteral("-%1s").arg(m_timeSpanSeconds));
+        painter.drawText(base, Qt::AlignHCenter | Qt::AlignTop,
+                         QStringLiteral("-%1s").arg(m_timeSpanSeconds / 2));
+        painter.drawText(base, Qt::AlignRight | Qt::AlignTop, QStringLiteral("现在"));
+    }
+
+    if (!hasData()) {
+        painter.setPen(c.secondaryText);
+        painter.drawText(plot, Qt::AlignCenter, QStringLiteral("暂无历史数据"));
     }
 }
 

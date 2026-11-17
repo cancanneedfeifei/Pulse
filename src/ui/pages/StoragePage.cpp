@@ -1,5 +1,8 @@
 #include "ui/pages/StoragePage.h"
 
+#include <algorithm>
+
+#include <QDateTime>
 #include <QHBoxLayout>
 #include <QVBoxLayout>
 
@@ -7,7 +10,9 @@
 #include "ui/widgets/KeyValueTable.h"
 #include "ui/widgets/LineChart.h"
 #include "ui/widgets/MetricTile.h"
+#include "ui/theme/Theme.h"
 #include "ui/widgets/PageHeader.h"
+#include "ui/widgets/RangeSelector.h"
 #include "ui/widgets/SectionPanel.h"
 #include "ui/widgets/HardwareHero.h"
 
@@ -82,10 +87,18 @@ StoragePage::StoragePage(QWidget *parent)
     row->addStretch(1);
     outer->addLayout(row);
 
+    m_range = new RangeSelector(this);
+    connect(m_range, &RangeSelector::rangeChanged, this, [this](int seconds) {
+        m_rangeSeconds = seconds;
+        renderChart();
+    });
+    outer->addWidget(m_range);
+
     m_chart = new LineChart(this);
     m_chart->setMode(ChartMode::Axis);
     m_chart->setRange(0.0, 500.0);
     m_chart->setMinimumHeight(160);
+    m_chart->setUnitSuffix(QStringLiteral("MB/s"));
     outer->addWidget(m_chart);
 
     auto *panel = new SectionPanel(QStringLiteral("磁盘与卷"), this);
@@ -173,6 +186,49 @@ void StoragePage::setSnapshot(const core::SystemSnapshot &snapshot)
         m_c->setValue(missing, QString(), 0);
         m_d->setText(QStringLiteral("N/A"));
     }
+}
+
+void StoragePage::applyHistory(const core::HistorySnapshot &history)
+{
+    m_history = history;
+    renderChart();
+}
+
+void StoragePage::renderChart()
+{
+    constexpr double kMb = 1024.0 * 1024.0;
+
+    if (m_history.diskRead.isEmpty()) {
+        m_chart->setTimeSpanSeconds(m_rangeSeconds);
+        m_chart->setSeries({});
+        return;
+    }
+
+    const qint64 now = m_history.diskRead.timestampsMs.back();
+    const auto read = m_history.diskRead.window(now, m_rangeSeconds);
+    const auto write = m_history.diskWrite.window(now, m_rangeSeconds);
+
+    std::vector<std::optional<double>> readMb(read.values.size());
+    std::vector<std::optional<double>> writeMb(write.values.size());
+    double peak = 0.0;
+
+    for (std::size_t i = 0; i < read.values.size(); ++i) {
+        if (read.values.at(i).has_value()) {
+            readMb[i] = *read.values.at(i) / kMb;
+            peak = std::max(peak, *readMb[i]);
+        }
+    }
+    for (std::size_t i = 0; i < write.values.size(); ++i) {
+        if (write.values.at(i).has_value()) {
+            writeMb[i] = *write.values.at(i) / kMb;
+            peak = std::max(peak, *writeMb[i]);
+        }
+    }
+
+    m_chart->setTimeSpanSeconds(m_rangeSeconds);
+    m_chart->setUnitSuffix(QStringLiteral("MB/s"));
+    m_chart->setRange(0.0, std::max(1.0, peak * 1.2));
+    m_chart->setSeries({Series{theme::colors().cyan, readMb}, Series{theme::colors().purple, writeMb}});
 }
 
 } // namespace pulse::ui

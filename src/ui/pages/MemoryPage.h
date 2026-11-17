@@ -11,6 +11,7 @@ class KeyValueTable;
 class LineChart;
 class MetricTile;
 class HardwareHero;
+class RangeSelector;
 
 class MemoryPage : public Page
 {
@@ -21,6 +22,7 @@ public:
     void setSnapshot(const core::SystemSnapshot &snapshot) override;
 
     void setHistory(const std::vector<std::optional<double>> &usagePercent);
+    void applyHistory(const core::HistorySnapshot &history) override;
 
 private:
     MetricTile *m_a = nullptr;
@@ -30,6 +32,10 @@ private:
     LineChart *m_chart = nullptr;
     KeyValueTable *m_table = nullptr;
     HardwareHero *m_hero = nullptr;
+    RangeSelector *m_range = nullptr;
+    core::HistorySnapshot m_history;
+    int m_rangeSeconds = 60;
+    void renderChart();
 };
 
 } // namespace pulse::ui

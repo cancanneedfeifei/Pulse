@@ -11,6 +11,7 @@
 #include "ui/theme/Theme.h"
 #include "ui/widgets/SectionPanel.h"
 #include "ui/widgets/HardwareHero.h"
+#include "ui/widgets/RangeSelector.h"
 
 namespace pulse::ui {
 namespace {
@@ -46,6 +47,13 @@ MemoryPage::MemoryPage(QWidget *parent)
     row->addWidget(m_d);
     row->addStretch(1);
     outer->addLayout(row);
+
+    m_range = new RangeSelector(this);
+    connect(m_range, &RangeSelector::rangeChanged, this, [this](int seconds) {
+        m_rangeSeconds = seconds;
+        renderChart();
+    });
+    outer->addWidget(m_range);
 
     m_chart = new LineChart(this);
     m_chart->setMode(ChartMode::Axis);
@@ -95,6 +103,30 @@ void MemoryPage::setHistory(const std::vector<std::optional<double>> &usagePerce
         return;
     }
     m_chart->setSeries({Series{theme::colors().primary, usagePercent}});
+}
+
+void MemoryPage::applyHistory(const core::HistorySnapshot &history)
+{
+    m_history = history;
+    renderChart();
+}
+
+void MemoryPage::renderChart()
+{
+    if (m_history.memoryUsage.isEmpty()) {
+        m_chart->setUnitSuffix(QStringLiteral("%"));
+        m_chart->setTimeSpanSeconds(m_rangeSeconds);
+        m_chart->setSeries({});
+        return;
+    }
+
+    const qint64 now = m_history.memoryUsage.timestampsMs.back();
+    const auto window = m_history.memoryUsage.window(now, m_rangeSeconds);
+
+    m_chart->setTimeSpanSeconds(m_rangeSeconds);
+    m_chart->setUnitSuffix(QStringLiteral("%"));
+    m_chart->setRange(0.0, 100.0);
+    m_chart->setSeries({Series{theme::colors().primary, window.values}});
 }
 
 } // namespace pulse::ui

@@ -689,3 +689,20 @@ public:
 | 健康度 | 多电池加权 `ΣFullCharged / ΣDesigned × 100`；任一电池缺数据 → `N/A`（不静默忽略） |
 
 **降级**：无电池 → `isBatteryPresent=false`，UI 显示 `N/A` + `No battery`；AC 供电 → 剩余时间 `—`（不是 0，也不是错误）；容量不可读 → 健康度 `N/A` 并保留原因。
+---
+
+## 附录 E：F1 实时历史曲线数据流
+
+```
+SamplerWorker（采样线程，1 Hz）
+  └─ MonitorService::snapshotReady
+       └─ SnapshotStore::append（UI 线程，环形缓冲 300 点 ≈ 5 分钟）
+            └─ MainWindow::setHistory(store->historySnapshot())
+                 └─ Page::applyHistory(const core::HistorySnapshot &)
+                      └─ 各页面按 RangeSelector 的 1/3/5 分钟窗口切片并绘制
+```
+
+- `HistorySeries`：`timestampsMs` + `values`（`nullopt` 表示断线，不插值）。
+- 窗口按**真实时间戳**计算（`HistorySeries::window(now, ms)`），不假设固定采样间隔。
+- GPU 序列按 `gpuDeviceKey()`（VendorId:DeviceId:名称）过滤，与 GPU 页选择器同键。
+- 页面不访问 `SnapshotStore`，只消费 `HistorySnapshot` 纯数据；切换范围/设备不触发硬件采集。

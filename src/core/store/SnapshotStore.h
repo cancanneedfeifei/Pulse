@@ -6,6 +6,8 @@
 
 #include <QObject>
 
+#include "core/model/HistorySnapshot.h"
+#include "core/model/HistorySeries.h"
 #include "core/model/SystemSnapshot.h"
 
 namespace pulse::core {
@@ -37,6 +39,19 @@ public:
     /// 汇总所有物理网卡的实时速率（B/s），无可用值的帧保留 nullopt（断线）。
     std::vector<std::optional<double>> networkRxSeries() const;
     std::vector<std::optional<double>> networkTxSeries() const;
+
+    // ---- F1：带时间戳的历史序列（供实时曲线使用）----
+    HistorySeries cpuUsageHistory() const;
+    HistorySeries memoryUsageHistory() const;
+    HistorySeries networkRxHistory() const;
+    HistorySeries networkTxHistory() const;
+    HistorySeries diskReadHistory() const;
+    HistorySeries diskWriteHistory() const;
+    HistorySeries gpuUsageHistory(const QString &deviceKey) const;
+    HistorySeries gpuTemperatureHistory(const QString &deviceKey) const;
+
+    /// 一次性构建页面所需的全部历史（含每块 GPU 的条目）。
+    HistorySnapshot historySnapshot() const;
 
 signals:
     void snapshotAppended(const pulse::core::SystemSnapshot &snapshot);

@@ -15,6 +15,7 @@
 #include "ui/theme/Theme.h"
 #include "ui/widgets/SectionPanel.h"
 #include "ui/widgets/HardwareHero.h"
+#include "ui/widgets/RangeSelector.h"
 
 namespace pulse::ui {
 namespace {
@@ -55,6 +56,13 @@ CpuPage::CpuPage(QWidget *parent)
     m_clock = new MetricTile(QStringLiteral("频率"), this);
     m_power = new MetricTile(QStringLiteral("封装功耗"), this);
     outer->addLayout(makeTileRow({m_usage, m_temp, m_clock, m_power}, this));
+
+    m_range = new RangeSelector(this);
+    connect(m_range, &RangeSelector::rangeChanged, this, [this](int seconds) {
+        m_rangeSeconds = seconds;
+        renderChart();
+    });
+    outer->addWidget(m_range);
 
     m_chart = new LineChart(this);
     m_chart->setMode(ChartMode::Axis);
@@ -163,6 +171,30 @@ void CpuPage::setHistory(const std::vector<std::optional<double>> &usagePercent)
         return;
     }
     m_chart->setSeries({Series{theme::colors().primary, usagePercent}});
+}
+
+void CpuPage::applyHistory(const core::HistorySnapshot &history)
+{
+    m_history = history;
+    renderChart();
+}
+
+void CpuPage::renderChart()
+{
+    if (m_history.cpuUsage.isEmpty()) {
+        m_chart->setUnitSuffix(QStringLiteral("%"));
+        m_chart->setTimeSpanSeconds(m_rangeSeconds);
+        m_chart->setSeries({});
+        return;
+    }
+
+    const qint64 now = m_history.cpuUsage.timestampsMs.back();
+    const auto window = m_history.cpuUsage.window(now, m_rangeSeconds);
+
+    m_chart->setTimeSpanSeconds(m_rangeSeconds);
+    m_chart->setUnitSuffix(QStringLiteral("%"));
+    m_chart->setRange(0.0, 100.0);
+    m_chart->setSeries({Series{theme::colors().primary, window.values}});
 }
 
 } // namespace pulse::ui

@@ -18,8 +18,7 @@ public:
     void setSnapshot(const core::SystemSnapshot &snapshot) override;
 
     /// 吞吐量曲线：最近 60 个采样点（约 60 s），单位 KB/s。
-    void setHistory(const std::vector<std::optional<double>> &rx,
-                    const std::vector<std::optional<double>> &tx);
+    void applyHistory(const core::HistorySnapshot &history) override;
 
 private:
     MetricTile *m_a = nullptr;
@@ -27,6 +26,10 @@ private:
     MetricTile *m_c = nullptr;
     MetricTile *m_d = nullptr;
     LineChart *m_chart = nullptr;
+    class RangeSelector *m_range = nullptr;
+    core::HistorySnapshot m_history;
+    int m_rangeSeconds = 60;
+    void renderChart();
     KeyValueTable *m_table = nullptr;
     HardwareHero *m_hero = nullptr;
 };

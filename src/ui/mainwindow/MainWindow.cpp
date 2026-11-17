@@ -98,6 +98,9 @@ void MainWindow::buildUi()
     for (int i = 0; i < kNavCount; ++i) {
         const auto id = static_cast<NavId>(i);
         QWidget *page = makePage(id, nullptr);
+        if (auto *asPage = dynamic_cast<Page *>(page)) {
+            m_pages.push_back(asPage);
+        }
         switch (id) {
         case NavId::Overview: m_overview = static_cast<OverviewPage *>(page); break;
         case NavId::Cpu:      m_cpuPage = static_cast<CpuPage *>(page); break;
@@ -151,22 +154,15 @@ void MainWindow::setSnapshot(const core::SystemSnapshot &snapshot)
     }
 }
 
-void MainWindow::setHistory(const std::vector<std::optional<double>> &cpuUsage,
-                            const std::vector<std::optional<double>> &memoryUsage,
-                            const std::vector<std::optional<double>> &networkRx,
-                            const std::vector<std::optional<double>> &networkTx)
+void MainWindow::setHistory(const core::HistorySnapshot &history)
 {
     if (m_overview != nullptr) {
-        m_overview->setHistory(cpuUsage);
+        m_overview->setHistory(history.cpuUsage.values);
     }
-    if (m_cpuPage != nullptr) {
-        m_cpuPage->setHistory(cpuUsage);
-    }
-    if (m_memoryPage != nullptr) {
-        m_memoryPage->setHistory(memoryUsage);
-    }
-    if (m_networkPage != nullptr) {
-        m_networkPage->setHistory(networkRx, networkTx);
+    for (Page *page : m_pages) {
+        if (page != nullptr) {
+            page->applyHistory(history);
+        }
     }
 }
 

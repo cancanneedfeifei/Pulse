@@ -31,6 +31,19 @@ public:
     void setSeries(std::vector<Series> series);
     void setRange(double min, double max);
 
+    /// X 轴显示真实时间跨度（秒）；0 表示不显示时间标签。
+    void setTimeSpanSeconds(int seconds);
+    int timeSpanSeconds() const { return m_timeSpanSeconds; }
+
+    /// 只读访问当前序列（测试与诊断用）。
+    const std::vector<Series> &series() const { return m_series; }
+
+    /// Y 轴单位后缀（如 °C / KB/s），为空则不显示。
+    void setUnitSuffix(const QString &suffix);
+
+    /// 是否没有任何可绘制数据点（用于绘制空态提示）。
+    bool hasData() const;
+
     /// Y 轴刻度数量（Spark 模式为 0）。
     int axisTickCount() const;
 
@@ -48,6 +61,8 @@ private:
     std::vector<Series> m_series;
     double m_min = 0.0;
     double m_max = 100.0;
+    int m_timeSpanSeconds = 0;
+    QString m_unitSuffix;
 };
 
 } // namespace pulse::ui

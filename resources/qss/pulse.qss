@@ -230,3 +230,19 @@ QMessageBox QPushButton:pressed {
     color: @primary;
     border-color: @primary;
 }
+/* ---- 时间范围选择器 ---- */
+#rangeSelector { background: transparent; }
+#rangeButton {
+    background: @secondarySurface;
+    color: @secondaryText;
+    border: 1px solid @border;
+    border-radius: 5px;
+    padding: 3px 10px;
+    font-size: 11px;
+}
+#rangeButton:hover { color: @text; }
+#rangeButton:checked {
+    background: @surface;
+    color: @primary;
+    border-color: @primary;
+}

@@ -2,9 +2,8 @@
 
 #include <QWidget>
 
-namespace pulse::core {
-struct SystemSnapshot;
-}
+#include "core/model/HistorySnapshot.h"
+#include "core/model/SystemSnapshot.h"
 
 namespace pulse::ui {
 
@@ -20,6 +19,12 @@ public:
     }
 
     virtual void setSnapshot(const core::SystemSnapshot &snapshot) = 0;
+
+    /// F1：历史曲线数据。默认空实现，只有需要画曲线的页面覆写。
+    virtual void applyHistory(const core::HistorySnapshot &history)
+    {
+        Q_UNUSED(history);
+    }
 };
 
 } // namespace pulse::ui

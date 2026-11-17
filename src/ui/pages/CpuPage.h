@@ -14,6 +14,7 @@ class BarMeter;
 class LineChart;
 class MetricTile;
 class HardwareHero;
+class RangeSelector;
 
 class CpuPage : public Page
 {
@@ -25,6 +26,7 @@ public:
 
     /// 由 SnapshotStore 的历史序列驱动曲线（空值即断线）。
     void setHistory(const std::vector<std::optional<double>> &usagePercent);
+    void applyHistory(const core::HistorySnapshot &history) override;
 
 private:
     /// 按逻辑处理器数量重建各核心面板（标签 + 百分比 + 进度条）。
@@ -41,6 +43,10 @@ private:
     std::vector<QLabel *> m_coreValues;
     int m_coreCount = 0;
     HardwareHero *m_hero = nullptr;
+    RangeSelector *m_range = nullptr;
+    core::HistorySnapshot m_history;
+    int m_rangeSeconds = 60;
+    void renderChart();
 };
 
 } // namespace pulse::ui

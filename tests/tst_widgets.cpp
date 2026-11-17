@@ -1,5 +1,7 @@
 ﻿#include <QtTest>
 
+#include <QPushButton>
+
 #include <QLabel>
 #include <QImage>
 
@@ -7,6 +9,7 @@
 #include "ui/widgets/BarMeter.h"
 #include "ui/widgets/KeyValueTable.h"
 #include "ui/widgets/MetricTile.h"
+#include "ui/widgets/RangeSelector.h"
 #include "ui/widgets/PageHeader.h"
 #include "ui/widgets/StatusPill.h"
 #include "ui/widgets/HardwareVisual.h"
@@ -19,6 +22,8 @@ private slots:
     void barMeterClampsToRange();
     void barMeterHandlesNa();
     void metricTileShowsValueAndNa();
+    void rangeSelectorDefaultsToOneMinute();
+    void rangeSelectorEmitsSelectedRange();
     void statusPillStoresTextAndState();
     void keyValueTableCountsRows();
     void pageHeaderKeepsTitle();
@@ -120,6 +125,37 @@ void TestWidgets::hardwareVisualsPaintAtScalableSizes()
         }
         QVERIFY(paintedPixels > 100);
     }
+}
+
+
+void TestWidgets::rangeSelectorDefaultsToOneMinute()
+{
+    pulse::ui::RangeSelector selector;
+    QCOMPARE(selector.rangeSeconds(), 60);
+
+    const auto buttons = selector.findChildren<QPushButton *>(QStringLiteral("rangeButton"));
+    QCOMPARE(buttons.size(), 3);
+    int checked = 0;
+    for (auto *button : buttons) {
+        if (button->isChecked()) {
+            ++checked;
+        }
+    }
+    QCOMPARE(checked, 1);
+}
+
+void TestWidgets::rangeSelectorEmitsSelectedRange()
+{
+    pulse::ui::RangeSelector selector;
+    QSignalSpy spy(&selector, &pulse::ui::RangeSelector::rangeChanged);
+
+    const auto buttons = selector.findChildren<QPushButton *>(QStringLiteral("rangeButton"));
+    QCOMPARE(buttons.size(), 3);
+    buttons.last()->click();
+
+    QCOMPARE(spy.count(), 1);
+    QCOMPARE(spy.first().at(0).toInt(), 300);
+    QCOMPARE(selector.rangeSeconds(), 300);
 }
 
 QTEST_MAIN(TestWidgets)

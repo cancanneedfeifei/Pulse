@@ -25,6 +25,8 @@ add_library(pulse_ui STATIC
     widgets/BarMeter.cpp
     widgets/MetricTile.h
     widgets/MetricTile.cpp
+    widgets/RangeSelector.h
+    widgets/RangeSelector.cpp
     widgets/StatusPill.h
     widgets/StatusPill.cpp
     widgets/PageHeader.h

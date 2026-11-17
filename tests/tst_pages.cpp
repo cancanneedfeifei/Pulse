@@ -13,6 +13,8 @@
 #include "ui/pages/SettingsPage.h"
 #include "ui/pages/StoragePage.h"
 #include "ui/widgets/HardwareVisual.h"
+#include "ui/widgets/LineChart.h"
+#include "ui/widgets/RangeSelector.h"
 
 class TestPages : public QObject
 {
@@ -29,6 +31,8 @@ private slots:
     void selectionSurvivesGpuReordering();
     void selectionFallsBackWhenGpuDisappears();
     void emptyGpuListStaysSafe();
+    void detailPagesExposeRangeSelector();
+    void gpuChartsFollowSelectedDevice();
 };
 
 void TestPages::pagesHaveExpectedObjectNames()
@@ -257,6 +261,63 @@ void TestPages::emptyGpuListStaysSafe()
     auto *selector = page.findChild<QWidget *>(QStringLiteral("gpuSelector"));
     QVERIFY(selector != nullptr);
     QVERIFY(selector->isHidden());
+}
+
+
+void TestPages::detailPagesExposeRangeSelector()
+{
+    pulse::ui::CpuPage cpu;
+    pulse::ui::GpuPage gpu;
+    pulse::ui::MemoryPage memory;
+    pulse::ui::StoragePage storage;
+    pulse::ui::NetworkPage network;
+
+    QVERIFY(cpu.findChild<QWidget *>(QStringLiteral("rangeSelector")) != nullptr);
+    QVERIFY(gpu.findChild<QWidget *>(QStringLiteral("rangeSelector")) != nullptr);
+    QVERIFY(memory.findChild<QWidget *>(QStringLiteral("rangeSelector")) != nullptr);
+    QVERIFY(storage.findChild<QWidget *>(QStringLiteral("rangeSelector")) != nullptr);
+    QVERIFY(network.findChild<QWidget *>(QStringLiteral("rangeSelector")) != nullptr);
+}
+
+void TestPages::gpuChartsFollowSelectedDevice()
+{
+    pulse::ui::GpuPage page;
+
+    pulse::core::SystemSnapshot snapshot = twoGpuSnapshot();
+    page.setSnapshot(snapshot);
+
+    pulse::core::HistorySnapshot history;
+    history.cpuUsage.timestampsMs = {1000, 2000};
+    history.cpuUsage.values = {5.0, 6.0};
+
+    pulse::core::GpuHistoryEntry nvidia;
+    nvidia.deviceKey = pulse::core::gpuDeviceKey(snapshot.gpus.at(0));
+    nvidia.usage.timestampsMs = {1000, 2000};
+    nvidia.usage.values = {10.0, 11.0};
+    nvidia.temperature.timestampsMs = {1000, 2000};
+    nvidia.temperature.values = {60.0, 61.0};
+
+    pulse::core::GpuHistoryEntry intel;
+    intel.deviceKey = pulse::core::gpuDeviceKey(snapshot.gpus.at(1));
+    intel.usage.timestampsMs = {1000, 2000};
+    intel.usage.values = {90.0, 91.0};
+    intel.temperature.timestampsMs = {1000, 2000};
+    intel.temperature.values = {45.0, 46.0};
+
+    history.gpus = {nvidia, intel};
+    page.applyHistory(history);
+
+    const auto charts = page.findChildren<pulse::ui::LineChart *>();
+    QVERIFY(charts.size() >= 2);
+
+    // 默认选中主 GPU（Intel）：使用率 91
+    QCOMPARE(charts.at(0)->series().size(), std::size_t(1));
+    QCOMPARE(*charts.at(0)->series().at(0).points.back(), 91.0);
+
+    // 切到 NVIDIA 后曲线随之切换
+    buttonContaining(page, QStringLiteral("NVIDIA"))->click();
+    QCOMPARE(*charts.at(0)->series().at(0).points.back(), 11.0);
+    QCOMPARE(*charts.at(1)->series().at(0).points.back(), 61.0);
 }
 
 QTEST_MAIN(TestPages)
