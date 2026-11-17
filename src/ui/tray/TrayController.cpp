@@ -82,10 +82,16 @@ TrayController::TrayController(MainWindow *mainWindow, QObject *parent)
             this, &TrayController::setTemperaturePopupEnabled);
     connect(exitAction, &QAction::triggered, this, &TrayController::requestExit);
 
-    // 菜单弹出时收起温度卡片，避免两层浮层重叠
+    // 菜单弹出期间暂停悬停检测并收起卡片，避免遮挡菜单
     connect(m_menu, &QMenu::aboutToShow, this, [this]() {
+        m_menuOpen = true;
+        m_hoverTimer->stop();
         m_hideTimer->stop();
         m_popup->hide();
+    });
+    connect(m_menu, &QMenu::aboutToHide, this, [this]() {
+        m_menuOpen = false;
+        updateHoverTimerState();
     });
 
     m_hoverTimer = new QTimer(this);
@@ -190,7 +196,7 @@ void TrayController::updateSnapshot(const core::SystemSnapshot &snapshot)
 
 void TrayController::checkHover()
 {
-    if (!m_available || !m_popupEnabled) {
+    if (!m_available || !m_popupEnabled || m_menuOpen) {
         return;
     }
 
@@ -221,7 +227,7 @@ bool TrayController::isTrayGeometryValid() const
 
 void TrayController::updateHoverTimerState()
 {
-    if (!m_available || m_trayIcon == nullptr || !m_popupEnabled) {
+    if (!m_available || m_trayIcon == nullptr || !m_popupEnabled || m_menuOpen) {
         m_hoverTimer->stop();
         return;
     }
@@ -272,7 +278,7 @@ void TrayController::toggleTemperaturePopup()
 
 void TrayController::showTemperaturePopup()
 {
-    if (!m_available || m_trayIcon == nullptr || !m_popupEnabled) {
+    if (!m_available || m_trayIcon == nullptr || !m_popupEnabled || m_menuOpen) {
         return;
     }
     updatePopupPosition();

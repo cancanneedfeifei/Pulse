@@ -60,6 +60,7 @@ private:
     bool m_available = false;
     bool m_popupEnabled = true;
     bool m_balloonShown = false;
+    bool m_menuOpen = false;   // 右键菜单打开期间暂停悬停检测
 };
 
 } // namespace pulse::ui
