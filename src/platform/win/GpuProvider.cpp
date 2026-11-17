@@ -2,6 +2,9 @@
 
 #include <utility>
 
+#include <QSet>
+#include <QStringList>
+
 #include "core/model/SystemSnapshot.h"
 #include "platform/win/GpuEngineAggregator.h"
 #include "platform/win/GpuEnumerator.h"
@@ -23,8 +26,9 @@ core::Metric<double> usageMetric(const std::optional<double> &usage, const QStri
 } // namespace
 
 struct GpuProvider::Impl {
-    std::shared_ptr<core::IGpuSensorBackend> backend;
+    std::vector<std::shared_ptr<core::IGpuSensorBackend>> backends;
     std::vector<GpuAdapterInfo> adapters;
+    std::vector<int> ordinals;
     GpuPdhSource pdh;
     QString backendError;
     QString pdhError;
@@ -34,7 +38,17 @@ struct GpuProvider::Impl {
 GpuProvider::GpuProvider(std::shared_ptr<core::IGpuSensorBackend> vendorBackend)
     : m_impl(std::make_unique<Impl>())
 {
-    m_impl->backend = std::move(vendorBackend);
+    if (vendorBackend != nullptr) {
+        m_impl->backends.push_back(std::move(vendorBackend));
+    }
+}
+
+GpuProvider::GpuProvider(std::vector<std::unique_ptr<core::IGpuSensorBackend>> vendorBackends)
+    : m_impl(std::make_unique<Impl>())
+{
+    for (auto &backend : vendorBackends) {
+        m_impl->backends.push_back(std::move(backend));   // unique_ptr → shared_ptr
+    }
 }
 
 GpuProvider::~GpuProvider() = default;
@@ -47,6 +61,7 @@ QString GpuProvider::name() const
 bool GpuProvider::initialize(QString *error)
 {
     m_impl->adapters = enumerateGpuAdapters();
+    m_impl->ordinals = vendorOrdinals(m_impl->adapters);
     if (m_impl->adapters.empty()) {
         if (error != nullptr) {
             *error = QStringLiteral("no hardware GPU adapter found");
@@ -58,10 +73,18 @@ bool GpuProvider::initialize(QString *error)
         m_impl->pdhError = QStringLiteral("PDH GPU counters unavailable");
     }
 
-    if (m_impl->backend != nullptr && !m_impl->backend->initialize(&m_impl->backendError)) {
-        // 厂商后端缺失不是致命错误：通用能力继续工作
-        m_impl->backend.reset();
+    // 厂商后端逐个独立初始化；任何一个失败只剔除自己，通用能力照常工作
+    QStringList failures;
+    for (auto it = m_impl->backends.begin(); it != m_impl->backends.end();) {
+        QString backendError;
+        if ((*it)->initialize(&backendError)) {
+            ++it;
+        } else {
+            failures.append(QStringLiteral("%1: %2").arg((*it)->name(), backendError));
+            it = m_impl->backends.erase(it);
+        }
     }
+    m_impl->backendError = failures.join(QStringLiteral("; "));
 
     m_impl->ready = true;
     return true;
@@ -77,6 +100,8 @@ void GpuProvider::sample(std::vector<core::GpuInfo> &out)
     std::vector<GpuEngineSample> engines;
     QString sampleError;
     const bool pdhOk = m_impl->pdh.sample(&engines, &sampleError);
+
+    QSet<QString> usedSignatures;   // 防止同名多卡被同一后端重复供给
 
     for (size_t index = 0; index < m_impl->adapters.size(); ++index) {
         const auto &adapter = m_impl->adapters.at(index);
@@ -120,10 +145,35 @@ void GpuProvider::sample(std::vector<core::GpuInfo> &out)
             info.vramUsedBytes = core::Metric<quint64>::unavailable(QStringLiteral("PDH GPU Adapter Memory unavailable"));
         }
 
-        // 厂商传感器：只有 NVIDIA 有后端；其余保持 N/A
+        // 厂商传感器：按 VendorId 选择后端；未注册对应厂商则保持 N/A
+        core::GpuDeviceKey key;
+        key.name = adapter.name;
+        key.vendorId = static_cast<quint16>(adapter.vendorId);
+        key.deviceId = adapter.deviceId;
+        key.luidLow = adapter.luidLow;
+        key.luidHigh = adapter.luidHigh;
+        key.vendorOrdinal = index < m_impl->ordinals.size()
+                                ? m_impl->ordinals.at(index)
+                                : 0;
+
         core::GpuSensorReading reading;
-        const bool hasVendor = m_impl->backend != nullptr
-                               && m_impl->backend->readSensors(adapter.name, &reading);
+        bool hasVendor = false;
+        for (const auto &backend : m_impl->backends) {
+            const quint32 backendVendor = backend->vendorId();
+            if (backendVendor != 0 && backendVendor != adapter.vendorId) {
+                continue;
+            }
+            // 同名同厂商多卡：同一后端只服务一次，避免把 device 0 的数据复制给第二块卡
+            const QString signature = backend->name() + QStringLiteral("|") + adapter.name.toLower();
+            if (usedSignatures.contains(signature)) {
+                break;
+            }
+            if (backend->readSensors(key, &reading)) {
+                hasVendor = true;
+                usedSignatures.insert(signature);
+            }
+            break;   // 同一厂商按注册顺序取第一个匹配后端
+        }
         if (hasVendor) {
             auto toMetric = [&reading](const std::optional<double> &value) {
                 if (!value.has_value()) {

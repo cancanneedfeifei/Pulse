@@ -31,6 +31,14 @@ struct GpuSensorReading {
 };
 
 /// 厂商传感器后端契约。实现在 pulse_hardware，通过 LoadLibraryW 动态加载厂商 DLL。
+struct GpuDeviceKey {
+    QString name;
+    quint16 vendorId = 0;
+    quint16 deviceId = 0;
+    quint32 luidLow = 0;
+    quint32 luidHigh = 0;
+    int vendorOrdinal = 0;
+};
 class IGpuSensorBackend
 {
 public:
@@ -40,7 +48,17 @@ public:
     virtual bool initialize(QString *error) = 0;
 
     /// 按 DXGI 设备名匹配并读取传感器。单项不支持时该字段留空，不影响其它项。
+    /** 该后端负责的厂商 VendorId（0x10DE / 0x1002 / 0x8086）；0 表示不限制厂商。 */
+    virtual quint32 vendorId() const { return 0; }
+
+    /** 按设备名匹配并读取传感器（保留旧接口）。 */
     virtual bool readSensors(const QString &deviceName, GpuSensorReading *out) = 0;
+
+    /** 按设备键匹配（默认退化为按名称匹配），便于同名多卡消歧。 */
+    virtual bool readSensors(const GpuDeviceKey &key, GpuSensorReading *out)
+    {
+        return readSensors(key.name, out);
+    }
 
     virtual QString name() const = 0;
 };

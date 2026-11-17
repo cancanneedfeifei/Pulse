@@ -352,3 +352,43 @@ PawnIO 解决的是 **CPU MSR / Super I/O** 访问，与 GPU 遥测无关。GPU 
 | PDH GPU 实例 | `Get-Counter` | LUID 小写，现有大小写不敏感匹配正确 |
 
 未安装任何驱动、未修改注册表、未改动仓库代码。
+---
+
+## 13. 实施记录
+
+### P1（已完成，commit `5027a3e`）
+
+- `GpuType` / `SensorStatus` / `GpuSensorState` 落地，`GpuInfo` 扩展 15 个字段。
+- 类型判定：厂商 + 设备名启发式（MinGW 无 `dxcore.h`，未用 DXCore `IsIntegrated`）。
+- 显存口径拆分：专用容量/已用/使用率、共享上限/已用（共享已用无可靠来源 → `Unavailable`）。
+
+### P2（已完成，本次提交）
+
+**多后端注册**
+
+```cpp
+struct GpuProvider::Impl {
+    std::vector<std::shared_ptr<core::IGpuSensorBackend>> backends;  // P2 前是单个槽位
+};
+GpuProvider(std::shared_ptr<IGpuSensorBackend>);                    // 兼容旧调用
+GpuProvider(std::vector<std::unique_ptr<IGpuSensorBackend>>);       // 多后端注册
+```
+
+`initialize()` 逐个初始化后端，失败者从列表剔除并记录 `name: error`，**不影响**通用数据与其它后端。
+
+**按 VendorId 匹配**
+
+`IGpuSensorBackend` 新增 `virtual quint32 vendorId() const { return 0; }`（默认 0 = 不限制，保持旧实现可编译）。
+`GpuDeviceKey { name, vendorId, deviceId, luidLow, luidHigh, vendorOrdinal }` 作为匹配键；后端可重写 `readSensors(key, out)`，默认退化为按名称匹配。
+
+**同厂商多卡**
+
+- `vendorOrdinals()` 为每块适配器计算同厂商内 0-based 序号，写入 `GpuDeviceKey.vendorOrdinal`。
+- 采集侧对 `(backend, deviceName)` 做去重：同名卡只让第一个拿到厂商数据，第二个标记 `Unavailable`，**避免把 device 0 的数据复制给第二块卡**。
+- 真正的 PCI ID 匹配留给 P3。
+
+**优先级**：同一 VendorId 注册多个后端时按注册顺序取第一个；通用层（DXGI/PDH）始终优先于厂商层用于使用率与显存。
+
+**未改变**：NVML 的采集指标与读取算法、GPU UI、CMake、其它模块。
+
+**已知局限**：同名同厂商双卡时第二块拿不到厂商传感器（`Unavailable` + 原因），P3 用 PCI ID 解决。

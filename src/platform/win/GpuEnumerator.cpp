@@ -26,6 +26,24 @@ QString gpuVendorName(quint32 vendorId)
     return QStringLiteral("Unknown");
 }
 
+std::vector<int> vendorOrdinals(const std::vector<GpuAdapterInfo> &adapters)
+{
+    std::vector<int> ordinals;
+    ordinals.reserve(adapters.size());
+    std::vector<quint32> seen;
+    for (const auto &adapter : adapters) {
+        int ordinal = 0;
+        for (quint32 vendor : seen) {
+            if (vendor == adapter.vendorId) {
+                ++ordinal;
+            }
+        }
+        seen.push_back(adapter.vendorId);
+        ordinals.push_back(ordinal);
+    }
+    return ordinals;
+}
+
 core::GpuType gpuTypeForAdapter(quint32 vendorId, const QString &name)
 {
     const QString lowered = name.toLower();

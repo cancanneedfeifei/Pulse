@@ -47,11 +47,12 @@ int main(int argc, char *argv[])
 
     auto *store = new pulse::core::SnapshotStore(pulse::core::SnapshotStore::kDefaultCapacity, &app);
     // 厂商后端是可选的：没有 NVIDIA 驱动时 initialize() 失败，GPU 通用能力照常
-    auto vendorBackend = std::make_shared<pulse::hardware::NvmlBackend>();
+    std::vector<std::unique_ptr<pulse::core::IGpuSensorBackend>> gpuBackends;
+    gpuBackends.push_back(std::make_unique<pulse::hardware::NvmlBackend>());
     auto *service = new pulse::app::MonitorService(
         std::make_unique<pulse::platform::CpuProvider>(),
         std::make_unique<pulse::platform::MemoryProvider>(),
-        std::make_unique<pulse::platform::GpuProvider>(vendorBackend),
+        std::make_unique<pulse::platform::GpuProvider>(std::move(gpuBackends)),
         std::make_unique<pulse::platform::StorageProvider>(),
         std::make_unique<pulse::platform::NetworkProvider>(),
         std::make_unique<pulse::platform::PowerProvider>(), &app);

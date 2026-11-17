@@ -30,6 +30,10 @@ std::vector<GpuAdapterInfo> enumerateGpuAdapters();
 /// 0x10DE NVIDIA / 0x8086 Intel / 0x1002 AMD；未知返回 "Unknown"。
 QString gpuVendorName(quint32 vendorId);
 
+/// 每块适配器在同厂商内的 0-based 序号（按枚举顺序）。
+/// 用于在厂商后端返回同名设备时区分第二块及之后的 GPU。
+std::vector<int> vendorOrdinals(const std::vector<GpuAdapterInfo> &adapters);
+
 /// 依据厂商与设备名推断 GPU 形态（纯函数，可单测）。
 /// 说明：MinGW 不提供 dxcore.h，无法读取 DXCore 的 IsIntegrated 属性；
 /// 这里用"厂商 + 设备名"判定，判定不了时返回 Unknown，绝不依赖显存大小。

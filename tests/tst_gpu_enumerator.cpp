@@ -4,6 +4,9 @@
 
 #include "core/model/SystemSnapshot.h"
 #include "platform/win/GpuEnumerator.h"
+#include <memory>
+#include <vector>
+
 #include "platform/win/GpuProvider.h"
 
 class TestGpuEnumerator : public QObject
@@ -17,6 +20,10 @@ private slots:
     void classifiesGpuTypes();
     void detectsAdapterTypesOnThisMachine();
     void providerExposesTypeAndSensorStatus();
+    void vendorOrdinalsDistinguishSameVendor();
+    void mergesOneBackendPerVendor();
+    void failedBackendKeepsGenericData();
+    void registrationOrderWinsForSameVendor();
 };
 
 void TestGpuEnumerator::enumeratesAtLeastOneAdapter()
@@ -127,6 +134,151 @@ void TestGpuEnumerator::providerExposesTypeAndSensorStatus()
         QVERIFY(gpu.sharedMemoryLimitBytes.value.has_value());
         QCOMPARE(*gpu.sharedMemoryLimitBytes.value > 0, true);
         QVERIFY(!gpu.sharedMemoryUsedBytes.value.has_value());
+    }
+}
+
+
+namespace {
+
+class FakeBackend final : public pulse::core::IGpuSensorBackend
+{
+public:
+    FakeBackend(quint32 vendor, double temperature, bool initOk = true)
+        : m_vendor(vendor)
+        , m_temperature(temperature)
+        , m_initOk(initOk)
+    {
+    }
+
+    bool initialize(QString *error) override
+    {
+        if (!m_initOk) {
+            if (error != nullptr) {
+                *error = QStringLiteral("fake init failure");
+            }
+            return false;
+        }
+        return true;
+    }
+
+    quint32 vendorId() const override { return m_vendor; }
+
+    bool readSensors(const QString &, pulse::core::GpuSensorReading *out) override
+    {
+        return readSensors(pulse::core::GpuDeviceKey{}, out);
+    }
+
+    bool readSensors(const pulse::core::GpuDeviceKey &, pulse::core::GpuSensorReading *out) override
+    {
+        if (out == nullptr) {
+            return false;
+        }
+        out->temperatureC = m_temperature;
+        out->detail = QStringLiteral("fake backend");
+        return true;
+    }
+
+    QString name() const override { return QStringLiteral("fake"); }
+
+private:
+    quint32 m_vendor = 0;
+    double m_temperature = 0.0;
+    bool m_initOk = true;
+};
+
+} // namespace
+
+void TestGpuEnumerator::vendorOrdinalsDistinguishSameVendor()
+{
+    std::vector<pulse::platform::GpuAdapterInfo> adapters(3);
+    adapters[0].vendorId = 0x10DE;
+    adapters[1].vendorId = 0x10DE;
+    adapters[2].vendorId = 0x8086;
+
+    const auto ordinals = pulse::platform::vendorOrdinals(adapters);
+    QCOMPARE(ordinals.size(), size_t(3));
+    QCOMPARE(ordinals[0], 0);
+    QCOMPARE(ordinals[1], 1);   // 同厂商第二块 → 序号 1，不会被当成同一块
+    QCOMPARE(ordinals[2], 0);
+}
+
+void TestGpuEnumerator::mergesOneBackendPerVendor()
+{
+    std::vector<std::unique_ptr<pulse::core::IGpuSensorBackend>> backends;
+    backends.push_back(std::make_unique<FakeBackend>(0x10DE, 55.0));
+    backends.push_back(std::make_unique<FakeBackend>(0x8086, 42.0));
+
+    pulse::platform::GpuProvider provider(std::move(backends));
+    QString error;
+    QVERIFY2(provider.initialize(&error), qPrintable(error));
+
+    std::vector<pulse::core::GpuInfo> gpus;
+    provider.sample(gpus);
+    QVERIFY(!gpus.empty());
+
+    int nvidia = 0;
+    int intel = 0;
+    for (const auto &gpu : gpus) {
+        if (gpu.vendorId == 0x10DE) {
+            ++nvidia;
+            QVERIFY(gpu.temperatureC.value.has_value());
+            QCOMPARE(*gpu.temperatureC.value, 55.0);
+            QCOMPARE(gpu.temperatureStatus.status, pulse::core::SensorStatus::Supported);
+        } else if (gpu.vendorId == 0x8086) {
+            ++intel;
+            QVERIFY(gpu.temperatureC.value.has_value());
+            QCOMPARE(*gpu.temperatureC.value, 42.0);   // 各自的后端，不串数据
+        }
+    }
+    QCOMPARE(nvidia, 1);
+    QCOMPARE(intel, 1);
+}
+
+void TestGpuEnumerator::failedBackendKeepsGenericData()
+{
+    std::vector<std::unique_ptr<pulse::core::IGpuSensorBackend>> backends;
+    backends.push_back(std::make_unique<FakeBackend>(0x10DE, 55.0, false));   // 初始化失败
+    backends.push_back(std::make_unique<FakeBackend>(0x8086, 42.0));
+
+    pulse::platform::GpuProvider provider(std::move(backends));
+    QString error;
+    QVERIFY2(provider.initialize(&error), qPrintable(error));
+
+    std::vector<pulse::core::GpuInfo> gpus;
+    provider.sample(gpus);
+    QVERIFY(!gpus.empty());
+
+    for (const auto &gpu : gpus) {
+        // 通用数据仍然可用
+        QVERIFY(gpu.vramTotalBytes.value.has_value());
+        QVERIFY(gpu.sharedMemoryLimitBytes.value.has_value());
+        QVERIFY(gpu.type != pulse::core::GpuType::Unknown);
+        if (gpu.vendorId == 0x10DE) {
+            QVERIFY2(!gpu.temperatureC.value.has_value(), "失败的后端不得伪造温度");
+            QCOMPARE(gpu.temperatureStatus.status, pulse::core::SensorStatus::Unavailable);
+        }
+        if (gpu.vendorId == 0x8086) {
+            QVERIFY(gpu.temperatureC.value.has_value());   // 另一个后端不受影响
+        }
+    }
+}
+
+void TestGpuEnumerator::registrationOrderWinsForSameVendor()
+{
+    std::vector<std::unique_ptr<pulse::core::IGpuSensorBackend>> backends;
+    backends.push_back(std::make_unique<FakeBackend>(0x10DE, 11.0));   // 先注册
+    backends.push_back(std::make_unique<FakeBackend>(0x10DE, 22.0));   // 后注册
+
+    pulse::platform::GpuProvider provider(std::move(backends));
+    QString error;
+    QVERIFY2(provider.initialize(&error), qPrintable(error));
+
+    std::vector<pulse::core::GpuInfo> gpus;
+    provider.sample(gpus);
+    for (const auto &gpu : gpus) {
+        if (gpu.vendorId == 0x10DE && gpu.temperatureC.value.has_value()) {
+            QCOMPARE(*gpu.temperatureC.value, 11.0);   // 注册顺序优先
+        }
     }
 }
 

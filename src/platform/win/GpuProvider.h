@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <vector>
 
 #include "core/provider/IGpuProvider.h"
 
@@ -12,6 +13,9 @@ class GpuProvider final : public core::IGpuProvider
 {
 public:
     explicit GpuProvider(std::shared_ptr<core::IGpuSensorBackend> vendorBackend = nullptr);
+
+    /// P2：多个厂商后端并列注册；初始化失败的会被跳过，不影响其它后端。
+    explicit GpuProvider(std::vector<std::unique_ptr<core::IGpuSensorBackend>> vendorBackends);
     ~GpuProvider() override;
 
     bool initialize(QString *error) override;
