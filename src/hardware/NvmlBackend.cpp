@@ -2,6 +2,10 @@
 
 #include <windows.h>
 
+#include <cstddef>
+
+#include "hardware/NvmlPciInfo.h"
+
 #include <cstring>
 #include <vector>
 
@@ -26,17 +30,9 @@ using nvmlDeviceGetTemperature_t = nvmlReturn_t (*)(nvmlDevice_t, int, unsigned 
 using nvmlDeviceGetPowerUsage_t = nvmlReturn_t (*)(nvmlDevice_t, unsigned int *);
 using nvmlDeviceGetFanSpeed_t = nvmlReturn_t (*)(nvmlDevice_t, unsigned int *);
 using nvmlDeviceGetClockInfo_t = nvmlReturn_t (*)(nvmlDevice_t, int, unsigned int *);
-// P3: PCI identity (same leading layout as v1/v2; only domain/bus/device are read)
-struct nvmlPciInfo_st {
-    char busIdLegacy[16];
-    unsigned int domain;
-    unsigned int bus;
-    unsigned int device;
-    unsigned int pciDeviceId;
-    unsigned int pciSubSystemId;
-    char busId[32];
-};
+using nvmlPciInfo_st = pulse::hardware::NvmlPciInfo;
 using nvmlDeviceGetPciInfo_t = nvmlReturn_t (*)(nvmlDevice_t, nvmlPciInfo_st *);
+
 
 
 /// DXGI 名称带 "NVIDIA " 前缀，NVML 返回的不带；匹配前统一去掉厂商标记
@@ -83,13 +79,7 @@ NvmlBackend::NvmlBackend()
 
 NvmlBackend::~NvmlBackend()
 {
-    if (m_impl->initialized && m_impl->shutdown != nullptr) {
-        m_impl->shutdown();
-    }
-    if (m_impl->module != nullptr) {
-        ::FreeLibrary(m_impl->module);
-        m_impl->module = nullptr;
-    }
+    releaseModule();
 }
 
 QString NvmlBackend::name() const
@@ -97,8 +87,38 @@ QString NvmlBackend::name() const
     return QStringLiteral("nvml");
 }
 
+void NvmlBackend::releaseModule()
+{
+    // 顺序很重要：先让所有函数指针失效，再释放模块，避免悬空调用
+    if (m_impl->initialized && m_impl->shutdown != nullptr) {
+        m_impl->shutdown();
+    }
+    m_impl->initialized = false;
+
+    m_impl->init = nullptr;
+    m_impl->shutdown = nullptr;
+    m_impl->deviceCount = nullptr;
+    m_impl->deviceByIndex = nullptr;
+    m_impl->deviceName = nullptr;
+    m_impl->temperature = nullptr;
+    m_impl->powerUsage = nullptr;
+    m_impl->fanSpeed = nullptr;
+    m_impl->clockInfo = nullptr;
+    m_impl->pciInfo = nullptr;
+
+    if (m_impl->module != nullptr) {
+        ::FreeLibrary(m_impl->module);
+        m_impl->module = nullptr;
+    }
+}
+
 bool NvmlBackend::initialize(QString *error)
 {
+    if (m_impl->initialized) {
+        return true;   // 幂等：已初始化直接成功
+    }
+    releaseModule();   // 清理上一次失败可能残留的模块与指针
+
     // nvml.dll 由 NVIDIA 驱动安装到 System32，不做链接期依赖
     m_impl->module = ::LoadLibraryW(L"nvml.dll");
     if (m_impl->module == nullptr) {
@@ -130,6 +150,7 @@ bool NvmlBackend::initialize(QString *error)
         if (error != nullptr) {
             *error = QStringLiteral("nvml.dll is missing expected symbols");
         }
+        releaseModule();
         return false;
     }
 
@@ -137,6 +158,7 @@ bool NvmlBackend::initialize(QString *error)
         if (error != nullptr) {
             *error = QStringLiteral("nvmlInit_v2 failed");
         }
+        releaseModule();
         return false;
     }
 
@@ -244,6 +266,18 @@ bool NvmlBackend::readSensors(const core::GpuDeviceKey &key, core::GpuSensorRead
         nvmlPciInfo_st pci{};
         if (m_impl->pciInfo(candidate, &pci) != kNvmlSuccess) {
             continue;
+        }
+        // Windows GPU 的 PCI 域恒为 0；出现非预期域说明假设不成立，按“不匹配”处理，
+        // 宁可没有数据，也不把不同域的设备错误合并。
+        if (pci.domain != 0) {
+            continue;
+        }
+        // 范围校验：PCI 总线 8 位、设备号 5 位（function 对 GPU 恒为 0，不参与比较）
+        if (pci.bus > 0xFF || pci.device > 0x1F) {
+            continue;
+        }
+        if (key.pciBus > 0xFF || key.pciDevice > 0x1F) {
+            return false;
         }
         if (pci.bus != key.pciBus || pci.device != key.pciDevice) {
             continue;

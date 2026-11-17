@@ -23,6 +23,7 @@ public:
 
 private:
     bool readDevice(void *device, core::GpuSensorReading *out);
+    void releaseModule();
 
     struct Impl;
     std::unique_ptr<Impl> m_impl;

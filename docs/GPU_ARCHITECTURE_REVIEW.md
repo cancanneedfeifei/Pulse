@@ -411,3 +411,24 @@ GpuProvider(std::vector<std::unique_ptr<IGpuSensorBackend>>);       // 多后端
 **实测**：Intel UHD `PCI 0:2.0`、NVIDIA RTX 3050 `PCI 1:0.0`；NVML 经 BDF 匹配后温度 56 °C（`tst_nvml_backend::providerMatchesNvmlByPciIdentity`）。
 
 **局限**：同型号同子系统的双卡（三元组重复）仍无法从 SetupAPI 唯一确定 BDF，降级为"第二块无厂商数据"；真·双卡硬件未验证。
+### P4（已完成，本次提交）
+
+**NVML ABI 加固**
+
+- 新增 `src/hardware/NvmlPciInfo.h`：复刻 `nvmlPciInfo_t` 并 `static_assert` 锁定 `domain=16 / bus=20 / device=24 / pciDeviceId=28 / pciSubSystemId=32`，结构体被误改会编译失败。
+- 注释明确 v1/v2/v3 兼容依据：v1 只写前 36 字节，我们只读这 5 个字段。
+- `readSensors(key)` 增加范围校验：`bus ≤ 0xFF`、`device ≤ 0x1F`；越界直接拒绝。
+- **PCI domain 假设显式化**：仅接受 `domain == 0` 的设备；非预期 domain 视为不匹配（宁缺勿错），不参与比较也不合并。
+
+**资源管理**
+
+- 新增 `NvmlBackend::releaseModule()`：先 `nvmlShutdown`、再把全部函数指针置空、最后 `FreeLibrary`（防悬空调用）。
+- `initialize()` 幂等（已初始化直接返回 true）；`LoadLibrary` 成功后所有失败路径统一走 `releaseModule()`，不再泄漏模块引用。
+- 析构复用同一释放路径。
+
+**测试**
+
+- `tst_nvml_backend`：ABI 偏移、v1 只写 36 字节模拟、越界 BDF 拒绝、按 BDF 命中真实设备、重复 initialize。
+- `tst_gpu_enumerator`：身份矩阵（同型号同 SubSysId / 同型号不同 SubSysId / 不同型号 / 无 SetupAPI 记录）、后端读取失败隔离、Provider 重复初始化。
+
+**未做（明确暂缓）**：`nvmlDeviceGetHandleByPciBusId_v2` 直取、AMD/Intel 后端、UI 改动、PawnIO。

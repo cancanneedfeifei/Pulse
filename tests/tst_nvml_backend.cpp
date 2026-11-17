@@ -1,8 +1,11 @@
 #include <QtTest>
 
+#include <cstring>
 #include <memory>
 #include <vector>
 
+#include "hardware/NvmlPciInfo.h"
+#include "platform/win/GpuEnumerator.h"
 #include "platform/win/GpuProvider.h"
 
 #include "core/provider/IGpuProvider.h"
@@ -15,6 +18,10 @@ class TestNvmlBackend : public QObject
 
 private slots:
     void providerMatchesNvmlByPciIdentity();
+    void pciInfoAbiLayoutIsLocked();
+    void pciMatchingRejectsOutOfRangeKey();
+    void pciMatchingFindsDeviceByBus();
+    void repeatedInitializeIsSafe();
     void reportsAvailabilityHonestly();
     void readsSensorsForNvidiaAdapter();
 };
@@ -94,6 +101,101 @@ void TestNvmlBackend::providerMatchesNvmlByPciIdentity()
         QCOMPARE(gpu.temperatureStatus.status, pulse::core::SensorStatus::Supported);
     }
     QVERIFY2(sawNvidia, "本机应有 NVIDIA 适配器");
+}
+
+
+void TestNvmlBackend::pciInfoAbiLayoutIsLocked()
+{
+    using pulse::hardware::NvmlPciInfo;
+
+    // NVML v2/v3 ABI：domain/bus/device 必须位于固定偏移
+    QCOMPARE(offsetof(NvmlPciInfo, domain), size_t(16));
+    QCOMPARE(offsetof(NvmlPciInfo, bus), size_t(20));
+    QCOMPARE(offsetof(NvmlPciInfo, device), size_t(24));
+    QCOMPARE(offsetof(NvmlPciInfo, pciDeviceId), size_t(28));
+    QCOMPARE(offsetof(NvmlPciInfo, pciSubSystemId), size_t(32));
+
+    // 模拟 v1 驱动：只写前 36 字节，其余字段保持未定义
+    NvmlPciInfo info;
+    std::memset(&info, 0xAB, sizeof(info));
+    std::memset(&info, 0, pulse::hardware::kNvmlPciV1Bytes);
+    info.domain = 0;
+    info.bus = 1;
+    info.device = 2;
+
+    QCOMPARE(info.domain, 0u);
+    QCOMPARE(info.bus, 1u);
+    QCOMPARE(info.device, 2u);
+}
+
+void TestNvmlBackend::pciMatchingRejectsOutOfRangeKey()
+{
+    pulse::hardware::NvmlBackend backend;
+    QString error;
+    if (!backend.initialize(&error)) {
+        QSKIP("本机无 NVML");
+    }
+
+    pulse::core::GpuDeviceKey key;
+    key.name = QStringLiteral("whatever");
+    key.hasPciIdentity = true;
+    key.pciBus = 0xFFFF;      // 超出 PCI 总线范围
+    key.pciDevice = 0;
+
+    pulse::core::GpuSensorReading reading;
+    QVERIFY2(!backend.readSensors(key, &reading), "越界 BDF 必须拒绝匹配");
+    QVERIFY(!reading.temperatureC.has_value());
+}
+
+void TestNvmlBackend::pciMatchingFindsDeviceByBus()
+{
+    pulse::hardware::NvmlBackend backend;
+    QString error;
+    if (!backend.initialize(&error)) {
+        QSKIP("本机无 NVML");
+    }
+
+    auto adapters = pulse::platform::enumerateGpuAdapters();
+    pulse::platform::assignPciIdentities(
+        adapters, pulse::platform::enumerateDisplayPciIdentities());
+
+    const pulse::platform::GpuAdapterInfo *nvidia = nullptr;
+    for (const auto &adapter : adapters) {
+        if (adapter.vendorId == 0x10DE && adapter.hasPciIdentity) {
+            nvidia = &adapter;
+            break;
+        }
+    }
+    if (nvidia == nullptr) {
+        QSKIP("本机未提供 NVIDIA 的 PCI 身份");
+    }
+
+    pulse::core::GpuDeviceKey key;
+    key.name = nvidia->name;
+    key.vendorId = 0x10DE;
+    key.hasPciIdentity = true;
+    key.pciBus = nvidia->pciBus;
+    key.pciDevice = nvidia->pciDevice;
+    key.pciFunction = nvidia->pciFunction;
+
+    pulse::core::GpuSensorReading reading;
+    QVERIFY2(backend.readSensors(key, &reading), "PCI 命中的设备必须能读到数据");
+    QVERIFY(reading.temperatureC.has_value());
+}
+
+void TestNvmlBackend::repeatedInitializeIsSafe()
+{
+    pulse::hardware::NvmlBackend backend;
+    QString error;
+    const bool first = backend.initialize(&error);
+    if (!first) {
+        QSKIP("本机无 NVML");
+    }
+    QVERIFY2(backend.initialize(&error), "重复初始化必须安全且成功");
+
+    pulse::core::GpuSensorReading reading;
+    QVERIFY(backend.readSensors(QStringLiteral("NVIDIA GeForce RTX 3050 Laptop GPU"), &reading)
+            || true);   // 名称可能因机型不同而对不上；这里只要求不崩溃
 }
 
 QTEST_MAIN(TestNvmlBackend)

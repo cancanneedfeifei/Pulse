@@ -26,6 +26,9 @@ private slots:
     void registrationOrderWinsForSameVendor();
     void pciIdentityAssignedOnlyWhenUnique();
     void providerPassesPciIdentityToBackend();
+    void identityMatrixCoversEdgeCases();
+    void backendReadFailureIsIsolated();
+    void providerInitializeIsIdempotent();
 };
 
 void TestGpuEnumerator::enumeratesAtLeastOneAdapter()
@@ -382,6 +385,151 @@ void TestGpuEnumerator::providerPassesPciIdentityToBackend()
     QVERIFY2(observed->lastKey.hasPciIdentity, "有 PCI 身份时必须传递给后端");
     QVERIFY(observed->lastKey.vendorId == 0x10DE);
     QVERIFY(observed->lastKey.pciBus <= 255);
+}
+
+
+void TestGpuEnumerator::identityMatrixCoversEdgeCases()
+{
+    using pulse::platform::DisplayPciIdentity;
+    using pulse::platform::GpuAdapterInfo;
+
+    // 1) 同型号 + 同 SubSysId：无法区分 → 不分配
+    {
+        GpuAdapterInfo card;
+        card.vendorId = 0x10DE;
+        card.deviceId = 0x25A2;
+        card.subSysId = 0x50151558;
+        std::vector<GpuAdapterInfo> cards{card, card};
+        std::vector<DisplayPciIdentity> ids{
+            DisplayPciIdentity{0x10DE, 0x25A2, 0x50151558, 1, 0, 0},
+            DisplayPciIdentity{0x10DE, 0x25A2, 0x50151558, 2, 0, 0}};
+        pulse::platform::assignPciIdentities(cards, ids);
+        QVERIFY(!cards[0].hasPciIdentity);
+        QVERIFY(!cards[1].hasPciIdentity);
+    }
+
+    // 2) 同型号 + 不同 SubSysId：可区分 → 各自分配
+    {
+        GpuAdapterInfo a;
+        a.vendorId = 0x10DE;
+        a.deviceId = 0x25A2;
+        a.subSysId = 0x11111111;
+        GpuAdapterInfo b = a;
+        b.subSysId = 0x22222222;
+        std::vector<GpuAdapterInfo> cards{a, b};
+        std::vector<DisplayPciIdentity> ids{
+            DisplayPciIdentity{0x10DE, 0x25A2, 0x11111111, 1, 0, 0},
+            DisplayPciIdentity{0x10DE, 0x25A2, 0x22222222, 2, 0, 0}};
+        pulse::platform::assignPciIdentities(cards, ids);
+        QVERIFY(cards[0].hasPciIdentity);
+        QVERIFY(cards[1].hasPciIdentity);
+        QCOMPARE(cards[0].pciBus, 1u);
+        QCOMPARE(cards[1].pciBus, 2u);
+    }
+
+    // 3) 不同型号：唯一命中
+    {
+        GpuAdapterInfo intel;
+        intel.vendorId = 0x8086;
+        intel.deviceId = 0x9A68;
+        intel.subSysId = 0x50151558;
+        GpuAdapterInfo nvidia;
+        nvidia.vendorId = 0x10DE;
+        nvidia.deviceId = 0x25A2;
+        nvidia.subSysId = 0x50151558;
+        std::vector<GpuAdapterInfo> cards{intel, nvidia};
+        std::vector<DisplayPciIdentity> ids{
+            DisplayPciIdentity{0x8086, 0x9A68, 0x50151558, 0, 2, 0},
+            DisplayPciIdentity{0x10DE, 0x25A2, 0x50151558, 1, 0, 0}};
+        pulse::platform::assignPciIdentities(cards, ids);
+        QVERIFY(cards[0].hasPciIdentity);
+        QVERIFY(cards[1].hasPciIdentity);
+        QCOMPARE(cards[0].pciBus, 0u);
+        QCOMPARE(cards[0].pciDevice, 2u);
+    }
+
+    // 4) SetupAPI 无对应记录：保持未知，不猜
+    {
+        GpuAdapterInfo card;
+        card.vendorId = 0x1002;
+        card.deviceId = 0x73FF;
+        card.subSysId = 0x0AABBCCDD;
+        std::vector<GpuAdapterInfo> cards{card};
+        pulse::platform::assignPciIdentities(cards, {});
+        QVERIFY(!cards[0].hasPciIdentity);
+    }
+}
+
+void TestGpuEnumerator::backendReadFailureIsIsolated()
+{
+    struct FailingBackend final : public pulse::core::IGpuSensorBackend
+    {
+        bool initialize(QString *) override { return true; }
+        quint32 vendorId() const override { return 0x10DE; }
+        bool readSensors(const QString &, pulse::core::GpuSensorReading *) override { return false; }
+        QString name() const override { return QStringLiteral("failing"); }
+    };
+    struct WorkingBackend final : public pulse::core::IGpuSensorBackend
+    {
+        bool initialize(QString *) override { return true; }
+        quint32 vendorId() const override { return 0x8086; }
+        bool readSensors(const QString &, pulse::core::GpuSensorReading *out) override
+        {
+            if (out == nullptr) {
+                return false;
+            }
+            out->temperatureC = 42.0;
+            out->detail = QStringLiteral("working");
+            return true;
+        }
+        QString name() const override { return QStringLiteral("working"); }
+    };
+
+    std::vector<std::unique_ptr<pulse::core::IGpuSensorBackend>> backends;
+    backends.push_back(std::make_unique<FailingBackend>());
+    backends.push_back(std::make_unique<WorkingBackend>());
+
+    pulse::platform::GpuProvider provider(std::move(backends));
+    QString error;
+    QVERIFY2(provider.initialize(&error), qPrintable(error));
+
+    std::vector<pulse::core::GpuInfo> gpus;
+    provider.sample(gpus);
+    QVERIFY(!gpus.empty());
+
+    for (const auto &gpu : gpus) {
+        // 通用数据不受任何后端影响
+        QVERIFY(gpu.vramTotalBytes.value.has_value());
+        QVERIFY(gpu.sharedMemoryLimitBytes.value.has_value());
+
+        if (gpu.vendorId == 0x10DE) {
+            QVERIFY2(!gpu.temperatureC.value.has_value(), "失败的后端不得产生温度");
+            QCOMPARE(gpu.temperatureStatus.status, pulse::core::SensorStatus::Unavailable);
+        }
+        if (gpu.vendorId == 0x8086) {
+            QVERIFY(gpu.temperatureC.value.has_value());
+            QCOMPARE(*gpu.temperatureC.value, 42.0);
+        }
+    }
+}
+
+void TestGpuEnumerator::providerInitializeIsIdempotent()
+{
+    std::vector<std::unique_ptr<pulse::core::IGpuSensorBackend>> backends;
+    backends.push_back(std::make_unique<FakeBackend>(0x10DE, 50.0));
+
+    pulse::platform::GpuProvider provider(std::move(backends));
+    QString error;
+    QVERIFY2(provider.initialize(&error), qPrintable(error));
+    QVERIFY2(provider.initialize(&error), "重复初始化必须安全");
+
+    std::vector<pulse::core::GpuInfo> first;
+    provider.sample(first);
+    std::vector<pulse::core::GpuInfo> second;
+    provider.sample(second);
+
+    QCOMPARE(first.size(), second.size());
+    QVERIFY(!first.empty());
 }
 
 QTEST_MAIN(TestGpuEnumerator)
