@@ -392,3 +392,22 @@ GpuProvider(std::vector<std::unique_ptr<IGpuSensorBackend>>);       // 多后端
 **未改变**：NVML 的采集指标与读取算法、GPU UI、CMake、其它模块。
 
 **已知局限**：同名同厂商双卡时第二块拿不到厂商传感器（`Unavailable` + 原因），P3 用 PCI ID 解决。
+### P3（已完成，本次提交）
+
+**设备身份**
+
+- DXGI 适配器补 `subSysId`，并新增 PCI 位置：`hasPciIdentity / pciBus / pciDevice / pciFunction`。
+- 来源：SetupAPI 的 `SPDRP_BUSNUMBER` + `SPDRP_ADDRESS`（数值属性，非字符串解析、非本地化文本），配合 `SPDRP_HARDWAREID` 解析 `VEN_/DEV_/SUBSYS_`。
+- `assignPciIdentities()`：只有 `(VendorId, DeviceId, SubSysId)` **唯一命中**时才赋值；同型号多卡时保持"身份未知"，绝不猜测。
+
+**匹配**
+
+- `GpuDeviceKey` 增加 PCI 字段；NVML 后端新增 `readSensors(key)`：
+  - 有 PCI 身份 → 用 `nvmlDeviceGetPciInfo(_v3)` 比对 `bus/device`，命中唯一设备才读；
+  - 有 PCI 身份但无命中 → 返回 false（宁缺勿错）；
+  - 无 PCI 身份 → 退回 P2 的名称匹配 + 序号去重。
+- 去重键升级：有 BDF 时用 `pci:bus:dev:func`，否则用设备名。
+
+**实测**：Intel UHD `PCI 0:2.0`、NVIDIA RTX 3050 `PCI 1:0.0`；NVML 经 BDF 匹配后温度 56 °C（`tst_nvml_backend::providerMatchesNvmlByPciIdentity`）。
+
+**局限**：同型号同子系统的双卡（三元组重复）仍无法从 SetupAPI 唯一确定 BDF，降级为"第二块无厂商数据"；真·双卡硬件未验证。

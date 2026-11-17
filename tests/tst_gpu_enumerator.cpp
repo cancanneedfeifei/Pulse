@@ -24,6 +24,8 @@ private slots:
     void mergesOneBackendPerVendor();
     void failedBackendKeepsGenericData();
     void registrationOrderWinsForSameVendor();
+    void pciIdentityAssignedOnlyWhenUnique();
+    void providerPassesPciIdentityToBackend();
 };
 
 void TestGpuEnumerator::enumeratesAtLeastOneAdapter()
@@ -280,6 +282,106 @@ void TestGpuEnumerator::registrationOrderWinsForSameVendor()
             QCOMPARE(*gpu.temperatureC.value, 11.0);   // 注册顺序优先
         }
     }
+}
+
+
+void TestGpuEnumerator::pciIdentityAssignedOnlyWhenUnique()
+{
+    using pulse::platform::DisplayPciIdentity;
+    using pulse::platform::GpuAdapterInfo;
+
+    GpuAdapterInfo card;
+    card.vendorId = 0x10DE;
+    card.deviceId = 0x25A2;
+    card.subSysId = 0x50151558;
+
+    // 两块同型号同子系统：无法区分 → 不得猜，保持身份未知
+    std::vector<GpuAdapterInfo> twins{card, card};
+    std::vector<DisplayPciIdentity> twinIds;
+    twinIds.push_back(DisplayPciIdentity{0x10DE, 0x25A2, 0x50151558, 1, 0, 0});
+    twinIds.push_back(DisplayPciIdentity{0x10DE, 0x25A2, 0x50151558, 2, 0, 0});
+    pulse::platform::assignPciIdentities(twins, twinIds);
+    QVERIFY2(!twins[0].hasPciIdentity, "同型号多卡不得被猜测分配");
+    QVERIFY2(!twins[1].hasPciIdentity, "同型号多卡不得被猜测分配");
+
+    // 唯一命中 → 正常赋值
+    std::vector<GpuAdapterInfo> single{card};
+    std::vector<DisplayPciIdentity> singleId;
+    singleId.push_back(DisplayPciIdentity{0x10DE, 0x25A2, 0x50151558, 1, 0, 0});
+    pulse::platform::assignPciIdentities(single, singleId);
+    QVERIFY(single[0].hasPciIdentity);
+    QCOMPARE(single[0].pciBus, 1u);
+
+    // 三元组不匹配 → 不赋值
+    std::vector<GpuAdapterInfo> other{card};
+    std::vector<DisplayPciIdentity> otherId;
+    otherId.push_back(DisplayPciIdentity{0x10DE, 0x25A2, 0x11111111, 3, 0, 0});
+    pulse::platform::assignPciIdentities(other, otherId);
+    QVERIFY(!other[0].hasPciIdentity);
+}
+
+void TestGpuEnumerator::providerPassesPciIdentityToBackend()
+{
+    auto adapters = pulse::platform::enumerateGpuAdapters();
+    // 身份是在 Provider 初始化时分配的；测试里显式执行同样的两步
+    pulse::platform::assignPciIdentities(
+        adapters, pulse::platform::enumerateDisplayPciIdentities());
+
+    bool anyWithPci = false;
+    for (const auto &adapter : adapters) {
+        qInfo() << adapter.name << "pci=" << adapter.hasPciIdentity
+                << adapter.pciBus << adapter.pciDevice << adapter.pciFunction;
+        if (adapter.hasPciIdentity) {
+            anyWithPci = true;
+        }
+    }
+    if (!anyWithPci) {
+        QSKIP("本机 SetupAPI 未提供 PCI 位置（身份未知，按名称降级）");
+    }
+
+    struct RecordingBackend final : public pulse::core::IGpuSensorBackend
+    {
+        quint32 vendor = 0;
+        double value = 0.0;
+        pulse::core::GpuDeviceKey lastKey;
+        bool called = false;
+
+        bool initialize(QString *) override { return true; }
+        quint32 vendorId() const override { return vendor; }
+        bool readSensors(const QString &, pulse::core::GpuSensorReading *) override { return false; }
+        bool readSensors(const pulse::core::GpuDeviceKey &key,
+                         pulse::core::GpuSensorReading *out) override
+        {
+            lastKey = key;
+            called = true;
+            if (!key.hasPciIdentity || out == nullptr) {
+                return false;
+            }
+            out->temperatureC = value;
+            out->detail = QStringLiteral("recording backend");
+            return true;
+        }
+        QString name() const override { return QStringLiteral("recording"); }
+    };
+
+    auto backend = std::make_unique<RecordingBackend>();
+    backend->vendor = 0x10DE;
+    backend->value = 47.0;
+    RecordingBackend *observed = backend.get();
+
+    std::vector<std::unique_ptr<pulse::core::IGpuSensorBackend>> backends;
+    backends.push_back(std::move(backend));
+
+    pulse::platform::GpuProvider provider(std::move(backends));
+    QString error;
+    QVERIFY2(provider.initialize(&error), qPrintable(error));
+
+    std::vector<pulse::core::GpuInfo> gpus;
+    provider.sample(gpus);
+    QVERIFY(observed->called);
+    QVERIFY2(observed->lastKey.hasPciIdentity, "有 PCI 身份时必须传递给后端");
+    QVERIFY(observed->lastKey.vendorId == 0x10DE);
+    QVERIFY(observed->lastKey.pciBus <= 255);
 }
 
 QTEST_MAIN(TestGpuEnumerator)

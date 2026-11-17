@@ -61,6 +61,8 @@ QString GpuProvider::name() const
 bool GpuProvider::initialize(QString *error)
 {
     m_impl->adapters = enumerateGpuAdapters();
+    // P3：为适配器补 PCI 位置（唯一命中才赋值，同型号多卡保持未知）
+    assignPciIdentities(m_impl->adapters, enumerateDisplayPciIdentities());
     m_impl->ordinals = vendorOrdinals(m_impl->adapters);
     if (m_impl->adapters.empty()) {
         if (error != nullptr) {
@@ -155,6 +157,10 @@ void GpuProvider::sample(std::vector<core::GpuInfo> &out)
         key.vendorOrdinal = index < m_impl->ordinals.size()
                                 ? m_impl->ordinals.at(index)
                                 : 0;
+        key.hasPciIdentity = adapter.hasPciIdentity;
+        key.pciBus = adapter.pciBus;
+        key.pciDevice = adapter.pciDevice;
+        key.pciFunction = adapter.pciFunction;
 
         core::GpuSensorReading reading;
         bool hasVendor = false;
@@ -164,7 +170,14 @@ void GpuProvider::sample(std::vector<core::GpuInfo> &out)
                 continue;
             }
             // 同名同厂商多卡：同一后端只服务一次，避免把 device 0 的数据复制给第二块卡
-            const QString signature = backend->name() + QStringLiteral("|") + adapter.name.toLower();
+            const QString signature =
+                backend->name()
+                + (adapter.hasPciIdentity
+                       ? QStringLiteral("|pci:%1:%2:%3")
+                             .arg(adapter.pciBus)
+                             .arg(adapter.pciDevice)
+                             .arg(adapter.pciFunction)
+                       : QStringLiteral("|name:") + adapter.name.toLower());
             if (usedSignatures.contains(signature)) {
                 break;
             }

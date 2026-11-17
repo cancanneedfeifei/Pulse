@@ -1,5 +1,10 @@
 #include <QtTest>
 
+#include <memory>
+#include <vector>
+
+#include "platform/win/GpuProvider.h"
+
 #include "core/provider/IGpuProvider.h"
 #include "hardware/NvmlBackend.h"
 #include "platform/win/GpuEnumerator.h"
@@ -9,6 +14,7 @@ class TestNvmlBackend : public QObject
     Q_OBJECT
 
 private slots:
+    void providerMatchesNvmlByPciIdentity();
     void reportsAvailabilityHonestly();
     void readsSensorsForNvidiaAdapter();
 };
@@ -59,6 +65,35 @@ void TestNvmlBackend::readsSensorsForNvidiaAdapter()
     QVERIFY(reading.temperatureC.has_value());
     QVERIFY(*reading.temperatureC > 0.0);
     QVERIFY(*reading.temperatureC < 150.0);
+}
+
+
+void TestNvmlBackend::providerMatchesNvmlByPciIdentity()
+{
+    // 端到端：GpuProvider 用 PCI 位置匹配 NVML 设备（P3）
+    std::vector<std::unique_ptr<pulse::core::IGpuSensorBackend>> backends;
+    backends.push_back(std::make_unique<pulse::hardware::NvmlBackend>());
+
+    pulse::platform::GpuProvider provider(std::move(backends));
+    QString error;
+    QVERIFY2(provider.initialize(&error), qPrintable(error));
+
+    std::vector<pulse::core::GpuInfo> gpus;
+    provider.sample(gpus);
+    QVERIFY(!gpus.empty());
+
+    bool sawNvidia = false;
+    for (const auto &gpu : gpus) {
+        if (gpu.vendorId != 0x10DE) {
+            continue;
+        }
+        sawNvidia = true;
+        qInfo() << gpu.name << "temp=" << gpu.temperatureC.value.value_or(-1.0)
+                << "status=" << static_cast<int>(gpu.temperatureStatus.status);
+        QVERIFY2(gpu.temperatureC.value.has_value(), "PCI 匹配失败：NVML 未返回温度");
+        QCOMPARE(gpu.temperatureStatus.status, pulse::core::SensorStatus::Supported);
+    }
+    QVERIFY2(sawNvidia, "本机应有 NVIDIA 适配器");
 }
 
 QTEST_MAIN(TestNvmlBackend)

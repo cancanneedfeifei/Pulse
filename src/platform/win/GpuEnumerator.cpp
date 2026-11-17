@@ -4,9 +4,19 @@
 
 #include <dxgi1_2.h>
 
+#include <setupapi.h>
+
+#include <QRegularExpression>
 #include <QStringList>
 
 namespace pulse::platform {
+namespace {
+
+// 显示适配器设备类 GUID（devguid.h 的 GUID_DEVCLASS_DISPLAY，避免依赖 INITGUID 链接行为）
+const GUID kDisplayClassGuid =
+    {0x4d36e968, 0xe325, 0x11ce, {0xbf, 0xc1, 0x08, 0x00, 0x2b, 0xe1, 0x03, 0x18}};
+
+} // namespace
 QString GpuAdapterInfo::pdhLuidPrefix() const
 {
     return QStringLiteral("luid_0x%1_0x%2_phys_")
@@ -24,6 +34,105 @@ QString gpuVendorName(quint32 vendorId)
     default: break;
     }
     return QStringLiteral("Unknown");
+}
+
+namespace {
+
+quint32 parseHexField(const QString &hardwareId, const QString &prefix)
+{
+    const QRegularExpression pattern(prefix + QStringLiteral("([0-9A-Fa-f]{4,8})"));
+    const auto match = pattern.match(hardwareId);
+    if (!match.hasMatch()) {
+        return 0;
+    }
+    bool ok = false;
+    const quint32 value = match.captured(1).toUInt(&ok, 16);
+    return ok ? value : 0;
+}
+
+} // namespace
+
+std::vector<DisplayPciIdentity> enumerateDisplayPciIdentities()
+{
+    std::vector<DisplayPciIdentity> result;
+
+    HDEVINFO devices = ::SetupDiGetClassDevsW(&kDisplayClassGuid, nullptr, nullptr,
+                                              DIGCF_PRESENT);
+    if (devices == INVALID_HANDLE_VALUE) {
+        return result;
+    }
+
+    SP_DEVINFO_DATA data{};
+    data.cbSize = sizeof(data);
+
+    for (DWORD index = 0; ::SetupDiEnumDeviceInfo(devices, index, &data) != FALSE; ++index) {
+        DWORD type = 0;
+        DWORD size = 0;
+        DWORD busNumber = 0;
+        DWORD address = 0;
+
+        if (::SetupDiGetDeviceRegistryPropertyW(devices, &data, SPDRP_BUSNUMBER, &type,
+                                                reinterpret_cast<PBYTE>(&busNumber),
+                                                sizeof(busNumber), &size)
+            == FALSE) {
+            continue;
+        }
+        if (::SetupDiGetDeviceRegistryPropertyW(devices, &data, SPDRP_ADDRESS, &type,
+                                                reinterpret_cast<PBYTE>(&address),
+                                                sizeof(address), &size)
+            == FALSE) {
+            continue;
+        }
+
+        wchar_t hardwareId[512] = {};
+        if (::SetupDiGetDeviceRegistryPropertyW(devices, &data, SPDRP_HARDWAREID, &type,
+                                                reinterpret_cast<PBYTE>(hardwareId),
+                                                sizeof(hardwareId), &size)
+            == FALSE) {
+            continue;
+        }
+
+        const QString id = QString::fromWCharArray(hardwareId);
+        if (!id.startsWith(QStringLiteral("PCI"), Qt::CaseInsensitive)) {
+            continue;
+        }
+
+        DisplayPciIdentity identity;
+        identity.vendorId = static_cast<quint16>(parseHexField(id, QStringLiteral("VEN_")));
+        identity.deviceId = static_cast<quint16>(parseHexField(id, QStringLiteral("DEV_")));
+        identity.subSysId = parseHexField(id, QStringLiteral("SUBSYS_"));
+        identity.bus = busNumber;
+        identity.device = (address >> 16) & 0xFFFF;
+        identity.function = address & 0xFFFF;
+        if (identity.vendorId != 0) {
+            result.push_back(identity);
+        }
+    }
+
+    ::SetupDiDestroyDeviceInfoList(devices);
+    return result;
+}
+
+void assignPciIdentities(std::vector<GpuAdapterInfo> &adapters,
+                         const std::vector<DisplayPciIdentity> &identities)
+{
+    for (auto &adapter : adapters) {
+        const DisplayPciIdentity *found = nullptr;
+        int matches = 0;
+        for (const auto &identity : identities) {
+            if (identity.vendorId == adapter.vendorId && identity.deviceId == adapter.deviceId
+                && identity.subSysId == adapter.subSysId) {
+                found = &identity;
+                ++matches;
+            }
+        }
+        if (matches == 1 && found != nullptr) {
+            adapter.hasPciIdentity = true;
+            adapter.pciBus = found->bus;
+            adapter.pciDevice = found->device;
+            adapter.pciFunction = found->function;
+        }
+    }
 }
 
 std::vector<int> vendorOrdinals(const std::vector<GpuAdapterInfo> &adapters)
@@ -106,6 +215,7 @@ std::vector<GpuAdapterInfo> enumerateGpuAdapters()
                 info.dedicatedVideoMemory = desc.DedicatedVideoMemory;
                 info.sharedSystemMemory = desc.SharedSystemMemory;
                 info.deviceId = desc.DeviceId;
+                info.subSysId = desc.SubSysId;
                 info.luidLow = desc.AdapterLuid.LowPart;
                 info.luidHigh = static_cast<quint32>(desc.AdapterLuid.HighPart);
                 adapters.push_back(info);

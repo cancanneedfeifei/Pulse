@@ -16,9 +16,14 @@ public:
 
     bool initialize(QString *error) override;
     bool readSensors(const QString &deviceName, core::GpuSensorReading *out) override;
+
+    /// P3：优先按 PCI 位置匹配；无 PCI 身份时退回按名称匹配。
+    bool readSensors(const core::GpuDeviceKey &key, core::GpuSensorReading *out) override;
     QString name() const override;
 
 private:
+    bool readDevice(void *device, core::GpuSensorReading *out);
+
     struct Impl;
     std::unique_ptr<Impl> m_impl;
 };

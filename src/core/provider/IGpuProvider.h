@@ -37,6 +37,12 @@ struct GpuDeviceKey {
     quint16 deviceId = 0;
     quint32 luidLow = 0;
     quint32 luidHigh = 0;
+
+    /** P3: PCI 位置（总线/设备/功能），跨 API 的稳定设备身份。 */
+    bool hasPciIdentity = false;
+    quint32 pciBus = 0;
+    quint32 pciDevice = 0;
+    quint32 pciFunction = 0;
     int vendorOrdinal = 0;
 };
 class IGpuSensorBackend
