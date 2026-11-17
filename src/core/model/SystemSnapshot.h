@@ -21,9 +21,23 @@ struct CpuInfo {
     std::vector<Metric<double>> perCoreUsagePercent;
 };
 
+/// GPU 形态。Unknown 表示现有设备信息不足以判断，不得臆测。
+enum class GpuType { Unknown, Integrated, Discrete };
+
+/// 单个传感器指标的状态（与数值分离，detail 只放诊断信息）。
+enum class SensorStatus { Unknown, Supported, Unsupported, Unavailable, PermissionDenied, Error };
+
+struct GpuSensorState {
+    SensorStatus status = SensorStatus::Unknown;
+    QString detail;
+};
+
 struct GpuInfo {
     QString name;
     QString vendor;
+    quint16 vendorId = 0;
+    quint16 deviceId = 0;
+    GpuType type = GpuType::Unknown;
     bool isPrimary = false;
     Metric<quint64> vramTotalBytes;
     Metric<quint64> vramUsedBytes;
@@ -33,6 +47,21 @@ struct GpuInfo {
     Metric<double> memoryClockMHz;
     Metric<double> powerW;
     Metric<double> fanPercent;
+
+    // ---- P1 扩展：显存口径拆分（专用 vs 共享，容量 vs 已用）----
+    Metric<quint64> sharedMemoryLimitBytes;   ///< DXGI SharedSystemMemory（上限，不是占用）
+    Metric<quint64> sharedMemoryUsedBytes;    ///< 共享内存已用（当前无可靠来源 → Unavailable）
+    Metric<double> memoryUsagePercent;        ///< 专用显存已用 / 专用容量
+    Metric<double> memoryTemperatureC;        ///< 显存温度（厂商 API，部分型号）
+
+    // ---- P1 扩展：指标状态（数值仍在上面的 Metric 中）----
+    GpuSensorState usageStatus;
+    GpuSensorState memoryStatus;
+    GpuSensorState temperatureStatus;
+    GpuSensorState powerStatus;
+    GpuSensorState clockStatus;
+    GpuSensorState fanStatus;
+    GpuSensorState memoryTemperatureStatus;
 };
 
 struct MemoryInfo {

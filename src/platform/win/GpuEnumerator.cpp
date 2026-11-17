@@ -26,6 +26,38 @@ QString gpuVendorName(quint32 vendorId)
     return QStringLiteral("Unknown");
 }
 
+core::GpuType gpuTypeForAdapter(quint32 vendorId, const QString &name)
+{
+    const QString lowered = name.toLower();
+
+    // NVIDIA 在 Windows 上没有集成显卡产品线
+    if (vendorId == 0x10DE) {
+        return core::GpuType::Discrete;
+    }
+
+    if (vendorId == 0x8086) {
+        // Intel Arc 为独立显卡；其余（UHD / Iris / Xe）为核显
+        return lowered.contains(QStringLiteral("arc"))
+                   ? core::GpuType::Discrete
+                   : core::GpuType::Integrated;
+    }
+
+    if (vendorId == 0x1002) {
+        // AMD 独显命名含 RX / Radeon Pro / FirePro；APU 通常为 "Radeon Graphics" / "Vega"
+        if (lowered.contains(QStringLiteral("radeon rx"))
+            || lowered.contains(QStringLiteral("radeon pro"))
+            || lowered.contains(QStringLiteral("firepro"))) {
+            return core::GpuType::Discrete;
+        }
+        if (lowered.contains(QStringLiteral("radeon")) || lowered.contains(QStringLiteral("vega"))) {
+            return core::GpuType::Integrated;
+        }
+        return core::GpuType::Unknown;
+    }
+
+    return core::GpuType::Unknown;
+}
+
 std::vector<GpuAdapterInfo> enumerateGpuAdapters()
 {
     std::vector<GpuAdapterInfo> adapters;
@@ -54,6 +86,8 @@ std::vector<GpuAdapterInfo> enumerateGpuAdapters()
                 info.name = QString::fromWCharArray(desc.Description).trimmed();
                 info.vendorId = desc.VendorId;
                 info.dedicatedVideoMemory = desc.DedicatedVideoMemory;
+                info.sharedSystemMemory = desc.SharedSystemMemory;
+                info.deviceId = desc.DeviceId;
                 info.luidLow = desc.AdapterLuid.LowPart;
                 info.luidHigh = static_cast<quint32>(desc.AdapterLuid.HighPart);
                 adapters.push_back(info);

@@ -5,6 +5,8 @@
 #include <QString>
 #include <QtGlobal>
 
+#include "core/model/SystemSnapshot.h"
+
 namespace pulse::platform {
 
 /// 一块物理 GPU 的静态信息。LUID 是匹配 PDH 计数器实例的唯一键。
@@ -12,8 +14,10 @@ struct GpuAdapterInfo {
     QString name;
     quint32 vendorId = 0;
     quint64 dedicatedVideoMemory = 0;
+    quint64 sharedSystemMemory = 0;
     quint32 luidLow = 0;
     quint32 luidHigh = 0;
+    quint16 deviceId = 0;
 
     /// PDH 实例名中使用的 LUID 片段，如 "luid_0x00000000_0x00012067_phys_0"。
     QString pdhLuidPrefix() const;
@@ -25,5 +29,10 @@ std::vector<GpuAdapterInfo> enumerateGpuAdapters();
 
 /// 0x10DE NVIDIA / 0x8086 Intel / 0x1002 AMD；未知返回 "Unknown"。
 QString gpuVendorName(quint32 vendorId);
+
+/// 依据厂商与设备名推断 GPU 形态（纯函数，可单测）。
+/// 说明：MinGW 不提供 dxcore.h，无法读取 DXCore 的 IsIntegrated 属性；
+/// 这里用"厂商 + 设备名"判定，判定不了时返回 Unknown，绝不依赖显存大小。
+core::GpuType gpuTypeForAdapter(quint32 vendorId, const QString &name);
 
 } // namespace pulse::platform

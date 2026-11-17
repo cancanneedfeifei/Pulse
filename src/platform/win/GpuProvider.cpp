@@ -84,6 +84,9 @@ void GpuProvider::sample(std::vector<core::GpuInfo> &out)
         core::GpuInfo info;
         info.name = adapter.name;
         info.vendor = gpuVendorName(adapter.vendorId);
+        info.vendorId = static_cast<quint16>(adapter.vendorId);
+        info.deviceId = adapter.deviceId;
+        info.type = gpuTypeForAdapter(adapter.vendorId, adapter.name);
         info.isPrimary = false;   // 主卡在循环结束后统一判定
 
         const auto usage = pdhOk ? aggregateGpuUsage(engines, adapter.luidLow, adapter.luidHigh)
@@ -97,6 +100,16 @@ void GpuProvider::sample(std::vector<core::GpuInfo> &out)
         } else {
             info.vramTotalBytes = core::Metric<quint64>::unavailable(QStringLiteral("DXGI reported 0 dedicated memory"));
         }
+
+        if (adapter.sharedSystemMemory > 0) {
+            info.sharedMemoryLimitBytes = core::Metric<quint64>::available(adapter.sharedSystemMemory);
+            info.sharedMemoryLimitBytes.detail = QStringLiteral("DXGI SharedSystemMemory (upper bound)");
+        } else {
+            info.sharedMemoryLimitBytes =
+                core::Metric<quint64>::unavailable(QStringLiteral("DXGI reported 0 shared memory"));
+        }
+        info.sharedMemoryUsedBytes =
+            core::Metric<quint64>::unavailable(QStringLiteral("device-level shared usage is not exposed"));
 
         const auto dedicated = m_impl->pdh.dedicatedUsage(adapter.luidLow, adapter.luidHigh);
         if (dedicated.has_value()) {
@@ -135,6 +148,53 @@ void GpuProvider::sample(std::vector<core::GpuInfo> &out)
             info.coreClockMHz = core::Metric<double>::unavailable(why);
             info.memoryClockMHz = core::Metric<double>::unavailable(why);
         }
+
+        // 专用显存使用率：两个值都来自设备级统计
+        if (info.vramTotalBytes.value.has_value() && info.vramUsedBytes.value.has_value()
+            && *info.vramTotalBytes.value > 0) {
+            const double used = static_cast<double>(*info.vramUsedBytes.value);
+            const double total = static_cast<double>(*info.vramTotalBytes.value);
+            info.memoryUsagePercent = core::Metric<double>::available(used / total * 100.0);
+            info.memoryUsagePercent.detail = QStringLiteral("dedicated used / dedicated total");
+        } else {
+            info.memoryUsagePercent =
+                core::Metric<double>::unavailable(QStringLiteral("dedicated memory not fully available"));
+        }
+
+        info.memoryTemperatureC = core::Metric<double>::unavailable(
+            QStringLiteral("memory temperature not implemented for this vendor"));
+
+        // P1：由既有结果推导状态；不改变任何采集行为
+        const auto stateOf = [hasVendor](const core::Metric<double> &metric) {
+            core::GpuSensorState state;
+            state.detail = metric.detail;
+            if (metric.value.has_value()) {
+                state.status = core::SensorStatus::Supported;
+            } else if (hasVendor) {
+                state.status = core::SensorStatus::Unsupported;
+            } else {
+                state.status = core::SensorStatus::Unavailable;
+            }
+            return state;
+        };
+
+        info.usageStatus.status = info.usagePercent.value.has_value()
+                                      ? core::SensorStatus::Supported
+                                      : core::SensorStatus::Unavailable;
+        info.usageStatus.detail = info.usagePercent.detail;
+
+        info.memoryStatus.status =
+            (info.vramTotalBytes.value.has_value() && info.vramUsedBytes.value.has_value())
+                ? core::SensorStatus::Supported
+                : core::SensorStatus::Unavailable;
+        info.memoryStatus.detail = info.vramUsedBytes.detail;
+
+        info.temperatureStatus = stateOf(info.temperatureC);
+        info.powerStatus = stateOf(info.powerW);
+        info.clockStatus = stateOf(info.coreClockMHz);
+        info.fanStatus = stateOf(info.fanPercent);
+        info.memoryTemperatureStatus.status = core::SensorStatus::Unavailable;
+        info.memoryTemperatureStatus.detail = info.memoryTemperatureC.detail;
 
         out.push_back(std::move(info));
     }
