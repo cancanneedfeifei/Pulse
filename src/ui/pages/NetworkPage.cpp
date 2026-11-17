@@ -3,6 +3,7 @@
 #include <QHBoxLayout>
 #include <QVBoxLayout>
 
+#include "core/format/UnitFormat.h"
 #include "core/model/SystemSnapshot.h"
 #include "ui/widgets/KeyValueTable.h"
 #include "ui/widgets/LineChart.h"
@@ -19,14 +20,14 @@ constexpr double kGb = 1024.0 * 1024.0 * 1024.0;
 
 QString mb(double bytesPerSec)
 {
-    return QStringLiteral("%1 MB/s").arg(QString::number(bytesPerSec / kMb, 'f', 1));
+    // 自动选择 B/s / KB/s / MB/s，避免小流量被显示成 0.0 MB/s
+    return core::formatRate(bytesPerSec);
 }
 
 QString gb(quint64 bytes)
 {
-    return QStringLiteral("%1 GB").arg(QString::number(static_cast<double>(bytes) / kGb, 'f', 2));
+    return core::formatBytes(bytes, 2);
 }
-
 } // namespace
 
 NetworkPage::NetworkPage(QWidget *parent)
@@ -117,15 +118,19 @@ void NetworkPage::setSnapshot(const core::SystemSnapshot &snapshot)
     }
 
     if (withRates > 0) {
-        m_a->setValue(core::Metric<double>::available(rxSum / kMb), QStringLiteral("MB/s"), 1);
-        m_b->setValue(core::Metric<double>::available(txSum / kMb), QStringLiteral("MB/s"), 1);
+        const auto rxPart = core::splitRate(rxSum);
+        const auto txPart = core::splitRate(txSum);
+        m_a->setValue(core::Metric<double>::available(rxPart.value), rxPart.unit, rxPart.decimals);
+        m_b->setValue(core::Metric<double>::available(txPart.value), txPart.unit, txPart.decimals);
     } else {
         m_a->setValue(core::Metric<double>::unavailable(QStringLiteral("暂无速率（首帧）")), QString(), 0);
         m_b->setValue(core::Metric<double>::unavailable(QStringLiteral("暂无速率（首帧）")), QString(), 0);
     }
 
-    m_c->setValue(core::Metric<double>::available(static_cast<double>(rxSession) / kGb), QStringLiteral("GB"), 2);
-    m_d->setValue(core::Metric<double>::available(static_cast<double>(txSession) / kGb), QStringLiteral("GB"), 2);
+    const auto rxTotal = core::splitBytes(rxSession);
+    const auto txTotal = core::splitBytes(txSession);
+    m_c->setValue(core::Metric<double>::available(rxTotal.value), rxTotal.unit, rxTotal.decimals);
+    m_d->setValue(core::Metric<double>::available(txTotal.value), txTotal.unit, txTotal.decimals);
     m_chart->setSeries({});
 }
 

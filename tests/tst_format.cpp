@@ -9,6 +9,8 @@ class TestFormat : public QObject
 private slots:
     void formatsBytes();
     void formatsRates();
+    void splitsRatesForWidgets();
+    void splitsBytesForWidgets();
     void formatsFrequency();
     void formatsPercent();
 };
@@ -45,6 +47,43 @@ void TestFormat::formatsPercent()
     using pulse::core::formatPercent;
     QCOMPARE(formatPercent(38.4), QStringLiteral("38%"));
     QCOMPARE(formatPercent(38.44, 1), QStringLiteral("38.4%"));
+}
+
+void TestFormat::splitsRatesForWidgets()
+{
+    // 小流量保持 B/s 精度，不会被四舍五入成 0.0 MB/s
+    const auto tiny = pulse::core::splitRate(336.0);
+    QCOMPARE(tiny.unit, QStringLiteral("B/s"));
+    QCOMPARE(tiny.value, 336.0);
+    QCOMPARE(tiny.decimals, 0);
+
+    const auto kilo = pulse::core::splitRate(2.0 * 1024.0);
+    QCOMPARE(kilo.unit, QStringLiteral("KB/s"));
+    QCOMPARE(kilo.value, 2.0);
+    QCOMPARE(kilo.decimals, 1);
+
+    const auto bytes = pulse::core::splitRate(120.0);
+    QCOMPARE(bytes.unit, QStringLiteral("B/s"));
+    QCOMPARE(bytes.decimals, 0);
+
+    const auto mega = pulse::core::splitRate(5.0 * 1024.0 * 1024.0);
+    QCOMPARE(mega.unit, QStringLiteral("MB/s"));
+    QCOMPARE(mega.value, 5.0);
+}
+
+void TestFormat::splitsBytesForWidgets()
+{
+    const auto small = pulse::core::splitBytes(900);
+    QCOMPARE(small.unit, QStringLiteral("B"));
+    QCOMPARE(small.decimals, 0);
+
+    const auto kilo = pulse::core::splitBytes(2048);
+    QCOMPARE(kilo.unit, QStringLiteral("KB"));
+    QCOMPARE(kilo.value, 2.0);
+
+    const auto giga = pulse::core::splitBytes(3ull * 1024ull * 1024ull * 1024ull);
+    QCOMPARE(giga.unit, QStringLiteral("GB"));
+    QCOMPARE(giga.value, 3.0);
 }
 
 QTEST_MAIN(TestFormat)

@@ -20,6 +20,24 @@ QString scaled(double value, const std::array<const char *, 5> &units, double *r
 
 } // namespace
 
+UnitValue splitBytes(quint64 bytes)
+{
+    static const std::array<const char *, 5> kUnits{"B", "KB", "MB", "GB", "TB"};
+    UnitValue result;
+    result.unit = scaled(static_cast<double>(bytes), kUnits, &result.value);
+    result.decimals = (result.unit == QStringLiteral("B")) ? 0 : 1;
+    return result;
+}
+
+UnitValue splitRate(double bytesPerSecond)
+{
+    static const std::array<const char *, 5> kUnits{"B/s", "KB/s", "MB/s", "GB/s", "TB/s"};
+    UnitValue result;
+    result.unit = scaled(bytesPerSecond, kUnits, &result.value);
+    result.decimals = (result.unit == QStringLiteral("B/s")) ? 0 : 1;
+    return result;
+}
+
 QString formatBytes(quint64 bytes, int decimals)
 {
     static const std::array<const char *, 5> kUnits{"B", "KB", "MB", "GB", "TB"};

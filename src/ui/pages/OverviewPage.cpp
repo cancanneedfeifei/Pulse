@@ -5,6 +5,7 @@
 #include <QGridLayout>
 #include <QVBoxLayout>
 
+#include "core/format/UnitFormat.h"
 #include "core/model/SystemSnapshot.h"
 #include "ui/NavId.h"
 #include "ui/widgets/MetricCard.h"
@@ -146,7 +147,8 @@ void OverviewPage::setSnapshot(const core::SystemSnapshot &snapshot)
     if (!snapshot.network.empty()) {
         const auto &net = snapshot.network.front();
         if (net.rxBytesPerSec.value.has_value()) {
-            m_network->setPrimary(Metric<double>::available(*net.rxBytesPerSec.value / (1024.0 * 1024.0)), QStringLiteral("MB/s"), 1);
+            const auto rxPart = core::splitRate(*net.rxBytesPerSec.value);
+            m_network->setPrimary(Metric<double>::available(rxPart.value), rxPart.unit, rxPart.decimals);
         } else {
             m_network->setPrimary(Metric<double>::unavailable(), QString(), 0);
         }
