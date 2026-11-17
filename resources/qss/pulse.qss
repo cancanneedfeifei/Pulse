@@ -202,3 +202,15 @@ QMessageBox QPushButton:hover {
 QMessageBox QPushButton:pressed {
     background: #C9D1D9;
 }
+/* ---- CPU 各核心 ---- */
+#coreName {
+    color: @secondaryText;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+}
+#coreValue {
+    color: @text;
+    font-family: "Cascadia Mono", "Consolas", monospace;
+    font-size: 10px;
+}

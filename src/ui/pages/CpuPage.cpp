@@ -3,6 +3,8 @@
 #include <cmath>
 
 #include <QGridLayout>
+#include <QLabel>
+#include <QtMath>
 #include <QVBoxLayout>
 
 #include "core/model/SystemSnapshot.h"
@@ -60,19 +62,65 @@ CpuPage::CpuPage(QWidget *parent)
     m_chart->setMinimumHeight(180);
     outer->addWidget(m_chart);
 
-    auto *panel = new SectionPanel(QStringLiteral("各核心"), this);
+    auto *panel = new SectionPanel(QStringLiteral("各核心（逻辑处理器）"), this);
     m_coreHost = new QWidget(this);
-    auto *coreGrid = new QGridLayout(m_coreHost);
-    coreGrid->setContentsMargins(0, 0, 0, 0);
-    coreGrid->setSpacing(8);
-    for (int i = 0; i < 12; ++i) {
-        auto *meter = new BarMeter(m_coreHost);
-        meter->setObjectName(QStringLiteral("coreMeter"));
-        coreGrid->addWidget(meter, i / 4, i % 4);
-    }
+    m_coreGrid = new QGridLayout(m_coreHost);
+    m_coreGrid->setContentsMargins(0, 0, 0, 0);
+    m_coreGrid->setSpacing(10);
     panel->setContent(m_coreHost);
     outer->addWidget(panel);
     outer->addStretch(1);
+}
+
+void CpuPage::rebuildCoreCells(int count)
+{
+    if (count == m_coreCount) {
+        return;
+    }
+
+    // 清空旧格子
+    while (QLayoutItem *item = m_coreGrid->takeAt(0)) {
+        if (QWidget *widget = item->widget()) {
+            widget->deleteLater();
+        }
+        delete item;
+    }
+    m_coreMeters.clear();
+    m_coreValues.clear();
+    m_coreCount = count;
+
+    for (int i = 0; i < count; ++i) {
+        auto *cell = new QWidget(m_coreHost);
+
+        auto *column = new QVBoxLayout(cell);
+        column->setContentsMargins(0, 0, 0, 0);
+        column->setSpacing(4);
+
+        auto *headerRow = new QHBoxLayout();
+        headerRow->setContentsMargins(0, 0, 0, 0);
+        headerRow->setSpacing(4);
+
+        auto *name = new QLabel(QStringLiteral("C%1").arg(i), cell);
+        name->setObjectName(QStringLiteral("coreName"));
+        name->setToolTip(QStringLiteral("逻辑处理器 %1（C%2）").arg(i).arg(i));
+
+        auto *value = new QLabel(QStringLiteral("N/A"), cell);
+        value->setObjectName(QStringLiteral("coreValue"));
+
+        headerRow->addWidget(name);
+        headerRow->addStretch(1);
+        headerRow->addWidget(value);
+
+        auto *meter = new BarMeter(cell);
+        meter->setObjectName(QStringLiteral("coreMeter"));
+
+        column->addLayout(headerRow);
+        column->addWidget(meter);
+
+        m_coreGrid->addWidget(cell, i / 4, i % 4);
+        m_coreMeters.push_back(meter);
+        m_coreValues.push_back(value);
+    }
 }
 
 void CpuPage::setSnapshot(const core::SystemSnapshot &snapshot)
@@ -92,13 +140,19 @@ void CpuPage::setSnapshot(const core::SystemSnapshot &snapshot)
 
     // 曲线由 setHistory() 驱动，这里不造数据
 
-    const auto meters = m_coreHost->findChildren<BarMeter *>(QStringLiteral("coreMeter"));
-    for (auto *meter : meters) {
-        meter->setValue(core::Metric<double>::unavailable());
-    }
-    for (int i = 0; i < static_cast<int>(cpu.perCoreUsagePercent.size())
-                    && i < meters.size(); ++i) {
-        meters.at(i)->setValue(cpu.perCoreUsagePercent.at(static_cast<size_t>(i)));
+    rebuildCoreCells(static_cast<int>(cpu.perCoreUsagePercent.size()));
+
+    for (size_t i = 0; i < m_coreMeters.size(); ++i) {
+        const auto &metric = i < cpu.perCoreUsagePercent.size()
+                                 ? cpu.perCoreUsagePercent.at(i)
+                                 : core::Metric<double>::unavailable();
+        m_coreMeters[i]->setValue(metric);
+
+        if (metric.value.has_value()) {
+            m_coreValues[i]->setText(QStringLiteral("%1%").arg(qRound(*metric.value)));
+        } else {
+            m_coreValues[i]->setText(QStringLiteral("N/A"));
+        }
     }
 }
 
