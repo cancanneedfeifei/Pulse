@@ -37,7 +37,9 @@ public:
 
     /// 历史序列（来自 SnapshotStore），用于详情页与 Overview 的曲线。
     void setHistory(const std::vector<std::optional<double>> &cpuUsage,
-                    const std::vector<std::optional<double>> &memoryUsage);
+                    const std::vector<std::optional<double>> &memoryUsage,
+                    const std::vector<std::optional<double>> &networkRx = {},
+                    const std::vector<std::optional<double>> &networkTx = {});
 
     /// 启用托盘模式后，关闭按钮改为隐藏主窗口。
     void setTrayModeEnabled(bool enabled);
@@ -58,6 +60,7 @@ private:
     class OverviewPage *m_overview = nullptr;
     class CpuPage *m_cpuPage = nullptr;
     class MemoryPage *m_memoryPage = nullptr;
+    class NetworkPage *m_networkPage = nullptr;
     bool m_trayModeEnabled = false;
 };
 

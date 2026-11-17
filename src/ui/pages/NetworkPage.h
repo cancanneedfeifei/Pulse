@@ -17,6 +17,10 @@ public:
     explicit NetworkPage(QWidget *parent = nullptr);
     void setSnapshot(const core::SystemSnapshot &snapshot) override;
 
+    /// 吞吐量曲线：最近 60 个采样点（约 60 s），单位 KB/s。
+    void setHistory(const std::vector<std::optional<double>> &rx,
+                    const std::vector<std::optional<double>> &tx);
+
 private:
     MetricTile *m_a = nullptr;
     MetricTile *m_b = nullptr;

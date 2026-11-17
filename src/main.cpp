@@ -61,7 +61,8 @@ int main(int argc, char *argv[])
     QObject::connect(store, &pulse::core::SnapshotStore::snapshotAppended, &window,
                      [&window, &trayController, store](const pulse::core::SystemSnapshot &snapshot) {
                          window.setSnapshot(snapshot);
-                         window.setHistory(store->cpuUsageSeries(), store->memoryUsageSeries());
+                         window.setHistory(store->cpuUsageSeries(), store->memoryUsageSeries(),
+                                           store->networkRxSeries(), store->networkTxSeries());
                          trayController.updateSnapshot(snapshot);
                      });
     QObject::connect(&app, &QCoreApplication::aboutToQuit,

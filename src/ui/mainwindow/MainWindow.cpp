@@ -102,6 +102,7 @@ void MainWindow::buildUi()
         case NavId::Overview: m_overview = static_cast<OverviewPage *>(page); break;
         case NavId::Cpu:      m_cpuPage = static_cast<CpuPage *>(page); break;
         case NavId::Memory:   m_memoryPage = static_cast<MemoryPage *>(page); break;
+        case NavId::Network:  m_networkPage = static_cast<NetworkPage *>(page); break;
         default: break;
         }
         m_stack->addWidget(wrapScrollable(page, m_stack));
@@ -151,7 +152,9 @@ void MainWindow::setSnapshot(const core::SystemSnapshot &snapshot)
 }
 
 void MainWindow::setHistory(const std::vector<std::optional<double>> &cpuUsage,
-                            const std::vector<std::optional<double>> &memoryUsage)
+                            const std::vector<std::optional<double>> &memoryUsage,
+                            const std::vector<std::optional<double>> &networkRx,
+                            const std::vector<std::optional<double>> &networkTx)
 {
     if (m_overview != nullptr) {
         m_overview->setHistory(cpuUsage);
@@ -161,6 +164,9 @@ void MainWindow::setHistory(const std::vector<std::optional<double>> &cpuUsage,
     }
     if (m_memoryPage != nullptr) {
         m_memoryPage->setHistory(memoryUsage);
+    }
+    if (m_networkPage != nullptr) {
+        m_networkPage->setHistory(networkRx, networkTx);
     }
 }
 

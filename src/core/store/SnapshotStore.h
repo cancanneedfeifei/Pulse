@@ -34,6 +34,10 @@ public:
     std::vector<std::optional<double>> cpuUsageSeries() const;
     std::vector<std::optional<double>> memoryUsageSeries() const;
 
+    /// 汇总所有物理网卡的实时速率（B/s），无可用值的帧保留 nullopt（断线）。
+    std::vector<std::optional<double>> networkRxSeries() const;
+    std::vector<std::optional<double>> networkTxSeries() const;
+
 signals:
     void snapshotAppended(const pulse::core::SystemSnapshot &snapshot);
 

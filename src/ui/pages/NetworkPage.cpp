@@ -3,6 +3,8 @@
 #include <QHBoxLayout>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
 #include "core/format/UnitFormat.h"
 #include "core/model/SystemSnapshot.h"
 #include "ui/widgets/KeyValueTable.h"
@@ -10,6 +12,7 @@
 #include "ui/widgets/MetricTile.h"
 #include "ui/widgets/PageHeader.h"
 #include "ui/widgets/SectionPanel.h"
+#include "ui/theme/Theme.h"
 #include "ui/widgets/HardwareHero.h"
 
 namespace pulse::ui {
@@ -59,9 +62,12 @@ NetworkPage::NetworkPage(QWidget *parent)
 
     m_chart = new LineChart(this);
     m_chart->setMode(ChartMode::Axis);
-    m_chart->setRange(0.0, 200.0);
-    m_chart->setMinimumHeight(180);
-    outer->addWidget(m_chart);
+    m_chart->setRange(0.0, 100.0);
+    m_chart->setMinimumHeight(200);
+
+    auto *throughput = new SectionPanel(QStringLiteral("吞吐量（KB/s · 最近 60 秒）"), this);
+    throughput->setContent(m_chart);
+    outer->addWidget(throughput);
 
     auto *panel = new SectionPanel(QStringLiteral("网卡（仅物理）"), this);
     m_table = new KeyValueTable(this);
@@ -131,7 +137,48 @@ void NetworkPage::setSnapshot(const core::SystemSnapshot &snapshot)
     const auto txTotal = core::splitBytes(txSession);
     m_c->setValue(core::Metric<double>::available(rxTotal.value), rxTotal.unit, rxTotal.decimals);
     m_d->setValue(core::Metric<double>::available(txTotal.value), txTotal.unit, txTotal.decimals);
-    m_chart->setSeries({});
+    // 曲线由 setHistory 维护，避免每帧清空
+}
+
+void NetworkPage::setHistory(const std::vector<std::optional<double>> &rx,
+                             const std::vector<std::optional<double>> &tx)
+{
+    constexpr size_t kMaxPoints = 60;   // 1 Hz 采样 → 约 60 秒
+
+    const auto tailOf = [](const std::vector<std::optional<double>> &src) {
+        if (src.size() <= kMaxPoints) {
+            return src;
+        }
+        return std::vector<std::optional<double>>(src.end() - kMaxPoints, src.end());
+    };
+
+    const auto rxTail = tailOf(rx);
+    const auto txTail = tailOf(tx);
+    if (rxTail.size() < 2 && txTail.size() < 2) {
+        // 曲线由 setHistory 维护，避免每帧清空
+        return;
+    }
+
+    std::vector<std::optional<double>> rxKb(rxTail.size());
+    std::vector<std::optional<double>> txKb(txTail.size());
+    double peak = 0.0;
+
+    for (size_t i = 0; i < rxTail.size(); ++i) {
+        if (rxTail[i].has_value()) {
+            rxKb[i] = *rxTail[i] / 1024.0;   // KB/s
+            peak = std::max(peak, *rxKb[i]);
+        }
+    }
+    for (size_t i = 0; i < txTail.size(); ++i) {
+        if (txTail[i].has_value()) {
+            txKb[i] = *txTail[i] / 1024.0;
+            peak = std::max(peak, *txKb[i]);
+        }
+    }
+
+    // 纵轴留 20% 余量，且至少 1 KB/s，避免全零时压扁
+    m_chart->setRange(0.0, std::max(1.0, peak * 1.2));
+    m_chart->setSeries({Series{theme::colors().cyan, rxKb}, Series{theme::colors().purple, txKb}});
 }
 
 } // namespace pulse::ui
