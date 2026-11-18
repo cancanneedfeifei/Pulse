@@ -180,13 +180,6 @@ GpuPage::GpuPage(QWidget *parent)
     memoryPanel->setContent(memoryBody);
     outer->addWidget(memoryPanel);
 
-    auto *memoryChartPanel = new SectionPanel(QStringLiteral("显存历史"), this);
-    m_memChart = new LineChart(this);
-    m_memChart->setMode(ChartMode::Axis);
-    m_memChart->setRange(0.0, 8.0);
-    m_memChart->setMinimumHeight(150);
-    memoryChartPanel->setContent(m_memChart);
-    outer->addWidget(memoryChartPanel);
 
     auto *panel = new SectionPanel(QStringLiteral("详情"), this);
     m_table = new KeyValueTable(this);
@@ -375,8 +368,7 @@ void GpuPage::renderCharts()
     if (entry == nullptr) {
         m_chart->setSeries({});
         m_tempChart->setSeries({});
-        m_memChart->setTimeSpanSeconds(m_rangeSeconds);
-        m_memChart->setSeries({});
+
         return;
     }
 
@@ -394,20 +386,6 @@ void GpuPage::renderCharts()
     m_chart->setSeries({Series{theme::colors().primary, usage.values}});
     m_tempChart->setSeries({Series{theme::colors().purple, temperature.values}});
 
-    // F2：显存已用（GB）
-    const auto vram = entry->vramUsed.window(now, m_rangeSeconds);
-    std::vector<std::optional<double>> vramGb(vram.values.size());
-    double vramPeak = 0.0;
-    for (std::size_t i = 0; i < vram.values.size(); ++i) {
-        if (vram.values.at(i).has_value()) {
-            vramGb[i] = *vram.values.at(i) / (1024.0 * 1024.0 * 1024.0);
-            vramPeak = std::max(vramPeak, *vramGb[i]);
-        }
-    }
-    m_memChart->setTimeSpanSeconds(m_rangeSeconds);
-    m_memChart->setUnitSuffix(QStringLiteral("GB"));
-    m_memChart->setRange(0.0, std::max(1.0, vramPeak * 1.2));
-    m_memChart->setSeries({Series{theme::colors().cyan, vramGb}});
 }
 
 void GpuPage::updateMemorySection(const core::GpuInfo &gpu)

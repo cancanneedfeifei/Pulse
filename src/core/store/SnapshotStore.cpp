@@ -201,17 +201,6 @@ pulse::core::HistorySeries SnapshotStore::gpuTemperatureHistory(const QString &d
     });
 }
 
-pulse::core::HistorySeries SnapshotStore::gpuVramUsedHistory(const QString &deviceKey) const
-{
-    return buildSeries(m_history, [&deviceKey](const pulse::core::SystemSnapshot &snapshot) {
-        const auto *gpu = findGpu(snapshot, deviceKey);
-        if (gpu == nullptr || !gpu->vramUsedBytes.value.has_value()) {
-            return std::optional<double>();
-        }
-        return std::optional<double>(static_cast<double>(*gpu->vramUsedBytes.value));
-    });
-}
-
 pulse::core::HistorySnapshot SnapshotStore::historySnapshot() const
 {
     pulse::core::HistorySnapshot out;
@@ -244,7 +233,6 @@ pulse::core::HistorySnapshot SnapshotStore::historySnapshot() const
         entry.deviceKey = key;
         entry.usage = gpuUsageHistory(key);
         entry.temperature = gpuTemperatureHistory(key);
-        entry.vramUsed = gpuVramUsedHistory(key);
         out.gpus.push_back(std::move(entry));
     }
 

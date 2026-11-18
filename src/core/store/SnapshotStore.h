@@ -49,7 +49,6 @@ public:
     HistorySeries diskWriteHistory() const;
     HistorySeries gpuUsageHistory(const QString &deviceKey) const;
     HistorySeries gpuTemperatureHistory(const QString &deviceKey) const;
-    HistorySeries gpuVramUsedHistory(const QString &deviceKey) const;
 
     /// 一次性构建页面所需的全部历史（含每块 GPU 的条目）。
     HistorySnapshot historySnapshot() const;

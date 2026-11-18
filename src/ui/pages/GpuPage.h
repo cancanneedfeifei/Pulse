@@ -46,7 +46,6 @@ private:
     MetricTile *m_d = nullptr;
     LineChart *m_chart = nullptr;
     LineChart *m_tempChart = nullptr;
-    LineChart *m_memChart = nullptr;
     QLabel *m_memText = nullptr;
     QLabel *m_memPercent = nullptr;
     QLabel *m_memFree = nullptr;

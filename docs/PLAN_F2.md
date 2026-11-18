@@ -84,7 +84,7 @@ GPU 详情页在指标瓦片下方新增「显存」区块：
 
 - 数值格式化：`GB` 保留 1 位小数，使用现有 `core::formatBytes` 风格（新增 `formatGigabytes` 或直接用 `splitBytes`）。
 - 进度条复用 `BarMeter`（已有控件）。
-- 新增「显存历史」曲线（第三张），范围选择器与现有 1/3/5 分钟共用；Y 轴单位 `GB`。
+- 显存历史曲线**未采用**（2026-11-18 决定移除，GPU 页保留使用率/温度两张曲线）。
 - 曲线跟随 P7 设备选择器；切换只重取内存中的历史。
 - 布局：显存区块放在指标瓦片与曲线之间，宽度占满，高度约 120 px；小窗口下页面已有 `QScrollArea`，可滚动。
 
@@ -123,7 +123,7 @@ GPU 详情页在指标瓦片下方新增「显存」区块：
 | F2.4 | Provider 合并（NVML 优先，DXGI/PDH 兜底） |
 | F2.5 | 历史序列扩展 |
 | F2.6 | GPU 页显存区块（文本 + BarMeter） |
-| F2.7 | 显存历史曲线 |
+| F2.7 | ~~显存历史曲线~~（已移除，仅保留使用率/温度曲线） |
 | F2.8 | 布局调整 |
 | F2.9 | 文档 |
 | F2.10 | 全量测试 + 双构建 + 截图 |
@@ -144,8 +144,8 @@ GPU 详情页在指标瓦片下方新增「显存」区块：
 | NVML 显存 | ✅ `total=4 GiB / used≈152 MB / free≈3.9 GiB`（与 `nvidia-smi` 一致） |
 | 数据模型 | ✅ `vramFreeBytes` 新增；`GpuSensorReading` 增加显存三项 |
 | 设备关联 | ✅ 随 `readSensors(GpuDeviceKey)` 返回，PCI BDF 匹配 |
-| 历史 | ✅ `HistorySeries vramUsed` + `SnapshotStore::gpuVramUsedHistory()` |
-| UI | ✅ 「显存」区块（文本 + BarMeter + 剩余）与「显存历史」曲线 |
+| 历史 | ➖ 显存历史已按后续决定移除 |
+| UI | ✅ 「显存」区块（文本 + BarMeter + 剩余）；显存历史曲线已移除 |
 | 测试 | ✅ NVML 显存断言、历史序列过滤、页面显示与切换 |
 | 范围 | Intel / AMD 显存**未实现**（按计划） |
 ---
