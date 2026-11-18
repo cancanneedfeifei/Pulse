@@ -362,7 +362,7 @@ void GpuPage::renderCharts()
         return;
     }
 
-    const auto usage = entry->usage.window(now, m_rangeSeconds);
+    const auto usage = entry->usage.window(now, static_cast<qint64>(m_rangeSeconds) * 1000);
     m_chart->setSeries({Series{theme::colors().primary, usage.values}});
 }
 

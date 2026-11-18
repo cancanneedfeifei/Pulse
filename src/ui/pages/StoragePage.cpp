@@ -205,8 +205,8 @@ void StoragePage::renderChart()
     }
 
     const qint64 now = m_history.diskRead.timestampsMs.back();
-    const auto read = m_history.diskRead.window(now, m_rangeSeconds);
-    const auto write = m_history.diskWrite.window(now, m_rangeSeconds);
+    const auto read = m_history.diskRead.window(now, static_cast<qint64>(m_rangeSeconds) * 1000);
+    const auto write = m_history.diskWrite.window(now, static_cast<qint64>(m_rangeSeconds) * 1000);
 
     std::vector<std::optional<double>> readMb(read.values.size());
     std::vector<std::optional<double>> writeMb(write.values.size());

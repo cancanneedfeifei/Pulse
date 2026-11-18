@@ -4,6 +4,7 @@
 #include <QPushButton>
 
 #include "core/model/SystemSnapshot.h"
+#include "core/store/SnapshotStore.h"
 #include "ui/pages/CpuPage.h"
 #include "ui/pages/GpuPage.h"
 #include "ui/pages/MemoryPage.h"
@@ -35,6 +36,7 @@ private slots:
     void gpuChartsFollowSelectedDevice();
     void gpuMemorySectionShowsRealValues();
     void gpuDetailTableShowsMemoryTemperatureRow();
+    void cpuHistoryStoreToChartPipeline();
 };
 
 void TestPages::pagesHaveExpectedObjectNames()
@@ -389,6 +391,28 @@ void TestPages::gpuDetailTableShowsMemoryTemperatureRow()
         }
     }
     QVERIFY2(hasNa, "不可用时应显示 N/A");
+}
+
+
+void TestPages::cpuHistoryStoreToChartPipeline()
+{
+    pulse::core::SnapshotStore store(10);
+    for (int i = 0; i < 5; ++i) {
+        pulse::core::SystemSnapshot snapshot;
+        snapshot.timestampMs = 1000 + i * 1000;
+        snapshot.cpu.usagePercent = pulse::core::Metric<double>::available(10.0 + i);
+        store.append(snapshot);
+    }
+
+    pulse::ui::CpuPage page;
+    page.applyHistory(store.historySnapshot());
+
+    const auto charts = page.findChildren<pulse::ui::LineChart *>();
+    QCOMPARE(charts.size(), 1);
+    const auto &series = charts.first()->series();
+    QCOMPARE(series.size(), std::size_t(1));
+    QCOMPARE(series.at(0).points.size(), std::size_t(5));
+    QCOMPARE(*series.at(0).points.back(), 14.0);
 }
 
 QTEST_MAIN(TestPages)

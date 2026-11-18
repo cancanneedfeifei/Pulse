@@ -166,8 +166,8 @@ void NetworkPage::renderChart()
     }
 
     const qint64 now = m_history.netRx.timestampsMs.back();
-    const auto rx = m_history.netRx.window(now, m_rangeSeconds);
-    const auto tx = m_history.netTx.window(now, m_rangeSeconds);
+    const auto rx = m_history.netRx.window(now, static_cast<qint64>(m_rangeSeconds) * 1000);
+    const auto tx = m_history.netTx.window(now, static_cast<qint64>(m_rangeSeconds) * 1000);
 
     std::vector<std::optional<double>> rxKb(rx.values.size());
     std::vector<std::optional<double>> txKb(tx.values.size());

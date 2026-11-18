@@ -121,7 +121,7 @@ void MemoryPage::renderChart()
     }
 
     const qint64 now = m_history.memoryUsage.timestampsMs.back();
-    const auto window = m_history.memoryUsage.window(now, m_rangeSeconds);
+    const auto window = m_history.memoryUsage.window(now, static_cast<qint64>(m_rangeSeconds) * 1000);
 
     m_chart->setTimeSpanSeconds(m_rangeSeconds);
     m_chart->setUnitSuffix(QStringLiteral("%"));
