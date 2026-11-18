@@ -41,6 +41,45 @@ struct nvmlMemory_st {
 };
 using nvmlDeviceGetMemoryInfo_t = nvmlReturn_t (*)(nvmlDevice_t, nvmlMemory_st *);
 
+// F2：NVML field-value ABI（官方定义，字段顺序经文档确认）
+//   fieldId, scopeId, timestamp, latencyUsec, valueType, nvmlReturn, value(union)
+// NVML_FI_DEV_MEMORY_TEMP = 82
+constexpr unsigned int kNvmlFiDevMemoryTemp = 82;
+
+enum NvmlValueType : int {
+    kNvmlValueDouble = 0,
+    kNvmlValueUnsignedInt = 1,
+    kNvmlValueUnsignedLong = 2,
+    kNvmlValueUnsignedLongLong = 3,
+    kNvmlValueSignedLongLong = 4,
+    kNvmlValueSignedInt = 5,
+    kNvmlValueUnsignedShort = 6,
+};
+
+union NvmlValue {
+    unsigned int uiVal;
+    int iVal;
+    unsigned long ulVal;
+    unsigned short usVal;
+    unsigned long long ullVal;
+    long long sllVal;
+    double dVal;
+};
+
+struct NvmlFieldValue {
+    unsigned int fieldId;
+    unsigned int scopeId;
+    long long timestamp;
+    long long latencyUsec;
+    int valueType;
+    int nvmlReturn;
+    NvmlValue value;
+};
+static_assert(sizeof(NvmlFieldValue) == 40, "nvmlFieldValue_t size mismatch");
+static_assert(offsetof(NvmlFieldValue, value) == 32, "nvmlFieldValue_t value offset mismatch");
+
+using nvmlDeviceGetFieldValues_t = nvmlReturn_t (*)(nvmlDevice_t, int, NvmlFieldValue *);
+
 
 
 /// DXGI 名称带 "NVIDIA " 前缀，NVML 返回的不带；匹配前统一去掉厂商标记
@@ -70,6 +109,7 @@ struct NvmlBackend::Impl {
     nvmlDeviceGetClockInfo_t clockInfo = nullptr;
     nvmlDeviceGetPciInfo_t pciInfo = nullptr;
         nvmlDeviceGetMemoryInfo_t memory = nullptr;
+        nvmlDeviceGetFieldValues_t fieldValues = nullptr;
 
     template <typename T>
     bool resolve(T *slot, const char *symbol)
@@ -115,6 +155,7 @@ void NvmlBackend::releaseModule()
     m_impl->clockInfo = nullptr;
     m_impl->pciInfo = nullptr;
     m_impl->memory = nullptr;
+    m_impl->fieldValues = nullptr;
 
     if (m_impl->module != nullptr) {
         ::FreeLibrary(m_impl->module);
@@ -158,6 +199,10 @@ bool NvmlBackend::initialize(QString *error)
     // 显存信息为可选符号：老驱动缺失时其它指标照常
     if (m_impl->memory == nullptr) {
         m_impl->resolve(&m_impl->memory, "nvmlDeviceGetMemoryInfo");
+    }
+    // 显存温度为可选能力：字段值 API 缺失时其它指标照常
+    if (m_impl->fieldValues == nullptr) {
+        m_impl->resolve(&m_impl->fieldValues, "nvmlDeviceGetFieldValues");
     }
 
     if (!symbolsOk) {
@@ -232,6 +277,44 @@ bool NvmlBackend::readDevice(void *deviceHandle, core::GpuSensorReading *out)
             out->memoryTotalBytes = static_cast<quint64>(memory.total);
             out->memoryFreeBytes = static_cast<quint64>(memory.free);
             out->memoryUsedBytes = static_cast<quint64>(memory.used);
+        }
+    }
+
+    // F2：显存温度（NVML_FI_DEV_MEMORY_TEMP = 82），逐项独立降级
+    out->memoryTemperatureDetail.clear();
+    if (m_impl->fieldValues == nullptr) {
+        out->memoryTemperatureDetail = QStringLiteral("NVML lacks nvmlDeviceGetFieldValues");
+    } else {
+        NvmlFieldValue field{};
+        field.fieldId = kNvmlFiDevMemoryTemp;
+        field.scopeId = 0;
+
+        const nvmlReturn_t callResult = m_impl->fieldValues(device, 1, &field);
+        if (callResult != kNvmlSuccess) {
+            out->memoryTemperatureDetail =
+                QStringLiteral("nvmlDeviceGetFieldValues failed (%1)").arg(static_cast<int>(callResult));
+        } else if (field.nvmlReturn != kNvmlSuccess) {
+            out->memoryTemperatureDetail =
+                QStringLiteral("memory temperature unsupported (%1)").arg(field.nvmlReturn);
+        } else {
+            double celsius = 0.0;
+            bool decoded = false;
+            switch (field.valueType) {
+            case kNvmlValueDouble: celsius = field.value.dVal; decoded = true; break;
+            case kNvmlValueUnsignedInt: celsius = static_cast<double>(field.value.uiVal); decoded = true; break;
+            case kNvmlValueUnsignedLong: celsius = static_cast<double>(field.value.ulVal); decoded = true; break;
+            case kNvmlValueUnsignedLongLong: celsius = static_cast<double>(field.value.ullVal); decoded = true; break;
+            case kNvmlValueSignedLongLong: celsius = static_cast<double>(field.value.sllVal); decoded = true; break;
+            case kNvmlValueSignedInt: celsius = static_cast<double>(field.value.iVal); decoded = true; break;
+            case kNvmlValueUnsignedShort: celsius = static_cast<double>(field.value.usVal); decoded = true; break;
+            default:
+                out->memoryTemperatureDetail =
+                    QStringLiteral("unsupported value type (%1)").arg(field.valueType);
+                break;
+            }
+            if (decoded) {
+                out->memoryTemperatureC = celsius;
+            }
         }
     }
 

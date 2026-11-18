@@ -25,6 +25,7 @@ private slots:
     void readsMemoryTotalsFromNvml();
     void reportsAvailabilityHonestly();
     void readsSensorsForNvidiaAdapter();
+    void memoryTemperatureDegradesWithoutBreakingOthers();
 };
 
 void TestNvmlBackend::reportsAvailabilityHonestly()
@@ -247,6 +248,54 @@ void TestNvmlBackend::readsMemoryTotalsFromNvml()
     QVERIFY(free <= total);
     const qint64 drift = static_cast<qint64>(total) - static_cast<qint64>(used) - static_cast<qint64>(free);
     QVERIFY2(qAbs(drift) <= 1024 * 1024, "used + free 应与 total 一致（允许 1 MiB 抖动）");
+}
+
+
+void TestNvmlBackend::memoryTemperatureDegradesWithoutBreakingOthers()
+{
+    pulse::hardware::NvmlBackend backend;
+    QString error;
+    if (!backend.initialize(&error)) {
+        QSKIP("本机无 NVML");
+    }
+
+    auto adapters = pulse::platform::enumerateGpuAdapters();
+    pulse::platform::assignPciIdentities(
+        adapters, pulse::platform::enumerateDisplayPciIdentities());
+
+    const pulse::platform::GpuAdapterInfo *nvidia = nullptr;
+    for (const auto &adapter : adapters) {
+        if (adapter.vendorId == 0x10DE && adapter.hasPciIdentity) {
+            nvidia = &adapter;
+            break;
+        }
+    }
+    if (nvidia == nullptr) {
+        QSKIP("本机未提供 NVIDIA 的 PCI 身份");
+    }
+
+    pulse::core::GpuDeviceKey key;
+    key.name = nvidia->name;
+    key.vendorId = 0x10DE;
+    key.hasPciIdentity = true;
+    key.pciBus = nvidia->pciBus;
+    key.pciDevice = nvidia->pciDevice;
+
+    pulse::core::GpuSensorReading reading;
+    QVERIFY(backend.readSensors(key, &reading));
+
+    // 核心温度必须始终可用（回归）
+    QVERIFY2(reading.temperatureC.has_value(), "显存温度不可用不得影响核心温度");
+
+    if (reading.memoryTemperatureC.has_value()) {
+        const double celsius = *reading.memoryTemperatureC;
+        qInfo() << "memory temperature =" << celsius;
+        QVERIFY2(celsius > 0.0 && celsius <= 150.0, "显存温度必须在合理范围");
+    } else {
+        QVERIFY2(!reading.memoryTemperatureDetail.isEmpty(),
+                 "不可用时必须给出原因，不能静默为空");
+        qInfo() << "memory temperature unavailable:" << reading.memoryTemperatureDetail;
+    }
 }
 
 QTEST_MAIN(TestNvmlBackend)

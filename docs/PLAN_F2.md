@@ -148,3 +148,17 @@ GPU 详情页在指标瓦片下方新增「显存」区块：
 | UI | ✅ 「显存」区块（文本 + BarMeter + 剩余）与「显存历史」曲线 |
 | 测试 | ✅ NVML 显存断言、历史序列过滤、页面显示与切换 |
 | 范围 | Intel / AMD 显存**未实现**（按计划） |
+---
+
+## 11. 显存温度（NVIDIA，已实现）
+
+| 项 | 内容 |
+|---|---|
+| 接口 | `nvmlDeviceGetFieldValues`（动态加载，可选符号） |
+| 字段 | `NVML_FI_DEV_MEMORY_TEMP = 82` |
+| ABI | `nvmlFieldValue_t{ fieldId, scopeId, timestamp, latencyUsec, valueType, nvmlReturn, value(union) }`，`static_assert` 校验 size=40 / value offset=32 |
+| 解码 | 按 `valueType` 选择 `dVal/uiVal/ulVal/ullVal/sllVal/iVal/usVal` |
+| 有效值 | `(0, 150] °C`，越界视为无效 |
+| 失败降级 | 符号缺失 / 调用失败 / 字段不支持 / 值类型未知 / 值越界 → `Unavailable` 且带具体原因；不影响核心温度等其它指标 |
+| UI | GPU 详情表新增「显存温度」行，不可用显示 `N/A` |
+| 本机实测 | `memory temperature unsupported (3)`（NVML_ERROR_NOT_SUPPORTED），与 `nvidia-smi` 的 `Memory Current Temp: N/A` 一致 |

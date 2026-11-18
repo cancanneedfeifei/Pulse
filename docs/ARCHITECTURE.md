@@ -721,3 +721,4 @@ SamplerWorker（采样线程，1 Hz）
 - NVML 符号 `nvmlDeviceGetMemoryInfo` 为**可选**：缺失时该指标 `Unavailable`，其它指标照常。
 - 历史：`HistorySnapshot::GpuHistoryEntry::vramUsed`（字节），按真实时间戳窗口切片。
 - **Intel / AMD 显存采集未纳入本阶段**，其显存仍由 DXGI/PDH 通用层提供。
+| 显存温度 | NVML `nvmlDeviceGetFieldValues` 字段 82 | 仅 NVIDIA；不支持时 `Unavailable("memory temperature unsupported (code)")`，不得用核心温度替代 |

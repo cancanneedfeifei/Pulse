@@ -332,6 +332,8 @@ void GpuPage::render()
     m_table->addRow(QStringLiteral("类型"), typeText(gpu.type));
     m_table->addRow(QStringLiteral("使用率"), metricText(gpu.usagePercent, 0, QStringLiteral("%")));
     m_table->addRow(QStringLiteral("温度"), metricText(gpu.temperatureC, 0, QStringLiteral("°C")));
+    m_table->addRow(QStringLiteral("显存温度"),
+                    metricText(gpu.memoryTemperatureC, 0, QStringLiteral("°C")));
     m_table->addRow(QStringLiteral("显存"), memoryText(gpu));
     m_table->addRow(QStringLiteral("显存剩余"),
                     gpu.vramFreeBytes.value.has_value() ? gbText(*gpu.vramFreeBytes.value)

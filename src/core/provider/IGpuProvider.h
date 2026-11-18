@@ -32,6 +32,10 @@ struct GpuSensorReading {
     std::optional<quint64> memoryFreeBytes;
     std::optional<quint64> memoryUsedBytes;
 
+    // F2.2：显存温度（NVML field 82 = NVML_FI_DEV_MEMORY_TEMP）
+    std::optional<double> memoryTemperatureC;
+    QString memoryTemperatureDetail;   ///< 不支持/失败原因（成功时为空）
+
     QString detail;   ///< 来源说明，如 "NVML (nvidia-smi 同源)"
 };
 

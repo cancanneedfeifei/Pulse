@@ -29,6 +29,8 @@ private slots:
     void identityMatrixCoversEdgeCases();
     void backendReadFailureIsIsolated();
     void providerInitializeIsIdempotent();
+    void providerMapsMemoryTemperatureFromVendor();
+    void providerRejectsInvalidMemoryTemperature();
 };
 
 void TestGpuEnumerator::enumeratesAtLeastOneAdapter()
@@ -155,6 +157,11 @@ public:
     {
     }
 
+    void setMemoryTemperature(const std::optional<double> &value)
+    {
+        m_memoryTemperature = value;
+    }
+
     bool initialize(QString *error) override
     {
         if (!m_initOk) {
@@ -179,6 +186,7 @@ public:
             return false;
         }
         out->temperatureC = m_temperature;
+        out->memoryTemperatureC = m_memoryTemperature;
         out->detail = QStringLiteral("fake backend");
         return true;
     }
@@ -188,6 +196,7 @@ public:
 private:
     quint32 m_vendor = 0;
     double m_temperature = 0.0;
+    std::optional<double> m_memoryTemperature;
     bool m_initOk = true;
 };
 
@@ -532,5 +541,75 @@ void TestGpuEnumerator::providerInitializeIsIdempotent()
     QVERIFY(!first.empty());
 }
 
+
+void TestGpuEnumerator::providerMapsMemoryTemperatureFromVendor()
+{
+    auto fake = std::make_unique<FakeBackend>(0x10DE, 60.0);
+    fake->setMemoryTemperature(88.0);
+
+    std::vector<std::unique_ptr<pulse::core::IGpuSensorBackend>> backends;
+    backends.push_back(std::move(fake));
+
+    pulse::platform::GpuProvider provider(std::move(backends));
+    QString error;
+    QVERIFY2(provider.initialize(&error), qPrintable(error));
+
+    std::vector<pulse::core::GpuInfo> gpus;
+    provider.sample(gpus);
+    if (gpus.empty()) {
+        QSKIP("本机无 GPU 适配器");
+    }
+
+    const pulse::core::GpuInfo *nvidia = nullptr;
+    for (const auto &gpu : gpus) {
+        if (gpu.vendorId == 0x10DE) {
+            nvidia = &gpu;
+            break;
+        }
+    }
+    if (nvidia == nullptr) {
+        QSKIP("本机无 NVIDIA 适配器");
+    }
+
+    QVERIFY2(nvidia->memoryTemperatureC.value.has_value(), "Mock 成功后应写入显存温度");
+    QCOMPARE(*nvidia->memoryTemperatureC.value, 88.0);
+    QCOMPARE(nvidia->memoryTemperatureStatus.status, pulse::core::SensorStatus::Supported);
+    QCOMPARE(*nvidia->temperatureC.value, 60.0);
+}
+
+void TestGpuEnumerator::providerRejectsInvalidMemoryTemperature()
+{
+    auto fake = std::make_unique<FakeBackend>(0x10DE, 60.0);
+    fake->setMemoryTemperature(999.0);
+
+    std::vector<std::unique_ptr<pulse::core::IGpuSensorBackend>> backends;
+    backends.push_back(std::move(fake));
+
+    pulse::platform::GpuProvider provider(std::move(backends));
+    QString error;
+    QVERIFY2(provider.initialize(&error), qPrintable(error));
+
+    std::vector<pulse::core::GpuInfo> gpus;
+    provider.sample(gpus);
+    if (gpus.empty()) {
+        QSKIP("本机无 GPU 适配器");
+    }
+
+    const pulse::core::GpuInfo *nvidia = nullptr;
+    for (const auto &gpu : gpus) {
+        if (gpu.vendorId == 0x10DE) {
+            nvidia = &gpu;
+            break;
+        }
+    }
+    if (nvidia == nullptr) {
+        QSKIP("本机无 NVIDIA 适配器");
+    }
+
+    QVERIFY2(!nvidia->memoryTemperatureC.value.has_value(), "无效温度必须拒绝，不得显示");
+    QCOMPARE(nvidia->memoryTemperatureStatus.status, pulse::core::SensorStatus::Unavailable);
+    QVERIFY(nvidia->memoryTemperatureC.detail.contains(QStringLiteral("invalid")));
+    QVERIFY2(nvidia->temperatureC.value.has_value(), "其它指标不得受影响");
+}
 QTEST_MAIN(TestGpuEnumerator)
 #include "tst_gpu_enumerator.moc"

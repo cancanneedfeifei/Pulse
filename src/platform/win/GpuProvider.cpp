@@ -247,8 +247,23 @@ void GpuProvider::sample(std::vector<core::GpuInfo> &out)
             info.vramFreeBytes.detail = QStringLiteral("total - used (derived)");
         }
 
-        info.memoryTemperatureC = core::Metric<double>::unavailable(
-            QStringLiteral("memory temperature not implemented for this vendor"));
+        // F2：显存温度（NVML field 82 = NVML_FI_DEV_MEMORY_TEMP）
+        // 只接受 (0, 150] °C 的有效值；失败保留具体原因，且不影响其它指标
+        if (reading.memoryTemperatureC.has_value()) {
+            const double celsius = *reading.memoryTemperatureC;
+            if (celsius > 0.0 && celsius <= 150.0) {
+                info.memoryTemperatureC = core::Metric<double>::available(celsius);
+                info.memoryTemperatureC.detail = QStringLiteral("NVML memory temperature (field 82)");
+            } else {
+                info.memoryTemperatureC =
+                    core::Metric<double>::unavailable(QStringLiteral("invalid memory temperature value"));
+            }
+        } else {
+            info.memoryTemperatureC = core::Metric<double>::unavailable(
+                reading.memoryTemperatureDetail.isEmpty()
+                    ? QStringLiteral("memory temperature not reported by device")
+                    : reading.memoryTemperatureDetail);
+        }
 
         // P1：由既有结果推导状态；不改变任何采集行为
         const auto stateOf = [hasVendor](const core::Metric<double> &metric) {
@@ -279,7 +294,9 @@ void GpuProvider::sample(std::vector<core::GpuInfo> &out)
         info.powerStatus = stateOf(info.powerW);
         info.clockStatus = stateOf(info.coreClockMHz);
         info.fanStatus = stateOf(info.fanPercent);
-        info.memoryTemperatureStatus.status = core::SensorStatus::Unavailable;
+        info.memoryTemperatureStatus.status = info.memoryTemperatureC.value.has_value()
+                                                  ? core::SensorStatus::Supported
+                                                  : core::SensorStatus::Unavailable;
         info.memoryTemperatureStatus.detail = info.memoryTemperatureC.detail;
 
         out.push_back(std::move(info));

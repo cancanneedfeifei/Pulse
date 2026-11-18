@@ -34,6 +34,7 @@ private slots:
     void detailPagesExposeRangeSelector();
     void gpuChartsFollowSelectedDevice();
     void gpuMemorySectionShowsRealValues();
+    void gpuDetailTableShowsMemoryTemperatureRow();
 };
 
 void TestPages::pagesHaveExpectedObjectNames()
@@ -356,6 +357,43 @@ void TestPages::gpuMemorySectionShowsRealValues()
     buttonContaining(page, QStringLiteral("NVIDIA"))->click();
     QCOMPARE(text->text(), QStringLiteral("1.0 GB / 4.0 GB"));
     QVERIFY(percent->text().startsWith(QStringLiteral("25.0%")));
+}
+
+
+void TestPages::gpuDetailTableShowsMemoryTemperatureRow()
+{
+    pulse::ui::GpuPage page;
+
+    pulse::core::SystemSnapshot snapshot = twoGpuSnapshot();
+    snapshot.gpus[1].isPrimary = true;
+    snapshot.gpus[1].memoryTemperatureC = pulse::core::Metric<double>::available(72.0);
+    page.setSnapshot(snapshot);
+
+    const auto labels = page.findChildren<QLabel *>();
+    bool hasKey = false;
+    bool hasValue = false;
+    for (const auto *label : labels) {
+        if (label->text() == QStringLiteral("显存温度")) {
+            hasKey = true;
+        }
+        if (label->text() == QStringLiteral("72 °C")) {
+            hasValue = true;
+        }
+    }
+    QVERIFY2(hasKey, "详情表必须包含显存温度行");
+    QVERIFY2(hasValue, "显存温度值必须绑定到当前设备");
+
+    // 不可用时显示 N/A，不得显示 0
+    snapshot.gpus[1].memoryTemperatureC =
+        pulse::core::Metric<double>::unavailable(QStringLiteral("memory temperature unsupported (3)"));
+    page.setSnapshot(snapshot);
+    bool hasNa = false;
+    for (const auto *label : page.findChildren<QLabel *>()) {
+        if (label->text() == QStringLiteral("N/A")) {
+            hasNa = true;
+        }
+    }
+    QVERIFY2(hasNa, "不可用时应显示 N/A");
 }
 
 QTEST_MAIN(TestPages)
