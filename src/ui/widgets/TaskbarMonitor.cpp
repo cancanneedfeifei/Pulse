@@ -12,8 +12,8 @@
 namespace pulse::ui {
 namespace {
 
-constexpr int kBottomPadding = 2;
-constexpr int kTopPadding = 2;
+constexpr int kBottomPadding = 3;
+constexpr int kTopPadding = 3;
 constexpr int kLineSpacing = 1;
 
 QString percentText(const core::Metric<double> &metric, int decimals)
@@ -209,16 +209,27 @@ void TaskbarMonitor::paintEvent(QPaintEvent *event)
     painter.setFont(font());
 
     const QFontMetrics fm(font());
-    const int totalHeight = fm.height() * 2 + kLineSpacing;
-    int y = (height() - totalHeight) / 2 + fm.ascent();
+    int y = kTopPadding + fm.ascent();
     int x = 4;
+
+    // 先画一层深色投影（不画背景），保证在浅色壁纸上也能看清
+    painter.setPen(QColor(0, 0, 0, 160));
+    int shadowY = y;
+    for (const auto &line : m_lines) {
+        int shadowX = 5;
+        for (const auto &segment : line) {
+            painter.drawText(shadowX, shadowY + 1, segment.text);
+            shadowX += fm.horizontalAdvance(segment.text);
+        }
+        shadowY += fm.height() + kLineSpacing;
+    }
 
     for (const auto &line : m_lines) {
         x = 4;
         for (const auto &segment : line) {
-            QColor color = c.secondaryText;
+            QColor color = c.text;
             switch (segment.kind) {
-            case SegmentKind::Label: color = c.secondaryText; break;
+            case SegmentKind::Label: color = c.text.lighter(115); break;
             case SegmentKind::Primary: color = c.primary; break;
             case SegmentKind::Accent: color = c.cyan; break;
             case SegmentKind::NetUp: color = c.purple; break;

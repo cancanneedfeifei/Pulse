@@ -24,7 +24,7 @@ Windows 11 已移除 DeskBand，**第三方无法真正把控件嵌入任务栏*
 | 位置 | 贴在任务栏**上沿**（窗口底边 = 任务栏顶边），**最右侧顶格** |
 | 刷新 | 跟随 `snapshotAppended`（1 Hz）；定位每 1.5 s 复查一次（任务栏尺寸/自动隐藏） |
 | 内容 | 两行：`CPU x% x°C  GPU x% x°C` / `内存 x/xG  VRAM x/xG`（不显示网络） |
-| 颜色 | 标签 `secondaryText`，CPU/显存 `primary`，GPU `cyan`，↑ `purple`，↓ `cyan` |
+| 颜色 | 标签 `text`（提亮），CPU/显存 `primary`，GPU `cyan`；文字带 1 px 深色投影，浅色壁纸下可读 |
 | 显隐 | 托盘右键「任务栏监控」勾选，默认显示；不持久化 |
 | 数据缺失 | 显示 `N/A`，不显示 0 |
 
