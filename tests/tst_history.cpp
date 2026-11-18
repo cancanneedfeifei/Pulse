@@ -123,8 +123,7 @@ void TestHistory::gpuHistoryFiltersByDeviceKey()
     QCOMPARE(*nvidiaUsage.values.at(1), 20.0);
     QCOMPARE(*intelUsage.values.at(1), 3.0);
 
-    const auto nvidiaTemp = store.gpuTemperatureHistory(nvidiaKey);
-    QCOMPARE(*nvidiaTemp.values.at(1), 61.0);
+
 }
 
 void TestHistory::historySnapshotExposesGpuEntries()
@@ -140,7 +139,6 @@ void TestHistory::historySnapshotExposesGpuEntries()
     const QString key = pulse::core::gpuDeviceKey(snapshot.gpus.front());
     QVERIFY(history.gpu(key) != nullptr);
     QVERIFY2(history.gpu(QStringLiteral("unknown")) == nullptr, "未知设备必须返回空");
-    QCOMPARE(*history.gpu(key)->temperature.values.front(), 60.0);
 }
 
 void TestHistory::diskSeriesAggregateAllDisks()

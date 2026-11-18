@@ -296,21 +296,17 @@ void TestPages::gpuChartsFollowSelectedDevice()
     nvidia.deviceKey = pulse::core::gpuDeviceKey(snapshot.gpus.at(0));
     nvidia.usage.timestampsMs = {1000, 2000};
     nvidia.usage.values = {10.0, 11.0};
-    nvidia.temperature.timestampsMs = {1000, 2000};
-    nvidia.temperature.values = {60.0, 61.0};
 
     pulse::core::GpuHistoryEntry intel;
     intel.deviceKey = pulse::core::gpuDeviceKey(snapshot.gpus.at(1));
     intel.usage.timestampsMs = {1000, 2000};
     intel.usage.values = {90.0, 91.0};
-    intel.temperature.timestampsMs = {1000, 2000};
-    intel.temperature.values = {45.0, 46.0};
 
     history.gpus = {nvidia, intel};
     page.applyHistory(history);
 
     const auto charts = page.findChildren<pulse::ui::LineChart *>();
-    QVERIFY(charts.size() >= 2);
+    QCOMPARE(charts.size(), 1);   // 只剩使用率历史
 
     // 默认选中主 GPU（Intel）：使用率 91
     QCOMPARE(charts.at(0)->series().size(), std::size_t(1));
@@ -319,7 +315,6 @@ void TestPages::gpuChartsFollowSelectedDevice()
     // 切到 NVIDIA 后曲线随之切换
     buttonContaining(page, QStringLiteral("NVIDIA"))->click();
     QCOMPARE(*charts.at(0)->series().at(0).points.back(), 11.0);
-    QCOMPARE(*charts.at(1)->series().at(0).points.back(), 61.0);
 }
 
 

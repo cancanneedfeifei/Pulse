@@ -193,14 +193,6 @@ pulse::core::HistorySeries SnapshotStore::gpuUsageHistory(const QString &deviceK
     });
 }
 
-pulse::core::HistorySeries SnapshotStore::gpuTemperatureHistory(const QString &deviceKey) const
-{
-    return buildSeries(m_history, [&deviceKey](const pulse::core::SystemSnapshot &snapshot) {
-        const auto *gpu = findGpu(snapshot, deviceKey);
-        return gpu != nullptr ? gpu->temperatureC.value : std::optional<double>();
-    });
-}
-
 pulse::core::HistorySnapshot SnapshotStore::historySnapshot() const
 {
     pulse::core::HistorySnapshot out;
@@ -232,7 +224,6 @@ pulse::core::HistorySnapshot SnapshotStore::historySnapshot() const
         pulse::core::GpuHistoryEntry entry;
         entry.deviceKey = key;
         entry.usage = gpuUsageHistory(key);
-        entry.temperature = gpuTemperatureHistory(key);
         out.gpus.push_back(std::move(entry));
     }
 

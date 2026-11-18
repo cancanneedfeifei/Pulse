@@ -21,7 +21,6 @@ inline QString gpuDeviceKey(const GpuInfo &gpu)
 struct GpuHistoryEntry {
     QString deviceKey;
     HistorySeries usage;
-    HistorySeries temperature;
 };
 
 /// 页面绘制曲线所需的纯数据；由 SnapshotStore 一次性构建，页面不直接访问缓存。

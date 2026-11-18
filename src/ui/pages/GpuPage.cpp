@@ -144,13 +144,6 @@ GpuPage::GpuPage(QWidget *parent)
     usagePanel->setContent(m_chart);
     outer->addWidget(usagePanel);
 
-    auto *tempPanel = new SectionPanel(QStringLiteral("温度历史"), this);
-    m_tempChart = new LineChart(this);
-    m_tempChart->setMode(ChartMode::Axis);
-    m_tempChart->setRange(0.0, 110.0);
-    m_tempChart->setMinimumHeight(150);
-    tempPanel->setContent(m_tempChart);
-    outer->addWidget(tempPanel);
 
     auto *memoryPanel = new SectionPanel(QStringLiteral("显存"), this);
     auto *memoryBody = new QWidget(memoryPanel);
@@ -362,30 +355,15 @@ void GpuPage::renderCharts()
     m_chart->setTimeSpanSeconds(m_rangeSeconds);
     m_chart->setUnitSuffix(QStringLiteral("%"));
     m_chart->setRange(0.0, 100.0);
-    m_tempChart->setTimeSpanSeconds(m_rangeSeconds);
-    m_tempChart->setUnitSuffix(QStringLiteral("°C"));
+
 
     if (entry == nullptr) {
         m_chart->setSeries({});
-        m_tempChart->setSeries({});
-
         return;
     }
 
     const auto usage = entry->usage.window(now, m_rangeSeconds);
-    const auto temperature = entry->temperature.window(now, m_rangeSeconds);
-
-    double peak = 0.0;
-    for (const auto &value : temperature.values) {
-        if (value.has_value()) {
-            peak = std::max(peak, *value);
-        }
-    }
-    m_tempChart->setRange(0.0, std::max(100.0, peak * 1.1));
-
     m_chart->setSeries({Series{theme::colors().primary, usage.values}});
-    m_tempChart->setSeries({Series{theme::colors().purple, temperature.values}});
-
 }
 
 void GpuPage::updateMemorySection(const core::GpuInfo &gpu)
