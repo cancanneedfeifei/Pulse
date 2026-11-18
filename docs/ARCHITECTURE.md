@@ -201,7 +201,7 @@ Pulse/
 
 - `MainWindow` 负责顶部栏 + 侧栏 + 内容区（`QStackedWidget`），不持有任何 provider。
 - 页面从 `core::SnapshotStore` **只读**取当前快照与历史序列；UI 不缓存第二份数据，更不自行采集。
-- `TrayController` 与 `TemperaturePopup` 只消费 `SnapshotStore::snapshotAppended` 已发布的快照；100 ms 定时器只检查光标与托盘/卡片矩形，不访问硬件或采集服务。卡片显示期间另用 1000 ms UI 定时器重算缓存快照的年龄标记，不采样也不读取新数据。
+- `TrayController` 与 `TaskbarMonitor` 只消费 `SnapshotStore::snapshotAppended` 已发布的快照，不访问硬件或采集服务。悬停温度卡片已移除；托盘菜单提供「任务栏监控」显隐。
 - 托盘可用时主窗口关闭按钮隐藏窗口；托盘“退出 Pulse”先隐藏托盘资源，再请求应用退出，由既有 `aboutToQuit` 停止采样服务。
 - 托盘温度只接受 `Available` / `Stale` 且带值的 Metric；`N/A` 表示无效/缺失数据，显式 `Stale` 或超过 3000 ms 的快照标注“已过期”。
 - Overview 与详情页读取的是**同一份** `SystemSnapshot`，禁止各自维护采集逻辑。
