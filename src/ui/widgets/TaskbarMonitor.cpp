@@ -164,8 +164,23 @@ QRect TaskbarMonitor::taskbarRect() const
     return {};   // 垂直任务栏：本版本不支持，隐藏
 }
 
+void TaskbarMonitor::setActive(bool active)
+{
+    m_active = active;
+    if (!active) {
+        hide();
+        return;
+    }
+    reposition();
+}
+
 void TaskbarMonitor::reposition()
 {
+    if (!m_active) {
+        hide();
+        return;
+    }
+
     const QRect bar = taskbarRect();
     if (bar.height() < 24 || bar.width() < 400) {
         hide();

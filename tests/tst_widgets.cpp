@@ -29,6 +29,7 @@ private slots:
     void rangeSelectorEmitsSelectedRange();
     void taskbarMonitorBuildsTwoLines();
     void taskbarMonitorHandlesMissingData();
+    void taskbarMonitorStaysHiddenWhenInactive();
     void statusPillStoresTextAndState();
     void keyValueTableCountsRows();
     void pageHeaderKeepsTitle();
@@ -220,6 +221,24 @@ void TestWidgets::taskbarMonitorHandlesMissingData()
     }
     QVERIFY2(text.contains(QStringLiteral("N/A")), qPrintable(text));
     QVERIFY2(!text.contains(QStringLiteral("0.0%")), "缺失数据不得显示为 0");
+}
+
+
+void TestWidgets::taskbarMonitorStaysHiddenWhenInactive()
+{
+    pulse::ui::TaskbarMonitor monitor;
+
+    monitor.show();
+    monitor.setActive(false);
+    QVERIFY2(!monitor.isActive(), "关闭后必须记录为未激活");
+    QVERIFY2(!monitor.isVisible(), "关闭后不得保持可见");
+
+    // 关闭期间即使有新快照，也不得自动显示
+    monitor.setSnapshot(pulse::core::SystemSnapshot());
+    QVERIFY2(!monitor.isVisible(), "关闭期间收到快照不得重新显示");
+
+    monitor.setActive(true);
+    QVERIFY(monitor.isActive());
 }
 
 QTEST_MAIN(TestWidgets)

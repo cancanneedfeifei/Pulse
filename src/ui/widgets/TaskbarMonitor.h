@@ -35,6 +35,10 @@ public:
 
     void setSnapshot(const core::SystemSnapshot &snapshot);
 
+    /// 显示/隐藏（托盘菜单控制）。关闭后定时器不再自动显示。
+    void setActive(bool active);
+    bool isActive() const { return m_active; }
+
     /// 两行内容（纯函数，便于单测）。
     static QVector<QVector<Segment>> buildLines(const core::SystemSnapshot &snapshot);
 
@@ -50,6 +54,7 @@ private:
 
     QVector<QVector<Segment>> m_lines;
     QTimer *m_positionTimer = nullptr;
+    bool m_active = true;
 };
 
 } // namespace pulse::ui

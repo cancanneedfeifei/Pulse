@@ -167,11 +167,7 @@ void MainWindow::setTaskbarMonitorVisible(bool visible)
     if (m_taskbarMonitor == nullptr) {
         return;
     }
-    if (visible) {
-        m_taskbarMonitor->show();
-    } else {
-        m_taskbarMonitor->hide();
-    }
+    m_taskbarMonitor->setActive(visible);
 }
 
 void MainWindow::setHistory(const core::HistorySnapshot &history)
