@@ -23,6 +23,7 @@ class MemoryPage;
 class OverviewPage;
 
 class SideNav;
+class TaskbarMonitor;
 class TopBar;
 
 /// 主窗口：顶部栏 + 左侧导航 + 内容区（QStackedWidget）。
@@ -43,6 +44,9 @@ public:
     /// 历史序列（来自 SnapshotStore），用于详情页与 Overview 的曲线。
     /// F1：一份历史快照，分发到所有页面（各页自行决定画什么）。
     void setHistory(const core::HistorySnapshot &history);
+
+    /// 任务栏监控条显隐（托盘菜单控制）
+    void setTaskbarMonitorVisible(bool visible);
 
     /// 启用托盘模式后，关闭按钮改为隐藏主窗口。
     void setTrayModeEnabled(bool enabled);
@@ -66,6 +70,7 @@ private:
     class NetworkPage *m_networkPage = nullptr;
     std::vector<Page *> m_pages;   // F1：历史统一分发目标
     bool m_trayModeEnabled = false;
+    TaskbarMonitor *m_taskbarMonitor = nullptr;
 };
 
 } // namespace pulse::ui

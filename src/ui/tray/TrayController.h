@@ -34,6 +34,7 @@ public:
 
 signals:
     void exitRequested();
+    void taskbarMonitorToggled(bool visible);
 
 private slots:
     void checkHover();

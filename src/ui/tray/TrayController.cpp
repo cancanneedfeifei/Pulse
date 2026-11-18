@@ -73,6 +73,10 @@ TrayController::TrayController(MainWindow *mainWindow, QObject *parent)
     m_temperatureAction->setCheckable(true);
     m_temperatureAction->setChecked(true);
     m_temperatureAction->setText(tr("隐藏温度卡片"));
+    QAction *taskbarAction = m_menu->addAction(tr("任务栏监控"));
+    taskbarAction->setObjectName(QStringLiteral("toggleTaskbarMonitorAction"));
+    taskbarAction->setCheckable(true);
+    taskbarAction->setChecked(true);
     m_menu->addSeparator();
     QAction *exitAction = m_menu->addAction(tr("退出 Pulse"));
     exitAction->setObjectName(QStringLiteral("exitPulseAction"));
@@ -81,6 +85,7 @@ TrayController::TrayController(MainWindow *mainWindow, QObject *parent)
     connect(m_temperatureAction, &QAction::toggled,
             this, &TrayController::setTemperaturePopupEnabled);
     connect(exitAction, &QAction::triggered, this, &TrayController::requestExit);
+    connect(taskbarAction, &QAction::toggled, this, &TrayController::taskbarMonitorToggled);
 
     // 菜单弹出期间暂停悬停检测并收起卡片，避免遮挡菜单
     connect(m_menu, &QMenu::aboutToShow, this, [this]() {

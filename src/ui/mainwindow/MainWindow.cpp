@@ -21,6 +21,7 @@
 #include "ui/pages/SettingsPage.h"
 #include "ui/pages/StoragePage.h"
 #include "ui/theme/Theme.h"
+#include "ui/widgets/TaskbarMonitor.h"
 
 namespace pulse::ui {
 namespace {
@@ -63,6 +64,10 @@ MainWindow::MainWindow(QWidget *parent)
     setMinimumSize(1024, 640);
     resize(1280, 720);
     buildUi();
+
+    // 任务栏监控条：独立顶层窗口（任务栏未就绪时自动隐藏，定时重试定位）
+    m_taskbarMonitor = new TaskbarMonitor();
+    m_taskbarMonitor->show();
 }
 
 void MainWindow::buildUi()
@@ -151,6 +156,21 @@ void MainWindow::setSnapshot(const core::SystemSnapshot &snapshot)
         if (auto *page = qobject_cast<Page *>(area->widget())) {
             page->setSnapshot(snapshot);
         }
+    }
+    if (m_taskbarMonitor != nullptr) {
+        m_taskbarMonitor->setSnapshot(snapshot);
+    }
+}
+
+void MainWindow::setTaskbarMonitorVisible(bool visible)
+{
+    if (m_taskbarMonitor == nullptr) {
+        return;
+    }
+    if (visible) {
+        m_taskbarMonitor->show();
+    } else {
+        m_taskbarMonitor->hide();
     }
 }
 

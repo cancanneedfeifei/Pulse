@@ -1,5 +1,7 @@
 ﻿#include <QtTest>
 
+#include "core/model/SystemSnapshot.h"
+
 #include <QPushButton>
 
 #include <QLabel>
@@ -10,6 +12,7 @@
 #include "ui/widgets/KeyValueTable.h"
 #include "ui/widgets/MetricTile.h"
 #include "ui/widgets/RangeSelector.h"
+#include "ui/widgets/TaskbarMonitor.h"
 #include "ui/widgets/PageHeader.h"
 #include "ui/widgets/StatusPill.h"
 #include "ui/widgets/HardwareVisual.h"
@@ -24,6 +27,8 @@ private slots:
     void metricTileShowsValueAndNa();
     void rangeSelectorDefaultsToOneMinute();
     void rangeSelectorEmitsSelectedRange();
+    void taskbarMonitorBuildsTwoLines();
+    void taskbarMonitorHandlesMissingData();
     void statusPillStoresTextAndState();
     void keyValueTableCountsRows();
     void pageHeaderKeepsTitle();
@@ -156,6 +161,65 @@ void TestWidgets::rangeSelectorEmitsSelectedRange()
     QCOMPARE(spy.count(), 1);
     QCOMPARE(spy.first().at(0).toInt(), 300);
     QCOMPARE(selector.rangeSeconds(), 300);
+}
+
+
+void TestWidgets::taskbarMonitorBuildsTwoLines()
+{
+    pulse::core::SystemSnapshot snapshot;
+    snapshot.cpu.usagePercent = pulse::core::Metric<double>::available(42.5);
+    snapshot.cpu.temperatureC = pulse::core::Metric<double>::available(70.0);
+    snapshot.memory.totalBytes = 16ull * 1024 * 1024 * 1024;
+    snapshot.memory.usedBytes = pulse::core::Metric<quint64>::available(9ull * 1024 * 1024 * 1024);
+
+    pulse::core::GpuInfo gpu;
+    gpu.name = QStringLiteral("NVIDIA GeForce RTX 3050");
+    gpu.vendorId = 0x10DE;
+    gpu.usagePercent = pulse::core::Metric<double>::available(25.7);
+    gpu.temperatureC = pulse::core::Metric<double>::available(58.0);
+    gpu.vramUsedBytes = pulse::core::Metric<quint64>::available(1ull * 1024 * 1024 * 1024);
+    gpu.vramTotalBytes = pulse::core::Metric<quint64>::available(4ull * 1024 * 1024 * 1024);
+    snapshot.gpus.push_back(gpu);
+
+    pulse::core::NetworkInfo nic;
+    nic.rxBytesPerSec = pulse::core::Metric<double>::available(12.8 * 1024);
+    nic.txBytesPerSec = pulse::core::Metric<double>::available(1.4 * 1024);
+    snapshot.network.push_back(nic);
+
+    const auto lines = pulse::ui::TaskbarMonitor::buildLines(snapshot);
+    QCOMPARE(lines.size(), 2);
+
+    QString first;
+    for (const auto &segment : lines.at(0)) {
+        first += segment.text;
+    }
+    QString second;
+    for (const auto &segment : lines.at(1)) {
+        second += segment.text;
+    }
+
+    QVERIFY2(first.contains(QStringLiteral("42.5%")), qPrintable(first));
+    QVERIFY2(first.contains(QStringLiteral("70°C")), qPrintable(first));
+    QVERIFY2(first.contains(QStringLiteral("25.7%")), qPrintable(first));
+    QVERIFY2(!first.contains(QStringLiteral("K")), "任务栏条不应再显示网络速率");
+    QVERIFY2(second.contains(QStringLiteral("9.0G/16.0G")), qPrintable(second));
+    QVERIFY2(second.contains(QStringLiteral("1.0G/4.0G")), qPrintable(second));
+}
+
+void TestWidgets::taskbarMonitorHandlesMissingData()
+{
+    const pulse::core::SystemSnapshot empty;
+    const auto lines = pulse::ui::TaskbarMonitor::buildLines(empty);
+    QCOMPARE(lines.size(), 2);
+
+    QString text;
+    for (const auto &line : lines) {
+        for (const auto &segment : line) {
+            text += segment.text;
+        }
+    }
+    QVERIFY2(text.contains(QStringLiteral("N/A")), qPrintable(text));
+    QVERIFY2(!text.contains(QStringLiteral("0.0%")), "缺失数据不得显示为 0");
 }
 
 QTEST_MAIN(TestWidgets)

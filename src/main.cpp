@@ -69,6 +69,8 @@ int main(int argc, char *argv[])
                      service, &pulse::app::MonitorService::stop);
     QObject::connect(&trayController, &pulse::ui::TrayController::exitRequested,
                      &app, &QCoreApplication::quit);
+    QObject::connect(&trayController, &pulse::ui::TrayController::taskbarMonitorToggled,
+                     &window, &pulse::ui::MainWindow::setTaskbarMonitorVisible);
 
     window.show();
     service->start();
