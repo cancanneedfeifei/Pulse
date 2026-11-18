@@ -188,6 +188,20 @@ void GpuProvider::sample(std::vector<core::GpuInfo> &out)
             break;   // 同一厂商按注册顺序取第一个匹配后端
         }
         if (hasVendor) {
+            // F2：显存以 NVML 为准（厂商口径），覆盖 DXGI/PDH 的通用值
+            if (reading.memoryTotalBytes.has_value()) {
+                info.vramTotalBytes = core::Metric<quint64>::available(*reading.memoryTotalBytes);
+                info.vramTotalBytes.detail = reading.detail;
+            }
+            if (reading.memoryUsedBytes.has_value()) {
+                info.vramUsedBytes = core::Metric<quint64>::available(*reading.memoryUsedBytes);
+                info.vramUsedBytes.detail = reading.detail;
+            }
+            if (reading.memoryFreeBytes.has_value()) {
+                info.vramFreeBytes = core::Metric<quint64>::available(*reading.memoryFreeBytes);
+                info.vramFreeBytes.detail = reading.detail;
+            }
+
             auto toMetric = [&reading](const std::optional<double> &value) {
                 if (!value.has_value()) {
                     return core::Metric<double>::unavailable(QStringLiteral("not supported by NVML"));
@@ -222,6 +236,15 @@ void GpuProvider::sample(std::vector<core::GpuInfo> &out)
         } else {
             info.memoryUsagePercent =
                 core::Metric<double>::unavailable(QStringLiteral("dedicated memory not fully available"));
+        }
+
+        // 剩余显存兜底：只在总量/已用都有、且剩余缺失时推导
+        if (!info.vramFreeBytes.value.has_value() && info.vramTotalBytes.value.has_value()
+            && info.vramUsedBytes.value.has_value()
+            && *info.vramTotalBytes.value >= *info.vramUsedBytes.value) {
+            info.vramFreeBytes = core::Metric<quint64>::available(
+                *info.vramTotalBytes.value - *info.vramUsedBytes.value);
+            info.vramFreeBytes.detail = QStringLiteral("total - used (derived)");
         }
 
         info.memoryTemperatureC = core::Metric<double>::unavailable(

@@ -27,6 +27,11 @@ struct GpuSensorReading {
     std::optional<double> fanPercent;
     std::optional<double> coreClockMHz;
     std::optional<double> memoryClockMHz;
+    // F2：显存（字节）。缺失表示该设备/接口不提供，调用方据此保持 Unavailable。
+    std::optional<quint64> memoryTotalBytes;
+    std::optional<quint64> memoryFreeBytes;
+    std::optional<quint64> memoryUsedBytes;
+
     QString detail;   ///< 来源说明，如 "NVML (nvidia-smi 同源)"
 };
 

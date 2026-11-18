@@ -8,6 +8,7 @@
 #include "ui/pages/Page.h"
 
 class QButtonGroup;
+class QLabel;
 class QHBoxLayout;
 class QWidget;
 
@@ -18,6 +19,7 @@ class LineChart;
 class MetricTile;
 class HardwareHero;
 class RangeSelector;
+class BarMeter;
 
 class GpuPage : public Page
 {
@@ -35,6 +37,7 @@ private:
     void rebuildSelector(const std::vector<core::GpuInfo> &gpus);
     void render();
     void renderCharts();
+    void updateMemorySection(const core::GpuInfo &gpu);
     const core::GpuInfo *resolveSelected();
 
     MetricTile *m_a = nullptr;
@@ -43,6 +46,11 @@ private:
     MetricTile *m_d = nullptr;
     LineChart *m_chart = nullptr;
     LineChart *m_tempChart = nullptr;
+    LineChart *m_memChart = nullptr;
+    QLabel *m_memText = nullptr;
+    QLabel *m_memPercent = nullptr;
+    QLabel *m_memFree = nullptr;
+    BarMeter *m_memMeter = nullptr;
     RangeSelector *m_range = nullptr;
     core::HistorySnapshot m_history;
     int m_rangeSeconds = 60;

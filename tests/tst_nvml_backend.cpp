@@ -22,6 +22,7 @@ private slots:
     void pciMatchingRejectsOutOfRangeKey();
     void pciMatchingFindsDeviceByBus();
     void repeatedInitializeIsSafe();
+    void readsMemoryTotalsFromNvml();
     void reportsAvailabilityHonestly();
     void readsSensorsForNvidiaAdapter();
 };
@@ -196,6 +197,56 @@ void TestNvmlBackend::repeatedInitializeIsSafe()
     pulse::core::GpuSensorReading reading;
     QVERIFY(backend.readSensors(QStringLiteral("NVIDIA GeForce RTX 3050 Laptop GPU"), &reading)
             || true);   // 名称可能因机型不同而对不上；这里只要求不崩溃
+}
+
+
+void TestNvmlBackend::readsMemoryTotalsFromNvml()
+{
+    pulse::hardware::NvmlBackend backend;
+    QString error;
+    if (!backend.initialize(&error)) {
+        QSKIP("本机无 NVML");
+    }
+
+    auto adapters = pulse::platform::enumerateGpuAdapters();
+    pulse::platform::assignPciIdentities(
+        adapters, pulse::platform::enumerateDisplayPciIdentities());
+
+    const pulse::platform::GpuAdapterInfo *nvidia = nullptr;
+    for (const auto &adapter : adapters) {
+        if (adapter.vendorId == 0x10DE && adapter.hasPciIdentity) {
+            nvidia = &adapter;
+            break;
+        }
+    }
+    if (nvidia == nullptr) {
+        QSKIP("本机未提供 NVIDIA 的 PCI 身份");
+    }
+
+    pulse::core::GpuDeviceKey key;
+    key.name = nvidia->name;
+    key.vendorId = 0x10DE;
+    key.hasPciIdentity = true;
+    key.pciBus = nvidia->pciBus;
+    key.pciDevice = nvidia->pciDevice;
+
+    pulse::core::GpuSensorReading reading;
+    QVERIFY(backend.readSensors(key, &reading));
+
+    QVERIFY2(reading.memoryTotalBytes.has_value(), "NVML 必须返回显存总量");
+    QVERIFY2(reading.memoryUsedBytes.has_value(), "NVML 必须返回显存已用");
+    QVERIFY2(reading.memoryFreeBytes.has_value(), "NVML 必须返回显存剩余");
+
+    const quint64 total = *reading.memoryTotalBytes;
+    const quint64 used = *reading.memoryUsedBytes;
+    const quint64 free = *reading.memoryFreeBytes;
+
+    qInfo() << "VRAM total=" << total << "used=" << used << "free=" << free;
+    QVERIFY(total > 3ull * 1024 * 1024 * 1024);          // RTX 3050 Laptop = 4 GiB
+    QVERIFY(used <= total);
+    QVERIFY(free <= total);
+    const qint64 drift = static_cast<qint64>(total) - static_cast<qint64>(used) - static_cast<qint64>(free);
+    QVERIFY2(qAbs(drift) <= 1024 * 1024, "used + free 应与 total 一致（允许 1 MiB 抖动）");
 }
 
 QTEST_MAIN(TestNvmlBackend)

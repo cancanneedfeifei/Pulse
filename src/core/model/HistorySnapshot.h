@@ -22,6 +22,7 @@ struct GpuHistoryEntry {
     QString deviceKey;
     HistorySeries usage;
     HistorySeries temperature;
+    HistorySeries vramUsed;   ///< F2：显存已用（字节）
 };
 
 /// 页面绘制曲线所需的纯数据；由 SnapshotStore 一次性构建，页面不直接访问缓存。

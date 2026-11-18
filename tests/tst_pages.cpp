@@ -33,6 +33,7 @@ private slots:
     void emptyGpuListStaysSafe();
     void detailPagesExposeRangeSelector();
     void gpuChartsFollowSelectedDevice();
+    void gpuMemorySectionShowsRealValues();
 };
 
 void TestPages::pagesHaveExpectedObjectNames()
@@ -318,6 +319,43 @@ void TestPages::gpuChartsFollowSelectedDevice()
     buttonContaining(page, QStringLiteral("NVIDIA"))->click();
     QCOMPARE(*charts.at(0)->series().at(0).points.back(), 11.0);
     QCOMPARE(*charts.at(1)->series().at(0).points.back(), 61.0);
+}
+
+
+void TestPages::gpuMemorySectionShowsRealValues()
+{
+    pulse::ui::GpuPage page;
+
+    pulse::core::SystemSnapshot snapshot = twoGpuSnapshot();
+    snapshot.gpus[1].vramTotalBytes = pulse::core::Metric<quint64>::available(8ull * 1024 * 1024 * 1024);
+    snapshot.gpus[1].vramUsedBytes = pulse::core::Metric<quint64>::available(4ull * 1024 * 1024 * 1024);
+    snapshot.gpus[1].vramFreeBytes = pulse::core::Metric<quint64>::available(4ull * 1024 * 1024 * 1024);
+    snapshot.gpus[1].memoryUsagePercent = pulse::core::Metric<double>::available(50.0);
+    snapshot.gpus[1].isPrimary = true;
+
+    page.setSnapshot(snapshot);
+
+    auto *text = page.findChild<QLabel *>(QStringLiteral("gpuMemoryText"));
+    auto *percent = page.findChild<QLabel *>(QStringLiteral("gpuMemoryPercent"));
+    auto *freeLabel = page.findChild<QLabel *>(QStringLiteral("gpuMemoryFree"));
+    QVERIFY(text != nullptr);
+    QVERIFY(percent != nullptr);
+    QVERIFY(freeLabel != nullptr);
+
+    QCOMPARE(text->text(), QStringLiteral("4.0 GB / 8.0 GB"));
+    QVERIFY(percent->text().startsWith(QStringLiteral("50.0%")));
+    QVERIFY(freeLabel->text().contains(QStringLiteral("4.0 GB")));
+
+    // 切到 NVIDIA：显示该卡自己的显存（1 GB / 4 GB，25%），不得串用 Intel 的 4/8
+    snapshot.gpus[0].vramTotalBytes = pulse::core::Metric<quint64>::available(4ull * 1024 * 1024 * 1024);
+    snapshot.gpus[0].vramUsedBytes = pulse::core::Metric<quint64>::available(1ull * 1024 * 1024 * 1024);
+    snapshot.gpus[0].vramFreeBytes = pulse::core::Metric<quint64>::available(3ull * 1024 * 1024 * 1024);
+    snapshot.gpus[0].memoryUsagePercent = pulse::core::Metric<double>::available(25.0);
+    page.setSnapshot(snapshot);
+
+    buttonContaining(page, QStringLiteral("NVIDIA"))->click();
+    QCOMPARE(text->text(), QStringLiteral("1.0 GB / 4.0 GB"));
+    QVERIFY(percent->text().startsWith(QStringLiteral("25.0%")));
 }
 
 QTEST_MAIN(TestPages)

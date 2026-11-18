@@ -706,3 +706,18 @@ SamplerWorker（采样线程，1 Hz）
 - 窗口按**真实时间戳**计算（`HistorySeries::window(now, ms)`），不假设固定采样间隔。
 - GPU 序列按 `gpuDeviceKey()`（VendorId:DeviceId:名称）过滤，与 GPU 页选择器同键。
 - 页面不访问 `SnapshotStore`，只消费 `HistorySnapshot` 纯数据；切换范围/设备不触发硬件采集。
+---
+
+## 附录 F：NVIDIA 显存数据源（F2）
+
+| 指标 | 来源 | 说明 |
+|---|---|---|
+| 显存总量 | NVML `nvmlDeviceGetMemoryInfo().total` | 厂商权威口径；无 NVML 时回退 DXGI `DedicatedVideoMemory` |
+| 显存已用 | NVML `.used` | 设备级；无 NVML 时回退 PDH `GPU Adapter Memory` |
+| 显存剩余 | NVML `.free` | 无 NVML 且总量/已用都有时，用 `total - used` 推导并标注 |
+| 使用率 | `used / total * 100` | 仅 total > 0 时计算 |
+
+- 设备绑定沿用 `GpuDeviceKey`（P3 的 PCI BDF 匹配），多卡互不串数据。
+- NVML 符号 `nvmlDeviceGetMemoryInfo` 为**可选**：缺失时该指标 `Unavailable`，其它指标照常。
+- 历史：`HistorySnapshot::GpuHistoryEntry::vramUsed`（字节），按真实时间戳窗口切片。
+- **Intel / AMD 显存采集未纳入本阶段**，其显存仍由 DXGI/PDH 通用层提供。

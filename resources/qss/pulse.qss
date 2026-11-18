@@ -246,3 +246,19 @@ QMessageBox QPushButton:pressed {
     color: @primary;
     border-color: @primary;
 }
+/* ---- GPU 显存区块 ---- */
+#gpuMemoryText {
+    color: @text;
+    font-family: "Cascadia Mono", "Consolas", monospace;
+    font-size: 16px;
+    font-weight: 650;
+}
+#gpuMemoryPercent {
+    color: @primary;
+    font-family: "Cascadia Mono", "Consolas", monospace;
+    font-size: 12px;
+}
+#gpuMemoryFree {
+    color: @secondaryText;
+    font-size: 11px;
+}

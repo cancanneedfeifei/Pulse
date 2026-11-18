@@ -42,6 +42,7 @@ private slots:
     void historySnapshotExposesGpuEntries();
     void diskSeriesAggregateAllDisks();
     void networkSeriesAggregateAdapters();
+    void gpuVramSeriesFiltersByDeviceKey();
 };
 
 void TestHistory::windowKeepsOnlyRecentPoints()
@@ -180,6 +181,42 @@ void TestHistory::networkSeriesAggregateAdapters()
 
     QCOMPARE(*store.networkRxHistory().values.front(), 300.0);
     QCOMPARE(*store.networkTxHistory().values.front(), 75.0);
+}
+
+
+void TestHistory::gpuVramSeriesFiltersByDeviceKey()
+{
+    pulse::core::SnapshotStore store(10);
+
+    pulse::core::GpuInfo nvidia;
+    nvidia.name = QStringLiteral("NVIDIA GeForce RTX 3050");
+    nvidia.vendorId = 0x10DE;
+    nvidia.deviceId = 0x25A2;
+    nvidia.vramUsedBytes = pulse::core::Metric<quint64>::available(1ull * 1024 * 1024 * 1024);
+
+    pulse::core::GpuInfo intel;
+    intel.name = QStringLiteral("Intel(R) UHD Graphics");
+    intel.vendorId = 0x8086;
+    intel.deviceId = 0x9A68;
+    intel.vramUsedBytes = pulse::core::Metric<quint64>::available(128ull * 1024 * 1024);
+
+    auto first = makeSnapshot(1000, 5.0, 40.0);
+    first.gpus = {nvidia, intel};
+    store.append(first);
+
+    const QString nvidiaKey = pulse::core::gpuDeviceKey(nvidia);
+    const QString intelKey = pulse::core::gpuDeviceKey(intel);
+
+    const auto nvidiaVram = store.gpuVramUsedHistory(nvidiaKey);
+    const auto intelVram = store.gpuVramUsedHistory(intelKey);
+    QCOMPARE(nvidiaVram.size(), std::size_t(1));
+    QCOMPARE(*nvidiaVram.values.front(), static_cast<double>(1ull * 1024 * 1024 * 1024));
+    QCOMPARE(*intelVram.values.front(), static_cast<double>(128ull * 1024 * 1024));
+
+    const auto history = store.historySnapshot();
+    QVERIFY(history.gpu(nvidiaKey) != nullptr);
+    QCOMPARE(history.gpu(nvidiaKey)->vramUsed.size(), std::size_t(1));
+    QVERIFY2(history.gpu(QStringLiteral("unknown")) == nullptr, "未知设备必须返回空");
 }
 
 QTEST_MAIN(TestHistory)

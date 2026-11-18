@@ -6,6 +6,7 @@
 
 #include <QDateTime>
 #include <QHBoxLayout>
+#include <QLabel>
 #include <QPushButton>
 #include <QSignalBlocker>
 #include <QVBoxLayout>
@@ -13,6 +14,7 @@
 #include "core/model/SystemSnapshot.h"
 #include "ui/theme/Theme.h"
 #include "ui/widgets/HardwareHero.h"
+#include "ui/widgets/BarMeter.h"
 #include "ui/widgets/KeyValueTable.h"
 #include "ui/widgets/LineChart.h"
 #include "ui/widgets/MetricTile.h"
@@ -60,6 +62,12 @@ QString metricText(const core::Metric<double> &metric, int decimals, const QStri
     return text;
 }
 
+QString gbText(quint64 bytes)
+{
+    return QStringLiteral("%1 GB").arg(
+        QString::number(static_cast<double>(bytes) / (1024.0 * 1024.0 * 1024.0), 'f', 1));
+}
+
 QString memoryText(const core::GpuInfo &gpu)
 {
     if (!gpu.vramUsedBytes.value.has_value() || !gpu.vramTotalBytes.value.has_value()) {
@@ -67,9 +75,9 @@ QString memoryText(const core::GpuInfo &gpu)
     }
     const double used = static_cast<double>(*gpu.vramUsedBytes.value) / kGb;
     const double total = static_cast<double>(*gpu.vramTotalBytes.value) / kGb;
-    return QStringLiteral("%1 / %2 GB").arg(QString::number(used, 'f', 1), QString::number(total, 'f', 1));
+    return QStringLiteral("%1 / %2 GB").arg(QString::number(used, 'f', 1),
+                                            QString::number(total, 'f', 1));
 }
-
 } // namespace
 
 GpuPage::GpuPage(QWidget *parent)
@@ -143,6 +151,42 @@ GpuPage::GpuPage(QWidget *parent)
     m_tempChart->setMinimumHeight(150);
     tempPanel->setContent(m_tempChart);
     outer->addWidget(tempPanel);
+
+    auto *memoryPanel = new SectionPanel(QStringLiteral("显存"), this);
+    auto *memoryBody = new QWidget(memoryPanel);
+    auto *memoryLayout = new QVBoxLayout(memoryBody);
+    memoryLayout->setContentsMargins(0, 0, 0, 0);
+    memoryLayout->setSpacing(6);
+
+    auto *memoryRow = new QHBoxLayout();
+    memoryRow->setContentsMargins(0, 0, 0, 0);
+    m_memText = new QLabel(QStringLiteral("N/A"), memoryBody);
+    m_memText->setObjectName(QStringLiteral("gpuMemoryText"));
+    m_memPercent = new QLabel(QStringLiteral("N/A"), memoryBody);
+    m_memPercent->setObjectName(QStringLiteral("gpuMemoryPercent"));
+    memoryRow->addWidget(m_memText);
+    memoryRow->addStretch(1);
+    memoryRow->addWidget(m_memPercent);
+    memoryLayout->addLayout(memoryRow);
+
+    m_memMeter = new BarMeter(memoryBody);
+    m_memMeter->setObjectName(QStringLiteral("gpuMemoryMeter"));
+    memoryLayout->addWidget(m_memMeter);
+
+    m_memFree = new QLabel(QStringLiteral("N/A"), memoryBody);
+    m_memFree->setObjectName(QStringLiteral("gpuMemoryFree"));
+    memoryLayout->addWidget(m_memFree);
+
+    memoryPanel->setContent(memoryBody);
+    outer->addWidget(memoryPanel);
+
+    auto *memoryChartPanel = new SectionPanel(QStringLiteral("显存历史"), this);
+    m_memChart = new LineChart(this);
+    m_memChart->setMode(ChartMode::Axis);
+    m_memChart->setRange(0.0, 8.0);
+    m_memChart->setMinimumHeight(150);
+    memoryChartPanel->setContent(m_memChart);
+    outer->addWidget(memoryChartPanel);
 
     auto *panel = new SectionPanel(QStringLiteral("详情"), this);
     m_table = new KeyValueTable(this);
@@ -280,6 +324,7 @@ void GpuPage::render()
         m_c->setValue(core::Metric<double>::unavailable(), QString(), 0);
     }
     m_d->setValue(gpu.powerW, QStringLiteral("W"), 1);
+    updateMemorySection(gpu);
 
     m_table->clear();
     m_table->addRow(QStringLiteral("型号"), gpu.name.isEmpty() ? QStringLiteral("N/A") : gpu.name);
@@ -288,6 +333,9 @@ void GpuPage::render()
     m_table->addRow(QStringLiteral("使用率"), metricText(gpu.usagePercent, 0, QStringLiteral("%")));
     m_table->addRow(QStringLiteral("温度"), metricText(gpu.temperatureC, 0, QStringLiteral("°C")));
     m_table->addRow(QStringLiteral("显存"), memoryText(gpu));
+    m_table->addRow(QStringLiteral("显存剩余"),
+                    gpu.vramFreeBytes.value.has_value() ? gbText(*gpu.vramFreeBytes.value)
+                                                        : QStringLiteral("N/A"));
     m_table->addRow(QStringLiteral("核心频率"), metricText(gpu.coreClockMHz, 0, QStringLiteral("MHz")));
     m_table->addRow(QStringLiteral("显存频率"), metricText(gpu.memoryClockMHz, 0, QStringLiteral("MHz")));
     m_table->addRow(QStringLiteral("功耗"), metricText(gpu.powerW, 1, QStringLiteral("W")));
@@ -325,6 +373,8 @@ void GpuPage::renderCharts()
     if (entry == nullptr) {
         m_chart->setSeries({});
         m_tempChart->setSeries({});
+        m_memChart->setTimeSpanSeconds(m_rangeSeconds);
+        m_memChart->setSeries({});
         return;
     }
 
@@ -341,6 +391,49 @@ void GpuPage::renderCharts()
 
     m_chart->setSeries({Series{theme::colors().primary, usage.values}});
     m_tempChart->setSeries({Series{theme::colors().purple, temperature.values}});
+
+    // F2：显存已用（GB）
+    const auto vram = entry->vramUsed.window(now, m_rangeSeconds);
+    std::vector<std::optional<double>> vramGb(vram.values.size());
+    double vramPeak = 0.0;
+    for (std::size_t i = 0; i < vram.values.size(); ++i) {
+        if (vram.values.at(i).has_value()) {
+            vramGb[i] = *vram.values.at(i) / (1024.0 * 1024.0 * 1024.0);
+            vramPeak = std::max(vramPeak, *vramGb[i]);
+        }
+    }
+    m_memChart->setTimeSpanSeconds(m_rangeSeconds);
+    m_memChart->setUnitSuffix(QStringLiteral("GB"));
+    m_memChart->setRange(0.0, std::max(1.0, vramPeak * 1.2));
+    m_memChart->setSeries({Series{theme::colors().cyan, vramGb}});
+}
+
+void GpuPage::updateMemorySection(const core::GpuInfo &gpu)
+{
+    const bool hasTotal = gpu.vramTotalBytes.value.has_value();
+    const bool hasUsed = gpu.vramUsedBytes.value.has_value();
+
+    if (hasTotal && hasUsed) {
+        m_memText->setText(QStringLiteral("%1 / %2")
+                               .arg(gbText(*gpu.vramUsedBytes.value), gbText(*gpu.vramTotalBytes.value)));
+    } else {
+        m_memText->setText(QStringLiteral("N/A"));
+    }
+
+    if (gpu.memoryUsagePercent.value.has_value()) {
+        m_memPercent->setText(QStringLiteral("%1% 已用")
+                                  .arg(QString::number(*gpu.memoryUsagePercent.value, 'f', 1)));
+    } else {
+        m_memPercent->setText(QStringLiteral("N/A"));
+    }
+
+    m_memMeter->setValue(gpu.memoryUsagePercent);
+
+    if (gpu.vramFreeBytes.value.has_value()) {
+        m_memFree->setText(QStringLiteral("剩余 %1").arg(gbText(*gpu.vramFreeBytes.value)));
+    } else {
+        m_memFree->setText(QStringLiteral("剩余 N/A"));
+    }
 }
 
 } // namespace pulse::ui

@@ -33,6 +33,14 @@ using nvmlDeviceGetClockInfo_t = nvmlReturn_t (*)(nvmlDevice_t, int, unsigned in
 using nvmlPciInfo_st = pulse::hardware::NvmlPciInfo;
 using nvmlDeviceGetPciInfo_t = nvmlReturn_t (*)(nvmlDevice_t, nvmlPciInfo_st *);
 
+// F2：显存信息（字节）
+struct nvmlMemory_st {
+    unsigned long long total;
+    unsigned long long free;
+    unsigned long long used;
+};
+using nvmlDeviceGetMemoryInfo_t = nvmlReturn_t (*)(nvmlDevice_t, nvmlMemory_st *);
+
 
 
 /// DXGI 名称带 "NVIDIA " 前缀，NVML 返回的不带；匹配前统一去掉厂商标记
@@ -61,6 +69,7 @@ struct NvmlBackend::Impl {
     nvmlDeviceGetFanSpeed_t fanSpeed = nullptr;
     nvmlDeviceGetClockInfo_t clockInfo = nullptr;
     nvmlDeviceGetPciInfo_t pciInfo = nullptr;
+        nvmlDeviceGetMemoryInfo_t memory = nullptr;
 
     template <typename T>
     bool resolve(T *slot, const char *symbol)
@@ -105,6 +114,7 @@ void NvmlBackend::releaseModule()
     m_impl->fanSpeed = nullptr;
     m_impl->clockInfo = nullptr;
     m_impl->pciInfo = nullptr;
+    m_impl->memory = nullptr;
 
     if (m_impl->module != nullptr) {
         ::FreeLibrary(m_impl->module);
@@ -144,6 +154,10 @@ bool NvmlBackend::initialize(QString *error)
         if (!m_impl->resolve(&m_impl->pciInfo, "nvmlDeviceGetPciInfo_v3")) {
             m_impl->resolve(&m_impl->pciInfo, "nvmlDeviceGetPciInfo");
         }
+    }
+    // 显存信息为可选符号：老驱动缺失时其它指标照常
+    if (m_impl->memory == nullptr) {
+        m_impl->resolve(&m_impl->memory, "nvmlDeviceGetMemoryInfo");
     }
 
     if (!symbolsOk) {
@@ -211,6 +225,15 @@ bool NvmlBackend::readDevice(void *deviceHandle, core::GpuSensorReading *out)
     auto device = static_cast<nvmlDevice_t>(deviceHandle);
 
     out->detail = QStringLiteral("NVML (nvidia-smi 同源)");
+
+    if (m_impl->memory != nullptr) {
+        nvmlMemory_st memory{};
+        if (m_impl->memory(device, &memory) == kNvmlSuccess && memory.total > 0) {
+            out->memoryTotalBytes = static_cast<quint64>(memory.total);
+            out->memoryFreeBytes = static_cast<quint64>(memory.free);
+            out->memoryUsedBytes = static_cast<quint64>(memory.used);
+        }
+    }
 
     // 每一项独立降级：不支持就留空，不影响其他传感器
     unsigned int temperature = 0;

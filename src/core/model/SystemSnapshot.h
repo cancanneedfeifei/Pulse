@@ -41,6 +41,7 @@ struct GpuInfo {
     bool isPrimary = false;
     Metric<quint64> vramTotalBytes;
     Metric<quint64> vramUsedBytes;
+    Metric<quint64> vramFreeBytes;      ///< F2：剩余显存（NVML free；无 NVML 时由 total-used 推导）
     Metric<double> usagePercent;
     Metric<double> temperatureC;
     Metric<double> coreClockMHz;
