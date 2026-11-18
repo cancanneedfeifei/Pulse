@@ -117,10 +117,30 @@ QComboBox QAbstractItemView {
 }
 
 #pageScroll, #pageScroll > QWidget > QWidget { background: transparent; border: none; }
-QScrollBar:vertical { background: transparent; width: 10px; margin: 0; }
-QScrollBar::handle:vertical { background: @border; border-radius: 5px; min-height: 32px; }
-QScrollBar::handle:vertical:hover { background: @secondaryText; }
-QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+QScrollBar:vertical {
+    background: transparent;
+    width: 10px;
+    margin: 0;
+}
+QScrollBar::handle:vertical {
+    background: @secondaryText;
+    border-radius: 5px;
+    min-height: 32px;
+}
+QScrollBar::handle:vertical:hover { background: @text; }
+/* 关键：line/arrow 必须同时清掉尺寸与背景，否则 page 会盖住 handle，滑块看起来"卡在顶部" */
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+    height: 0;
+    width: 0;
+    background: transparent;
+    border: none;
+}
+QScrollBar::up-arrow:vertical, QScrollBar::down-arrow:vertical {
+    width: 0;
+    height: 0;
+    background: transparent;
+}
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }
 #staleDot { color: @warning; font-size: 10px; }
 
 #temperaturePopup {
