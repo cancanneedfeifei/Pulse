@@ -19,6 +19,7 @@ public:
 
     /// 吞吐量曲线：最近 60 个采样点（约 60 s），单位 KB/s。
     void applyHistory(const core::HistorySnapshot &history) override;
+    void setChartRangeSeconds(int seconds) override;
 
 private:
     MetricTile *m_a = nullptr;

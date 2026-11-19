@@ -27,6 +27,7 @@ public:
     /// 由 SnapshotStore 的历史序列驱动曲线（空值即断线）。
     void setHistory(const std::vector<std::optional<double>> &usagePercent);
     void applyHistory(const core::HistorySnapshot &history) override;
+    void setChartRangeSeconds(int seconds) override;
 
 private:
     /// 按逻辑处理器数量重建各核心面板（标签 + 百分比 + 进度条）。

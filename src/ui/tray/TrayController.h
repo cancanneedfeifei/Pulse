@@ -28,6 +28,12 @@ public:
     /// 更新托盘提示文本（不做任何硬件访问）。
     void updateSnapshot(const core::SystemSnapshot &snapshot);
 
+    /// 高温报警气泡。
+    void showAlert(const QString &title, const QString &body);
+
+    /// 与设置页同步「任务栏监控」勾选状态。
+    void setTaskbarMonitorChecked(bool visible);
+
 signals:
     void exitRequested();
     void taskbarMonitorToggled(bool visible);

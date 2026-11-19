@@ -18,6 +18,7 @@ public:
     explicit StoragePage(QWidget *parent = nullptr);
     void setSnapshot(const core::SystemSnapshot &snapshot) override;
     void applyHistory(const core::HistorySnapshot &history) override;
+    void setChartRangeSeconds(int seconds) override;
 
 private:
     MetricTile *m_a = nullptr;

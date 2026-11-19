@@ -91,43 +91,80 @@ TaskbarMonitor::TaskbarMonitor(QWidget *parent)
 
 void TaskbarMonitor::setSnapshot(const core::SystemSnapshot &snapshot)
 {
-    m_lines = buildLines(snapshot);
+    m_snapshot = snapshot;
+    m_hasSnapshot = true;
+    rebuildLines();
+}
+
+void TaskbarMonitor::setDisplayOptions(const DisplayOptions &options)
+{
+    m_options = options;
+    rebuildLines();
+}
+
+void TaskbarMonitor::rebuildLines()
+{
+    if (!m_hasSnapshot) {
+        return;
+    }
+    m_lines = buildLines(m_snapshot, m_options);
     resize(sizeHint());
     update();
 }
 
 QVector<QVector<TaskbarMonitor::Segment>> TaskbarMonitor::buildLines(const core::SystemSnapshot &snapshot)
 {
+    return buildLines(snapshot, DisplayOptions{});
+}
+
+QVector<QVector<TaskbarMonitor::Segment>> TaskbarMonitor::buildLines(const core::SystemSnapshot &snapshot,
+                                                                    const DisplayOptions &options)
+{
     QVector<Segment> first;
     QVector<Segment> second;
 
-    add(first, QStringLiteral("CPU "), SegmentKind::Label);
-    add(first, percentText(snapshot.cpu.usagePercent, 1), SegmentKind::Primary);
-    add(first, QStringLiteral(" "), SegmentKind::Label);
-    add(first, celsiusText(snapshot.cpu.temperatureC), SegmentKind::Label);
-    add(first, QStringLiteral("  GPU "), SegmentKind::Label);
+    if (options.cpu) {
+        add(first, QStringLiteral("CPU "), SegmentKind::Label);
+        add(first, percentText(snapshot.cpu.usagePercent, 1), SegmentKind::Primary);
+        add(first, QStringLiteral(" "), SegmentKind::Label);
+        add(first, celsiusText(snapshot.cpu.temperatureC), SegmentKind::Label);
+    }
 
     const core::GpuInfo *gpu = displayGpu(snapshot);
-    add(first, gpu != nullptr ? percentText(gpu->usagePercent, 1) : QStringLiteral("N/A"),
-        SegmentKind::Accent);
-    add(first, QStringLiteral(" "), SegmentKind::Label);
-    add(first, gpu != nullptr ? celsiusText(gpu->temperatureC) : QStringLiteral("N/A"),
-        SegmentKind::Label);
+    if (options.gpu) {
+        if (!first.isEmpty()) {
+            add(first, QStringLiteral("  "), SegmentKind::Label);
+        }
+        add(first, QStringLiteral("GPU "), SegmentKind::Label);
+        add(first, gpu != nullptr ? percentText(gpu->usagePercent, 1) : QStringLiteral("N/A"),
+            SegmentKind::Accent);
+        add(first, QStringLiteral(" "), SegmentKind::Label);
+        add(first, gpu != nullptr ? celsiusText(gpu->temperatureC) : QStringLiteral("N/A"),
+            SegmentKind::Label);
+    }
 
-    add(second, QStringLiteral("内存 "), SegmentKind::Label);
-    add(second,
-        snapshot.memory.usedBytes.value.has_value() && snapshot.memory.totalBytes > 0
-            ? gbText(snapshot.memory.usedBytes) + QStringLiteral("/") + gbBytes(snapshot.memory.totalBytes)
-            : QStringLiteral("N/A"),
-        SegmentKind::Primary);
+    if (options.memory) {
+        add(second, QStringLiteral("内存 "), SegmentKind::Label);
+        add(second,
+            snapshot.memory.usedBytes.value.has_value() && snapshot.memory.totalBytes > 0
+                ? gbText(snapshot.memory.usedBytes) + QStringLiteral("/")
+                      + gbBytes(snapshot.memory.totalBytes)
+                : QStringLiteral("N/A"),
+            SegmentKind::Primary);
+    }
 
-    add(second, QStringLiteral("  VRAM "), SegmentKind::Label);
-    add(second,
-        gpu != nullptr && gpu->vramUsedBytes.value.has_value() && gpu->vramTotalBytes.value.has_value()
-            ? gbText(gpu->vramUsedBytes) + QStringLiteral("/") + gbText(gpu->vramTotalBytes)
-            : QStringLiteral("N/A"),
-        SegmentKind::Primary);
-
+    if (options.vram) {
+        if (!second.isEmpty()) {
+            add(second, QStringLiteral("  "), SegmentKind::Label);
+        }
+        add(second, QStringLiteral("VRAM "), SegmentKind::Label);
+        add(second,
+            gpu != nullptr && gpu->vramUsedBytes.value.has_value()
+                    && gpu->vramTotalBytes.value.has_value()
+                ? gbText(gpu->vramUsedBytes) + QStringLiteral("/") + gbText(gpu->vramTotalBytes)
+                : QStringLiteral("N/A"),
+            SegmentKind::Primary);
+    }
     return {first, second};
 }
 

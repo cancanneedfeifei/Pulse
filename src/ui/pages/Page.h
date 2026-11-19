@@ -25,6 +25,12 @@ public:
     {
         Q_UNUSED(history);
     }
+
+    /// 设置页的「默认时间范围」：只影响曲线的窗口，不触发采集。
+    virtual void setChartRangeSeconds(int seconds)
+    {
+        Q_UNUSED(seconds);
+    }
 };
 
 } // namespace pulse::ui

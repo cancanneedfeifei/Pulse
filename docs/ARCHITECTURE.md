@@ -722,3 +722,13 @@ SamplerWorker（采样线程，1 Hz）
 - 历史：显存历史序列已移除（GPU 页只保留使用率/温度曲线）。
 - **Intel / AMD 显存采集未纳入本阶段**，其显存仍由 DXGI/PDH 通用层提供。
 | 显存温度 | NVML `nvmlDeviceGetFieldValues` 字段 82 | 仅 NVIDIA；不支持时 `Unavailable("memory temperature unsupported (code)")`，不得用核心温度替代 |
+---
+
+## 附录 G：设置与告警（F3）
+
+- `core::AppSettings` 承载全部用户偏好；`core::AppSettingsStore` 用 `QSettings("Pulse","Pulse")` 持久化，
+  读取时做范围校验，非法值回落默认。
+- `SettingsPage` 只负责界面与信号（`settingsChanged`）；`main.cpp` 作为装配点负责保存设置、
+  应用采样间隔、同步任务栏显示项与告警配置。
+- `core::TemperatureAlert` 是纯逻辑：输入快照 + 当前时间，输出「是否提醒」，冷却用时间戳判定，
+  因此可离线单测；提醒动作由 `TrayController::showAlert` 执行气泡。

@@ -7,12 +7,14 @@
 
 #include "core/model/SystemSnapshot.h"
 #include "core/model/HistorySnapshot.h"
+#include "core/settings/AppSettings.h"
 #include "ui/NavId.h"
 
 class QStackedWidget;
 
 namespace pulse::ui {
 class Page;
+class SettingsPage;
 } // namespace pulse::ui
 class QCloseEvent;
 
@@ -48,6 +50,11 @@ public:
     /// 任务栏监控条显隐（托盘菜单控制）
     void setTaskbarMonitorVisible(bool visible);
 
+    /// 应用全局设置（任务栏显示项、关闭行为、图表范围）。
+    void applyAppSettings(const core::AppSettings &settings);
+
+    SettingsPage *settingsPage() const { return m_settingsPage; }
+
     /// 启用托盘模式后，关闭按钮改为隐藏主窗口。
     void setTrayModeEnabled(bool enabled);
 
@@ -70,7 +77,9 @@ private:
     class NetworkPage *m_networkPage = nullptr;
     std::vector<Page *> m_pages;   // F1：历史统一分发目标
     bool m_trayModeEnabled = false;
+    bool m_closeToTray = true;
     TaskbarMonitor *m_taskbarMonitor = nullptr;
+    SettingsPage *m_settingsPage = nullptr;
 };
 
 } // namespace pulse::ui

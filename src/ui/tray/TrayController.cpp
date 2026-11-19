@@ -5,6 +5,7 @@
 #include <QIcon>
 #include <QSize>
 #include <QMenu>
+#include <QSignalBlocker>
 #include <QSystemTrayIcon>
 
 #include "ui/mainwindow/MainWindow.h"
@@ -105,6 +106,23 @@ void TrayController::updateSnapshot(const core::SystemSnapshot &snapshot)
     }
 
     m_trayIcon->setToolTip(tr("Pulse · CPU %1 · GPU %2").arg(cpu, gpu));
+}
+
+void TrayController::showAlert(const QString &title, const QString &body)
+{
+    if (m_trayIcon == nullptr) {
+        return;
+    }
+    m_trayIcon->showMessage(title, body, QSystemTrayIcon::Warning, 8000);
+}
+
+void TrayController::setTaskbarMonitorChecked(bool visible)
+{
+    if (m_taskbarAction == nullptr) {
+        return;
+    }
+    const QSignalBlocker blocker(m_taskbarAction);
+    m_taskbarAction->setChecked(visible);
 }
 
 void TrayController::onHiddenToTray()

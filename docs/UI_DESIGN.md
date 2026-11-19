@@ -334,3 +334,12 @@ Sidebar 之外的多级导航、页面切换动画、深色/浅色主题切换�
 | 设计稿 | 深色圆角方块 + 蓝白渐变脉搏「P」 |
 
 图标由 `resources/icons/*.png` 与 `pulse.rc` 打进可执行文件，不依赖外部文件。
+### 设置页（F3）
+
+- 左侧 `QListWidget#settingsNav`（150 px）：主界面 / 任务栏 / 监控项 / 告警阈值 / 关于；
+  选中项 `secondarySurface` 背景 + 左侧 2 px `primary` 竖条。
+- 右侧 `QStackedWidget#settingsContent`，每个分区若干 `SectionPanel` 卡片。
+- 控件：自绘 `QCheckBox` 指示器（选中为 `primary` 底 + 深色对勾 `:/icons/check.svg`）；
+  `QSpinBox`/`QDoubleSpinBox`/`QComboBox` 统一 `secondarySurface` 底 + `border` 边。
+- 底部右对齐「重置默认」按钮（`#resetSettingsButton`）。
+- 所有改动立即生效，无「确定/取消」。

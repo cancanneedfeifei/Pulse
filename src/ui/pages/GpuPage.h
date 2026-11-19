@@ -29,6 +29,7 @@ public:
     explicit GpuPage(QWidget *parent = nullptr);
     void setSnapshot(const core::SystemSnapshot &snapshot) override;
     void applyHistory(const core::HistorySnapshot &history) override;
+    void setChartRangeSeconds(int seconds) override;
 
 private:
     /// 设备稳定标识：VendorId + DeviceId + 设备名（GpuInfo 无 LUID 字段，模型不得修改）。

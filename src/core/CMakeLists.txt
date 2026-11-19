@@ -9,6 +9,10 @@ add_library(pulse_core STATIC
     store/SnapshotStore.cpp
     format/UnitFormat.h
     format/UnitFormat.cpp
+    settings/AppSettings.h
+    settings/AppSettings.cpp
+    alerts/TemperatureAlert.h
+    alerts/TemperatureAlert.cpp
 )
 
 target_include_directories(pulse_core PUBLIC ${PROJECT_SOURCE_DIR}/src)

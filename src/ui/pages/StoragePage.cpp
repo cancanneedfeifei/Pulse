@@ -231,4 +231,13 @@ void StoragePage::renderChart()
     m_chart->setSeries({Series{theme::colors().cyan, readMb}, Series{theme::colors().purple, writeMb}});
 }
 
+
+void StoragePage::setChartRangeSeconds(int seconds)
+{
+    m_rangeSeconds = seconds;
+    if (m_range != nullptr) {
+        m_range->setRangeSeconds(seconds);
+    }
+    renderChart();
+}
 } // namespace pulse::ui

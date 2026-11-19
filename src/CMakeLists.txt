@@ -39,6 +39,7 @@ qt_add_resources(pulse "pulse_assets"
         "${PROJECT_SOURCE_DIR}/resources/icons/pulse-64.png"
         "${PROJECT_SOURCE_DIR}/resources/icons/pulse-128.png"
         "${PROJECT_SOURCE_DIR}/resources/icons/pulse-256.png"
+        "${PROJECT_SOURCE_DIR}/resources/icons/check.svg"
 )
 
 set_target_properties(pulse PROPERTIES OUTPUT_NAME "Pulse")

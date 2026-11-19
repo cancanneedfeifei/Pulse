@@ -191,4 +191,13 @@ void NetworkPage::renderChart()
     m_chart->setRange(0.0, std::max(1.0, peak * 1.2));
     m_chart->setSeries({Series{theme::colors().cyan, rxKb}, Series{theme::colors().purple, txKb}});
 }
+
+void NetworkPage::setChartRangeSeconds(int seconds)
+{
+    m_rangeSeconds = seconds;
+    if (m_range != nullptr) {
+        m_range->setRangeSeconds(seconds);
+    }
+    renderChart();
+}
 } // namespace pulse::ui

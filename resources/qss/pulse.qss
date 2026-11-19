@@ -282,3 +282,60 @@ QMessageBox QPushButton:pressed {
     color: @secondaryText;
     font-size: 11px;
 }
+/* ---- 设置页 ---- */
+#settingsNav {
+    background: transparent;
+    border: none;
+    outline: none;
+}
+#settingsNav::item {
+    color: @secondaryText;
+    padding: 7px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+}
+#settingsNav::item:hover { color: @text; }
+QListWidget#settingsNav::item:selected {
+    background: @secondarySurface;
+    color: @primary;
+    border-left: 2px solid @primary;
+}
+#settingsHint { color: @secondaryText; font-size: 11px; }
+#settingsPage QCheckBox { color: @text; font-size: 12px; spacing: 8px; }
+#settingsPage QCheckBox::indicator {
+    width: 15px;
+    height: 15px;
+    border: 1px solid @border;
+    border-radius: 4px;
+    background: @secondarySurface;
+}
+#settingsPage QCheckBox::indicator:hover { border-color: @primary; }
+#settingsPage QCheckBox::indicator:checked {
+    background: @primary;
+    border-color: @primary;
+    image: url(:/icons/check.svg);
+}
+#settingsPage QSpinBox, #settingsPage QDoubleSpinBox {
+    background: @secondarySurface;
+    color: @text;
+    border: 1px solid @border;
+    border-radius: 5px;
+    padding: 3px 8px;
+    min-width: 90px;
+}
+#settingsPage QSpinBox:hover, #settingsPage QDoubleSpinBox:hover { border-color: @primary; }
+#settingsPage QSpinBox::up-button, #settingsPage QSpinBox::down-button,
+#settingsPage QDoubleSpinBox::up-button, #settingsPage QDoubleSpinBox::down-button {
+    width: 14px;
+    background: transparent;
+    border: none;
+}
+#resetSettingsButton {
+    background: @secondarySurface;
+    color: @text;
+    border: 1px solid @border;
+    border-radius: 6px;
+    padding: 6px 16px;
+    font-size: 12px;
+}
+#resetSettingsButton:hover { border-color: @primary; color: @primary; }

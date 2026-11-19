@@ -22,6 +22,7 @@
 #include "ui/pages/StoragePage.h"
 #include "ui/theme/Theme.h"
 #include "ui/widgets/TaskbarMonitor.h"
+#include "ui/pages/SettingsPage.h"
 
 namespace pulse::ui {
 namespace {
@@ -111,6 +112,7 @@ void MainWindow::buildUi()
         case NavId::Cpu:      m_cpuPage = static_cast<CpuPage *>(page); break;
         case NavId::Memory:   m_memoryPage = static_cast<MemoryPage *>(page); break;
         case NavId::Network:  m_networkPage = static_cast<NetworkPage *>(page); break;
+        case NavId::Settings: m_settingsPage = static_cast<SettingsPage *>(page); break;
         default: break;
         }
         m_stack->addWidget(wrapScrollable(page, m_stack));
@@ -162,6 +164,27 @@ void MainWindow::setSnapshot(const core::SystemSnapshot &snapshot)
     }
 }
 
+void MainWindow::applyAppSettings(const core::AppSettings &settings)
+{
+    m_closeToTray = settings.closeToTray;
+
+    if (m_taskbarMonitor != nullptr) {
+        TaskbarMonitor::DisplayOptions options;
+        options.cpu = settings.showCpu;
+        options.gpu = settings.showGpu;
+        options.memory = settings.showMemory;
+        options.vram = settings.showVram;
+        m_taskbarMonitor->setDisplayOptions(options);
+        m_taskbarMonitor->setActive(settings.taskbarMonitor);
+    }
+
+    for (Page *page : m_pages) {
+        if (page != nullptr) {
+            page->setChartRangeSeconds(settings.chartRangeSeconds);
+        }
+    }
+}
+
 void MainWindow::setTaskbarMonitorVisible(bool visible)
 {
     if (m_taskbarMonitor == nullptr) {
@@ -189,13 +212,16 @@ void MainWindow::setTrayModeEnabled(bool enabled)
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
-    if (m_trayModeEnabled) {
+    if (m_trayModeEnabled && m_closeToTray) {
         hide();
         event->ignore();
         emit hiddenToTray();
         return;
     }
     QMainWindow::closeEvent(event);
+    if (m_trayModeEnabled && !m_closeToTray) {
+        QCoreApplication::quit();
+    }
 }
 
 } // namespace pulse::ui

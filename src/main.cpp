@@ -8,6 +8,8 @@
 #include <QStandardPaths>
 
 #include "app/MonitorService.h"
+#include "core/alerts/TemperatureAlert.h"
+#include "core/settings/AppSettings.h"
 #include "core/store/SnapshotStore.h"
 #include "hardware/NvmlBackend.h"
 #include "platform/win/CpuProvider.h"
@@ -17,6 +19,7 @@
 #include "platform/win/StorageProvider.h"
 #include "platform/win/MemoryProvider.h"
 #include "ui/mainwindow/MainWindow.h"
+#include "ui/pages/SettingsPage.h"
 #include "ui/tray/TrayController.h"
 #include "ui/theme/Theme.h"
 
@@ -62,18 +65,52 @@ int main(int argc, char *argv[])
 
     QObject::connect(service, &pulse::app::MonitorService::snapshotReady,
                      store, &pulse::core::SnapshotStore::append);
+
+    // F3：设置与高温告警
+    pulse::core::TemperatureAlert temperatureAlert;
+    const pulse::core::AppSettings initialSettings = pulse::core::AppSettingsStore::load();
+    temperatureAlert.configure(initialSettings.temperatureAlertEnabled,
+                               initialSettings.temperatureThresholdC,
+                               initialSettings.alertCooldownSeconds);
+    window.applyAppSettings(initialSettings);
+    service->setIntervalMs(initialSettings.samplingIntervalMs);
+    if (auto *settingsPage = window.settingsPage()) {
+        settingsPage->applySettings(initialSettings);
+        QObject::connect(settingsPage, &pulse::ui::SettingsPage::settingsChanged, &window,
+                         [&window, service, &temperatureAlert](const pulse::core::AppSettings &updated) {
+                             pulse::core::AppSettingsStore::save(updated);
+                             window.applyAppSettings(updated);
+                             service->setIntervalMs(updated.samplingIntervalMs);
+                             temperatureAlert.configure(updated.temperatureAlertEnabled,
+                                                        updated.temperatureThresholdC,
+                                                        updated.alertCooldownSeconds);
+                         });
+    }
+    QObject::connect(&trayController, &pulse::ui::TrayController::taskbarMonitorToggled, &window,
+                     [&window, &trayController](bool visible) {
+                         if (auto *page = window.settingsPage()) {
+                             auto updated = page->settings();
+                             updated.taskbarMonitor = visible;
+                             page->applySettings(updated);
+                             pulse::core::AppSettingsStore::save(updated);
+                         }
+                         window.setTaskbarMonitorVisible(visible);
+                     });
     QObject::connect(store, &pulse::core::SnapshotStore::snapshotAppended, &window,
-                     [&window, &trayController, store](const pulse::core::SystemSnapshot &snapshot) {
+                     [&window, &trayController, store, &temperatureAlert](const pulse::core::SystemSnapshot &snapshot) {
                          window.setSnapshot(snapshot);
                          window.setHistory(store->historySnapshot());
                          trayController.updateSnapshot(snapshot);
+
+                         if (const auto alert = temperatureAlert.check(snapshot, snapshot.timestampMs)) {
+                             trayController.showAlert(alert->title, alert->body);
+                         }
                      });
     QObject::connect(&app, &QCoreApplication::aboutToQuit,
                      service, &pulse::app::MonitorService::stop);
     QObject::connect(&trayController, &pulse::ui::TrayController::exitRequested,
                      &app, &QCoreApplication::quit);
-    QObject::connect(&trayController, &pulse::ui::TrayController::taskbarMonitorToggled,
-                     &window, &pulse::ui::MainWindow::setTaskbarMonitorVisible);
+
 
     window.show();
     service->start();

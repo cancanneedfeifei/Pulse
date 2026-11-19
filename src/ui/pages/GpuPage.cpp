@@ -394,4 +394,13 @@ void GpuPage::updateMemorySection(const core::GpuInfo &gpu)
     }
 }
 
+
+void GpuPage::setChartRangeSeconds(int seconds)
+{
+    m_rangeSeconds = seconds;
+    if (m_range != nullptr) {
+        m_range->setRangeSeconds(seconds);
+    }
+    renderCharts();
+}
 } // namespace pulse::ui

@@ -129,4 +129,13 @@ void MemoryPage::renderChart()
     m_chart->setSeries({Series{theme::colors().primary, window.values}});
 }
 
+
+void MemoryPage::setChartRangeSeconds(int seconds)
+{
+    m_rangeSeconds = seconds;
+    if (m_range != nullptr) {
+        m_range->setRangeSeconds(seconds);
+    }
+    renderChart();
+}
 } // namespace pulse::ui
