@@ -1,6 +1,7 @@
 #include <memory>
 
 #include <QApplication>
+#include <QIcon>
 #include <QDir>
 #include <QLockFile>
 #include <QMessageBox>
@@ -41,6 +42,8 @@ int main(int argc, char *argv[])
         duplicateBox.exec();
         return 0;
     }
+
+    app.setWindowIcon(QIcon(QStringLiteral(":/icons/pulse-256.png")));
 
     pulse::ui::MainWindow window;
     pulse::ui::TrayController trayController(&window);

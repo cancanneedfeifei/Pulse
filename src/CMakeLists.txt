@@ -7,6 +7,7 @@ add_subdirectory(ui)
 
 qt_add_executable(pulse
     main.cpp
+    ${PROJECT_SOURCE_DIR}/resources/icons/pulse.rc
     app/SamplerWorker.h
     app/SamplerWorker.cpp
     app/MonitorService.h
@@ -27,7 +28,17 @@ target_link_libraries(pulse
 qt_add_resources(pulse "pulse_assets"
     PREFIX "/"
     BASE "${PROJECT_SOURCE_DIR}/resources"
-    FILES "${PROJECT_SOURCE_DIR}/resources/qss/pulse.qss"
+    FILES
+        "${PROJECT_SOURCE_DIR}/resources/qss/pulse.qss"
+        "${PROJECT_SOURCE_DIR}/resources/icons/pulse-16.png"
+        "${PROJECT_SOURCE_DIR}/resources/icons/pulse-20.png"
+        "${PROJECT_SOURCE_DIR}/resources/icons/pulse-24.png"
+        "${PROJECT_SOURCE_DIR}/resources/icons/pulse-32.png"
+        "${PROJECT_SOURCE_DIR}/resources/icons/pulse-40.png"
+        "${PROJECT_SOURCE_DIR}/resources/icons/pulse-48.png"
+        "${PROJECT_SOURCE_DIR}/resources/icons/pulse-64.png"
+        "${PROJECT_SOURCE_DIR}/resources/icons/pulse-128.png"
+        "${PROJECT_SOURCE_DIR}/resources/icons/pulse-256.png"
 )
 
 set_target_properties(pulse PROPERTIES OUTPUT_NAME "Pulse")

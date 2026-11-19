@@ -2,6 +2,9 @@
 
 project(Pulse VERSION 0.1.0 LANGUAGES CXX)
 
+# Windows 资源（.rc：exe 图标）
+enable_language(RC)
+
 # 工具链校验：必须是 GNU（MinGW）13.x，且来自 Qt 的 mingw1310_64
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(PulseToolchainCheck)

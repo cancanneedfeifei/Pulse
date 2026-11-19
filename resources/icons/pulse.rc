@@ -1,0 +1,2 @@
+// Pulse 可执行文件图标（任务栏 / 资源管理器 / Alt+Tab）
+IDI_ICON1 ICON "pulse.ico"

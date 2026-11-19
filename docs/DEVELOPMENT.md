@@ -440,3 +440,13 @@ D:\PulseBuild\mingw-debug\bin\Pulse.exe
 | 中文路径下的 moc | `moc -o <中文路径>` vs `moc -o <ASCII 路径>` | 中文路径失败、ASCII 成功 ⚠️ |
 
 > 结论：工具链可用。三个 ⚠️ 项（PATH、自动探测编译器、中文路径 moc）是**必须遵守的操作前提**，不是待修复缺陷；Phase 1A 落地时按 §9.3 处理构建目录位置。
+### 已知问题：修改 CMakeLists 后配置崩溃
+
+在本机偶发：改过 `CMakeLists.txt` / `src/*/CMakeLists.txt` 后，`cmake --preset` 可能在编译器/工具探测阶段直接崩溃（退出码 `0xC0000409`，无错误输出）。
+
+处理：删除或改名对应的构建目录后重新配置即可（缓存损坏，不是项目代码问题）。
+
+```powershell
+Rename-Item D:/PulseBuild/mingw-debug D:/PulseBuild/mingw-debug-old
+cmake --preset mingw-debug
+```

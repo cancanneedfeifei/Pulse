@@ -324,3 +324,13 @@ Sidebar 之外的多级导航、页面切换动画、深色/浅色主题切换�
 | 剩余 | 底部 `剩余 {x.x} GB`，`secondaryText` |
 | 历史曲线 | 无（GPU 页仅保留「使用率历史」曲线） |
 | 缺失 | 一律 `N/A`，不得显示 0 |
+### 应用图标（F2 后）
+
+| 用途 | 资源 |
+|---|---|
+| 可执行文件图标（资源管理器/任务栏固定） | `resources/icons/pulse.ico`（16–256 px 多尺寸） |
+| 窗口图标 | `app.setWindowIcon(":/icons/pulse-256.png")` |
+| 托盘图标 | 按 16/20/24/32/40/48/64 逐尺寸加载 `:/icons/pulse-<size>.png` |
+| 设计稿 | 深色圆角方块 + 蓝白渐变脉搏「P」 |
+
+图标由 `resources/icons/*.png` 与 `pulse.rc` 打进可执行文件，不依赖外部文件。

@@ -3,54 +3,24 @@
 #include <QAction>
 #include <QApplication>
 #include <QIcon>
+#include <QSize>
 #include <QMenu>
-#include <QPainter>
-#include <QPainterPath>
 #include <QSystemTrayIcon>
 
 #include "ui/mainwindow/MainWindow.h"
-#include "ui/theme/Theme.h"
 
 namespace pulse::ui {
 namespace {
 
-/// 按目标像素尺寸矢量重绘（以 32×32 为逻辑坐标），保证各 DPI 下清晰。
-QPixmap renderTrayPixmap(int size)
-{
-    QPixmap pixmap(size, size);
-    pixmap.fill(Qt::transparent);
-
-    QPainter painter(&pixmap);
-    painter.setRenderHint(QPainter::Antialiasing);
-    painter.scale(static_cast<double>(size) / 32.0, static_cast<double>(size) / 32.0);
-
-    const auto &colors = theme::colors();
-    painter.setPen(Qt::NoPen);
-    painter.setBrush(colors.surface);
-    painter.drawRoundedRect(QRectF(2, 2, 28, 28), 7, 7);
-    painter.setPen(QPen(colors.primary, 2.2, Qt::SolidLine,
-                        Qt::RoundCap, Qt::RoundJoin));
-    QPainterPath pulse;
-    pulse.moveTo(7, 17);
-    pulse.lineTo(11, 17);
-    pulse.lineTo(14, 10);
-    pulse.lineTo(18, 22);
-    pulse.lineTo(21, 15);
-    pulse.lineTo(25, 15);
-    painter.drawPath(pulse);
-    return pixmap;
-}
-
+/// 全部尺寸都使用同一套设计稿，避免小尺寸缩放发糊。
 QIcon makeTrayIcon()
 {
     QIcon icon;
-    // 16/20/24/32/40/48/64：覆盖 100% / 125% / 150% / 200% 缩放与任务栏/溢出区尺寸
     for (int size : {16, 20, 24, 32, 40, 48, 64}) {
-        icon.addPixmap(renderTrayPixmap(size));
+        icon.addFile(QStringLiteral(":/icons/pulse-%1.png").arg(size), QSize(size, size));
     }
     return icon;
 }
-
 } // namespace
 
 TrayController::TrayController(MainWindow *mainWindow, QObject *parent)
