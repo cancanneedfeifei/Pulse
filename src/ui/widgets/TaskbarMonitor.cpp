@@ -13,6 +13,7 @@ namespace pulse::ui {
 namespace {
 
 constexpr int kBottomPadding = 3;
+constexpr int kFullscreenBandHeight = 40;
 constexpr int kTopPadding = 3;
 constexpr int kLineSpacing = 1;
 
@@ -198,7 +199,9 @@ QRect TaskbarMonitor::taskbarRect() const
     if (avail.top() > geo.top()) {
         return {geo.left(), geo.top(), geo.width(), avail.top() - geo.top()};
     }
-    return {};   // 垂直任务栏：本版本不支持，隐藏
+    // 任务栏不可见（全屏应用或自动隐藏）：退化到屏幕底部条带，
+    // 这样无边框全屏游戏里仍能显示；独占全屏（exclusive fullscreen）无法覆盖。
+    return {geo.left(), geo.bottom() - kFullscreenBandHeight + 1, geo.width(), kFullscreenBandHeight};
 }
 
 void TaskbarMonitor::setActive(bool active)

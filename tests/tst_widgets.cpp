@@ -12,6 +12,9 @@
 #include "ui/widgets/KeyValueTable.h"
 #include "ui/widgets/MetricTile.h"
 #include "ui/widgets/RangeSelector.h"
+#include <QGuiApplication>
+#include <QScreen>
+
 #include "ui/widgets/TaskbarMonitor.h"
 #include "ui/widgets/PageHeader.h"
 #include "ui/widgets/StatusPill.h"
@@ -30,6 +33,7 @@ private slots:
     void taskbarMonitorBuildsTwoLines();
     void taskbarMonitorHandlesMissingData();
     void taskbarMonitorStaysHiddenWhenInactive();
+    void taskbarMonitorFallsBackToBottomBand();
     void statusPillStoresTextAndState();
     void keyValueTableCountsRows();
     void pageHeaderKeepsTitle();
@@ -239,6 +243,23 @@ void TestWidgets::taskbarMonitorStaysHiddenWhenInactive()
 
     monitor.setActive(true);
     QVERIFY(monitor.isActive());
+}
+
+
+void TestWidgets::taskbarMonitorFallsBackToBottomBand()
+{
+    pulse::ui::TaskbarMonitor monitor;
+    monitor.setActive(true);
+
+    QScreen *screen = QGuiApplication::primaryScreen();
+    QVERIFY(screen != nullptr);
+    const QRect geo = screen->geometry();
+
+    // 无任务栏（全屏应用/自动隐藏）时回退为屏幕底部条带，而不是直接隐藏
+    QVERIFY2(monitor.isVisible(), "任务栏不可见时应回退到底部条带而非隐藏");
+    QVERIFY(monitor.geometry().bottom() <= geo.bottom());
+    QVERIFY(monitor.geometry().height() >= 24);
+    QVERIFY(monitor.geometry().width() > 0);
 }
 
 QTEST_MAIN(TestWidgets)
