@@ -1,0 +1,440 @@
+#include "platform/win/SpeedTestRunner.h"
+
+#include <algorithm>
+#include <vector>
+
+#include <windows.h>
+#include <winhttp.h>
+
+#include <QByteArray>
+#include <QElapsedTimer>
+#include <QRandomGenerator>
+#include <QString>
+#include <QUrl>
+
+#include "core/speedtest/ThroughputMeter.h"
+
+namespace pulse::platform {
+namespace {
+
+constexpr const wchar_t *kUserAgent = L"Pulse/0.1 (Windows; speed test)";
+
+// 延迟与下行：国内 CDN（阿里云 npmmirror）。同一域名保证口径一致。
+constexpr const char *kLatencyUrl =
+    "https://cdn.npmmirror.com/binaries/node/v20.18.1/SHASUMS256.txt";
+constexpr const char *kDownloadUrl =
+    "https://cdn.npmmirror.com/binaries/electron/v33.0.0/electron-v33.0.0-win32-x64.zip";
+// 上行：Cloudflare 公共上传端点。国内没有免费可写的公共测速端点，
+// 因此上行结果受国际出口限制，UI 必须标注“仅供参考”。
+constexpr const char *kUploadUrl = "https://speed.cloudflare.com/__up";
+
+constexpr int kLatencySamples = 5;
+constexpr qint64 kPhaseBudgetMs = 8000;
+constexpr qint64 kProgressIntervalMs = 100;
+constexpr qint64 kChunkBytes = 64 * 1024;
+constexpr qint64 kDownloadCapBytes = 240LL * 1024 * 1024;
+// 上行必须是“请求完整送达 + 服务端应答”才计时：只统计客户端写入会被发送缓冲抬高。
+constexpr qint64 kUploadBytes = 16LL * 1024 * 1024;
+constexpr qint64 kUploadDeadlineMs = 30000;
+
+using ProgressFn = std::function<void(const core::SpeedTestProgress &)>;
+using CancelFn = std::function<bool()>;
+
+struct Target {
+    std::wstring host;
+    std::wstring path;
+    INTERNET_PORT port = INTERNET_DEFAULT_HTTPS_PORT;
+    bool secure = true;
+    QString display;
+};
+
+bool parseTarget(const char *url, Target *target)
+{
+    const QUrl parsed = QUrl::fromEncoded(QByteArray(url));
+    if (!parsed.isValid() || parsed.host().isEmpty()) {
+        return false;
+    }
+
+    target->host = parsed.host().toStdWString();
+    QString path = parsed.path();
+    if (path.isEmpty()) {
+        path = QStringLiteral("/");
+    }
+    if (parsed.hasQuery()) {
+        path += QLatin1Char('?') + parsed.query();
+    }
+    target->path = path.toStdWString();
+    target->secure = parsed.scheme().compare(QLatin1String("https"), Qt::CaseInsensitive) == 0;
+    target->port = static_cast<INTERNET_PORT>(parsed.port(target->secure ? 443 : 80));
+    target->display = parsed.host();
+    return true;
+}
+
+QString errorText(const char *stage, DWORD code)
+{
+    return QStringLiteral("%1（WinHTTP %2）").arg(QLatin1String(stage)).arg(code);
+}
+
+/// WinHTTP 会话：一次测速内复用连接，TLS 走系统 Schannel。
+class Session
+{
+public:
+    Session()
+    {
+        m_handle = WinHttpOpen(kUserAgent, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
+                               WINHTTP_NO_PROXY_BYPASS, 0);
+        if (m_handle == nullptr) {
+            // Win7 语义的回退（AUTOMATIC_PROXY 不可用时仍能工作）
+            m_handle = WinHttpOpen(kUserAgent, WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME,
+                                   WINHTTP_NO_PROXY_BYPASS, 0);
+        }
+        if (m_handle != nullptr) {
+            WinHttpSetTimeouts(m_handle, 5000, 5000, 8000, 8000);
+        }
+    }
+
+    ~Session()
+    {
+        if (m_handle != nullptr) {
+            WinHttpCloseHandle(m_handle);
+        }
+    }
+
+    Session(const Session &) = delete;
+    Session &operator=(const Session &) = delete;
+
+    HINTERNET handle() const { return m_handle; }
+
+private:
+    HINTERNET m_handle = nullptr;
+};
+
+/// 单个请求：连接 + 请求句柄的 RAII 包装。
+class HttpRequest
+{
+public:
+    HttpRequest(HINTERNET session, const Target &target, const wchar_t *method)
+        : m_connect(WinHttpConnect(session, target.host.c_str(), target.port, 0))
+    {
+        if (m_connect == nullptr) {
+            return;
+        }
+        m_request = WinHttpOpenRequest(m_connect, method, target.path.c_str(), nullptr, WINHTTP_NO_REFERER,
+                                       WINHTTP_DEFAULT_ACCEPT_TYPES,
+                                       target.secure ? WINHTTP_FLAG_SECURE : 0);
+        if (m_request == nullptr) {
+            return;
+        }
+
+        DWORD policy = WINHTTP_OPTION_REDIRECT_POLICY_ALWAYS;
+        WinHttpSetOption(m_request, WINHTTP_OPTION_REDIRECT_POLICY, &policy, sizeof(policy));
+    }
+
+    ~HttpRequest()
+    {
+        if (m_request != nullptr) {
+            WinHttpCloseHandle(m_request);
+        }
+        if (m_connect != nullptr) {
+            WinHttpCloseHandle(m_connect);
+        }
+    }
+
+    HttpRequest(const HttpRequest &) = delete;
+    HttpRequest &operator=(const HttpRequest &) = delete;
+
+    bool isValid() const { return m_request != nullptr; }
+
+    /// totalLength >= 0 时按该长度发 body（随后用 write() 逐块写入）。
+    bool send(qint64 totalLength = 0, const wchar_t *headers = nullptr)
+    {
+        const DWORD headerLength = headers == nullptr ? 0 : static_cast<DWORD>(-1);
+        const DWORD total = totalLength <= 0 ? 0 : static_cast<DWORD>(totalLength);
+        return WinHttpSendRequest(m_request, headers == nullptr ? WINHTTP_NO_ADDITIONAL_HEADERS : headers,
+                                  headerLength, WINHTTP_NO_REQUEST_DATA, 0, total, 0)
+               != FALSE;
+    }
+
+    bool receiveResponse() { return WinHttpReceiveResponse(m_request, nullptr) != FALSE; }
+
+    DWORD statusCode() const
+    {
+        DWORD code = 0;
+        DWORD size = sizeof(code);
+        WinHttpQueryHeaders(m_request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+                            WINHTTP_HEADER_NAME_BY_INDEX, &code, &size, WINHTTP_NO_HEADER_INDEX);
+        return code;
+    }
+
+    HINTERNET handle() const { return m_request; }
+
+private:
+    HINTERNET m_connect = nullptr;
+    HINTERNET m_request = nullptr;
+};
+
+/// 读一块响应体；返回 false 表示数据流结束或读取失败。
+bool readChunk(HINTERNET request, std::vector<char> *buffer, DWORD *read)
+{
+    DWORD available = 0;
+    if (WinHttpQueryDataAvailable(request, &available) == FALSE || available == 0) {
+        return false;
+    }
+
+    const DWORD todo = std::min<DWORD>(available, static_cast<DWORD>(kChunkBytes));
+    buffer->resize(static_cast<std::size_t>(todo));
+    if (WinHttpReadData(request, buffer->data(), todo, read) == FALSE) {
+        return false;
+    }
+    return *read > 0;
+}
+
+bool isCancelRequested(const CancelFn &isCancelled)
+{
+    return isCancelled != nullptr && isCancelled();
+}
+
+void publish(const ProgressFn &onProgress, core::SpeedTestPhase phase, double bytesPerSec,
+             double fraction)
+{
+    if (onProgress == nullptr) {
+        return;
+    }
+    core::SpeedTestProgress progress;
+    progress.phase = phase;
+    progress.bytesPerSec = bytesPerSec;
+    progress.fraction = std::clamp(fraction, 0.0, 1.0);
+    onProgress(progress);
+}
+
+/// 延迟：同一文件连续取 kLatencySamples 次，取最小值（连接复用后接近真实 RTT）。
+core::Metric<double> measureLatency(HINTERNET session, const Target &target, const CancelFn &isCancelled,
+                                    bool *cancelled)
+{
+    std::vector<double> samples;
+    samples.reserve(kLatencySamples);
+
+    for (int i = 0; i < kLatencySamples; ++i) {
+        if (isCancelRequested(isCancelled)) {
+            *cancelled = true;
+            break;
+        }
+
+        HttpRequest request(session, target, L"GET");
+        if (!request.isValid()) {
+            return core::Metric<double>::unavailable(QStringLiteral("无法建立连接"));
+        }
+
+        QElapsedTimer timer;
+        timer.start();
+        if (!request.send()) {
+            return core::Metric<double>::unavailable(errorText("延迟探测发送失败", GetLastError()));
+        }
+        if (!request.receiveResponse()) {
+            return core::Metric<double>::unavailable(errorText("延迟探测无响应", GetLastError()));
+        }
+
+        const DWORD status = request.statusCode();
+        if (status < 200 || status >= 400) {
+            return core::Metric<double>::unavailable(
+                QStringLiteral("测速服务器返回 HTTP %1").arg(status));
+        }
+        samples.push_back(static_cast<double>(timer.nsecsElapsed()) / 1e6);
+    }
+
+    if (*cancelled) {
+        return core::Metric<double>::unavailable(QStringLiteral("已取消"));
+    }
+    if (samples.empty()) {
+        return core::Metric<double>::unavailable(QStringLiteral("测速服务器无响应"));
+    }
+
+    return core::Metric<double>::available(*std::min_element(samples.begin(), samples.end()));
+}
+
+/// 下行：限时读取大文件，慢启动后取稳态速率。
+core::Metric<double> measureDownload(HINTERNET session, const Target &target, const CancelFn &isCancelled,
+                                     bool *cancelled, const ProgressFn &onProgress)
+{
+    HttpRequest request(session, target, L"GET");
+    if (!request.isValid()) {
+        return core::Metric<double>::unavailable(QStringLiteral("无法建立连接"));
+    }
+    if (!request.send()) {
+        return core::Metric<double>::unavailable(errorText("下载请求发送失败", GetLastError()));
+    }
+    if (!request.receiveResponse()) {
+        return core::Metric<double>::unavailable(errorText("下载无响应", GetLastError()));
+    }
+
+    const DWORD status = request.statusCode();
+    if (status != 0 && status != 200) {
+        return core::Metric<double>::unavailable(QStringLiteral("测速服务器返回 HTTP %1").arg(status));
+    }
+
+    core::ThroughputMeter meter;
+    QElapsedTimer clock;
+    clock.start();
+
+    qint64 total = 0;
+    qint64 lastReportMs = -kProgressIntervalMs;
+    std::vector<char> buffer;
+    DWORD read = 0;
+
+    while (true) {
+        if (isCancelRequested(isCancelled)) {
+            *cancelled = true;
+            break;
+        }
+
+        const qint64 elapsed = clock.elapsed();
+        if (elapsed >= kPhaseBudgetMs || total >= kDownloadCapBytes) {
+            break;
+        }
+        if (!readChunk(request.handle(), &buffer, &read)) {
+            break;   // 文件读完或连接中断
+        }
+
+        total += static_cast<qint64>(read);
+        meter.observe(elapsed, total);
+
+        if (elapsed - lastReportMs >= kProgressIntervalMs) {
+            lastReportMs = elapsed;
+            publish(onProgress, core::SpeedTestPhase::Download, meter.bytesPerSecond(),
+                    static_cast<double>(elapsed) / static_cast<double>(kPhaseBudgetMs));
+        }
+    }
+
+    if (*cancelled) {
+        return core::Metric<double>::unavailable(QStringLiteral("已取消"));
+    }
+    if (total <= 0) {
+        return core::Metric<double>::unavailable(QStringLiteral("未收到数据"));
+    }
+
+    return core::Metric<double>::available(meter.bytesPerSecond() * 8.0 / 1e6);
+}
+
+/// 上行：向 Cloudflare POST 固定大小的随机数据，必须收到服务端应答才算完成，
+/// 速率用端到端耗时计算（只数客户端写入会被发送缓冲抬高）。
+core::Metric<double> measureUpload(HINTERNET session, const Target &target, const CancelFn &isCancelled,
+                                   bool *cancelled, const ProgressFn &onProgress)
+{
+    HttpRequest request(session, target, L"POST");
+    if (!request.isValid()) {
+        return core::Metric<double>::unavailable(QStringLiteral("无法建立连接"));
+    }
+    if (!request.send(kUploadBytes, L"Content-Type: application/octet-stream")) {
+        return core::Metric<double>::unavailable(errorText("上传请求发送失败", GetLastError()));
+    }
+
+    std::vector<char> chunk(static_cast<std::size_t>(kChunkBytes));
+    QRandomGenerator::global()->fillRange(reinterpret_cast<quint32 *>(chunk.data()),
+                                          static_cast<qsizetype>(chunk.size() / sizeof(quint32)));
+
+    QElapsedTimer clock;
+    clock.start();
+
+    qint64 sent = 0;
+    qint64 lastReportMs = -kProgressIntervalMs;
+    while (sent < kUploadBytes) {
+        if (isCancelRequested(isCancelled)) {
+            *cancelled = true;
+            return core::Metric<double>::unavailable(QStringLiteral("已取消"));
+        }
+        if (clock.elapsed() >= kUploadDeadlineMs) {
+            return core::Metric<double>::unavailable(QStringLiteral("上传超时（30 秒未完成）"));
+        }
+
+        const DWORD todo =
+            static_cast<DWORD>(std::min<qint64>(kChunkBytes, kUploadBytes - sent));
+        DWORD written = 0;
+        if (WinHttpWriteData(request.handle(), chunk.data(), todo, &written) == FALSE) {
+            return core::Metric<double>::unavailable(
+                errorText("上传中断", GetLastError()));
+        }
+        sent += static_cast<qint64>(written);
+
+        const qint64 elapsed = clock.elapsed();
+        if (elapsed - lastReportMs >= kProgressIntervalMs) {
+            lastReportMs = elapsed;
+            publish(onProgress, core::SpeedTestPhase::Upload,
+                    static_cast<double>(sent) * 1000.0 / static_cast<double>(std::max<qint64>(1, elapsed)),
+                    static_cast<double>(sent) / static_cast<double>(kUploadBytes));
+        }
+    }
+
+    // 服务端确认收到全部数据（此时端到端吞吐才是真实的）
+    if (!request.receiveResponse()) {
+        return core::Metric<double>::unavailable(errorText("上传未收到应答", GetLastError()));
+    }
+    const DWORD status = request.statusCode();
+    if (status < 200 || status >= 300) {
+        return core::Metric<double>::unavailable(QStringLiteral("上传端点返回 HTTP %1").arg(status));
+    }
+
+    const qint64 totalMs = std::max<qint64>(1, clock.elapsed());
+    return core::Metric<double>::available(
+        static_cast<double>(kUploadBytes) * 8000.0 / static_cast<double>(totalMs) / 1e6);
+}
+
+QString firstDetail(const core::SpeedTestReport &report)
+{
+    if (!report.latencyMs.detail.isEmpty()) {
+        return report.latencyMs.detail;
+    }
+    if (!report.downloadMbps.detail.isEmpty()) {
+        return report.downloadMbps.detail;
+    }
+    return report.uploadMbps.detail;
+}
+
+} // namespace
+
+core::SpeedTestReport SpeedTestRunner::run(
+    const std::function<void(const core::SpeedTestProgress &)> &onProgress,
+    const std::function<bool()> &isCancelled)
+{
+    core::SpeedTestReport report;
+
+    Target latencyTarget;
+    Target downloadTarget;
+    Target uploadTarget;
+    if (!parseTarget(kLatencyUrl, &latencyTarget) || !parseTarget(kDownloadUrl, &downloadTarget)
+        || !parseTarget(kUploadUrl, &uploadTarget)) {
+        report.error = QStringLiteral("测速端点配置无效");
+        return report;
+    }
+    report.latencyHost = latencyTarget.display;
+    report.uploadHost = uploadTarget.display;
+
+    Session session;
+    if (session.handle() == nullptr) {
+        report.error = QStringLiteral("无法初始化 WinHTTP");
+        return report;
+    }
+
+    bool cancelled = false;
+    publish(onProgress, core::SpeedTestPhase::Latency, 0.0, 0.0);
+    report.latencyMs = measureLatency(session.handle(), latencyTarget, isCancelled, &cancelled);
+
+    if (!cancelled) {
+        publish(onProgress, core::SpeedTestPhase::Download, 0.0, 0.0);
+        report.downloadMbps =
+            measureDownload(session.handle(), downloadTarget, isCancelled, &cancelled, onProgress);
+    }
+
+    if (!cancelled) {
+        publish(onProgress, core::SpeedTestPhase::Upload, 0.0, 0.0);
+        report.uploadMbps = measureUpload(session.handle(), uploadTarget, isCancelled, &cancelled, onProgress);
+    }
+
+    report.isCancelled = cancelled;
+    if (!cancelled) {
+        report.error = firstDetail(report);
+    }
+    publish(onProgress, core::SpeedTestPhase::Finished, 0.0, 1.0);
+    return report;
+}
+
+} // namespace pulse::platform

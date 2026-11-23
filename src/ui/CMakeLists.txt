@@ -21,6 +21,8 @@ add_library(pulse_ui STATIC
     pages/PowerPage.cpp
     pages/SettingsPage.h
     pages/SettingsPage.cpp
+    speedtest/SpeedTestDialog.h
+    speedtest/SpeedTestDialog.cpp
     widgets/BarMeter.h
     widgets/BarMeter.cpp
     widgets/MetricTile.h

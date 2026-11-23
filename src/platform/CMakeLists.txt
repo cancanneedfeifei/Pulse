@@ -27,6 +27,8 @@ add_library(pulse_platform STATIC
     win/BatteryParsing.cpp
     win/PowerProvider.h
     win/PowerProvider.cpp
+    win/SpeedTestRunner.h
+    win/SpeedTestRunner.cpp
 )
 
 target_include_directories(pulse_platform PUBLIC ${PROJECT_SOURCE_DIR}/src)
@@ -42,4 +44,5 @@ target_link_libraries(pulse_platform
         iphlpapi
         setupapi
         dxgi
+        winhttp
 )

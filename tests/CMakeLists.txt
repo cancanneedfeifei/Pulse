@@ -57,6 +57,7 @@ target_sources(tst_monitor_service PRIVATE
     ${PROJECT_SOURCE_DIR}/src/app/MonitorService.cpp
     ${PROJECT_SOURCE_DIR}/src/app/SamplerWorker.cpp
 )
+pulse_add_test(tst_speedtest)
 
 
 

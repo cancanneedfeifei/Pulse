@@ -1,0 +1,41 @@
+#pragma once
+
+#include <QMetaType>
+#include <QString>
+
+#include "core/model/DataStatus.h"
+
+namespace pulse::core {
+
+/// 测速阶段（同时决定 UI 的进度文案）。
+enum class SpeedTestPhase {
+    Idle,
+    Latency,
+    Download,
+    Upload,
+    Finished,
+};
+
+/// 工作线程 → UI 的实时进度（不可变值类型）。
+struct SpeedTestProgress {
+    SpeedTestPhase phase = SpeedTestPhase::Idle;
+    double bytesPerSec = 0.0;   ///< 当前阶段速率（B/s）；延迟阶段为 0
+    double fraction = 0.0;      ///< 当前阶段进度 [0,1]
+};
+
+/// 一次测速的结果。不可用的指标保持 Unavailable + 原因，UI 一律显示 N/A。
+struct SpeedTestReport {
+    Metric<double> latencyMs;
+    Metric<double> downloadMbps;
+    Metric<double> uploadMbps;
+
+    QString latencyHost;   ///< 延迟/下行服务器（展示用主机名）
+    QString uploadHost;    ///< 上行服务器
+    QString error;         ///< 失败原因；空表示正常结束
+    bool isCancelled = false;
+};
+
+} // namespace pulse::core
+
+Q_DECLARE_METATYPE(pulse::core::SpeedTestProgress)
+Q_DECLARE_METATYPE(pulse::core::SpeedTestReport)

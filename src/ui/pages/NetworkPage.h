@@ -2,12 +2,19 @@
 
 #include "ui/pages/Page.h"
 
+class QPushButton;
+
+namespace pulse::core {
+class SpeedTestController;
+}
+
 namespace pulse::ui {
 
 class KeyValueTable;
 class LineChart;
 class MetricTile;
 class HardwareHero;
+class SpeedTestDialog;
 
 class NetworkPage : public Page
 {
@@ -21,7 +28,12 @@ public:
     void applyHistory(const core::HistorySnapshot &history) override;
     void setChartRangeSeconds(int seconds) override;
 
+    /// 由装配点注入（main.cpp）；为空时入口按钮禁用。
+    void setSpeedTestController(core::SpeedTestController *controller);
+
 private:
+    void openSpeedTest();
+
     MetricTile *m_a = nullptr;
     MetricTile *m_b = nullptr;
     MetricTile *m_c = nullptr;
@@ -33,6 +45,10 @@ private:
     void renderChart();
     KeyValueTable *m_table = nullptr;
     HardwareHero *m_hero = nullptr;
+
+    QPushButton *m_speedTestButton = nullptr;
+    SpeedTestDialog *m_speedTestDialog = nullptr;
+    core::SpeedTestController *m_speedTest = nullptr;
 };
 
 } // namespace pulse::ui

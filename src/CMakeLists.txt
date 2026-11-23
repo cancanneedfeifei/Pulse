@@ -12,6 +12,8 @@ qt_add_executable(pulse
     app/SamplerWorker.cpp
     app/MonitorService.h
     app/MonitorService.cpp
+    app/SpeedTestService.h
+    app/SpeedTestService.cpp
 )
 
 target_include_directories(pulse PRIVATE ${PROJECT_SOURCE_DIR}/src)

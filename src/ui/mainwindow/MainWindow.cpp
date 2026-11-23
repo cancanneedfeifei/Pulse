@@ -193,6 +193,13 @@ void MainWindow::setTaskbarMonitorVisible(bool visible)
     m_taskbarMonitor->setActive(visible);
 }
 
+void MainWindow::setSpeedTestController(core::SpeedTestController *controller)
+{
+    if (m_networkPage != nullptr) {
+        m_networkPage->setSpeedTestController(controller);
+    }
+}
+
 void MainWindow::setHistory(const core::HistorySnapshot &history)
 {
     if (m_overview != nullptr) {

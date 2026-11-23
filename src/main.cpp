@@ -8,6 +8,7 @@
 #include <QStandardPaths>
 
 #include "app/MonitorService.h"
+#include "app/SpeedTestService.h"
 #include "core/alerts/TemperatureAlert.h"
 #include "core/settings/AppSettings.h"
 #include "core/store/SnapshotStore.h"
@@ -18,6 +19,7 @@
 #include "platform/win/PowerProvider.h"
 #include "platform/win/StorageProvider.h"
 #include "platform/win/MemoryProvider.h"
+#include "platform/win/SpeedTestRunner.h"
 #include "ui/mainwindow/MainWindow.h"
 #include "ui/pages/SettingsPage.h"
 #include "ui/tray/TrayController.h"
@@ -50,6 +52,11 @@ int main(int argc, char *argv[])
 
     pulse::ui::MainWindow window;
     pulse::ui::TrayController trayController(&window);
+
+    // 网络测速：接口在 core，WinHTTP 实现在 platform，线程与信号桥接在 app
+    auto *speedTest =
+        new pulse::app::SpeedTestService(std::make_unique<pulse::platform::SpeedTestRunner>(), &app);
+    window.setSpeedTestController(speedTest);
 
     auto *store = new pulse::core::SnapshotStore(pulse::core::SnapshotStore::kDefaultCapacity, &app);
     // 厂商后端是可选的：没有 NVIDIA 驱动时 initialize() 失败，GPU 通用能力照常

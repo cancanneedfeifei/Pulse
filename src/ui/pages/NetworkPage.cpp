@@ -1,12 +1,15 @@
 #include "ui/pages/NetworkPage.h"
 
 #include <QHBoxLayout>
+#include <QPushButton>
 #include <QVBoxLayout>
 
 #include <algorithm>
 
 #include "core/format/UnitFormat.h"
 #include "core/model/SystemSnapshot.h"
+#include "core/speedtest/SpeedTestController.h"
+#include "ui/speedtest/SpeedTestDialog.h"
 #include "ui/widgets/KeyValueTable.h"
 #include "ui/widgets/LineChart.h"
 #include "ui/widgets/MetricTile.h"
@@ -43,7 +46,14 @@ NetworkPage::NetworkPage(QWidget *parent)
     outer->setContentsMargins(0, 0, 0, 0);
     outer->setSpacing(16);
 
-    outer->addWidget(new PageHeader(QStringLiteral("网络"), this));
+    auto *header = new PageHeader(QStringLiteral("网络"), this);
+    m_speedTestButton = new QPushButton(QStringLiteral("网络测速"), this);
+    m_speedTestButton->setObjectName(QStringLiteral("speedTestButton"));
+    m_speedTestButton->setCursor(Qt::PointingHandCursor);
+    m_speedTestButton->setEnabled(false);   // 等装配点注入测速控制器
+    connect(m_speedTestButton, &QPushButton::clicked, this, &NetworkPage::openSpeedTest);
+    header->setTrailing(m_speedTestButton);
+    outer->addWidget(header);
 
     m_hero = new HardwareHero(HardwareKind::Network, this);
     outer->addWidget(m_hero);
@@ -200,4 +210,26 @@ void NetworkPage::setChartRangeSeconds(int seconds)
     }
     renderChart();
 }
+
+void NetworkPage::setSpeedTestController(core::SpeedTestController *controller)
+{
+    m_speedTest = controller;
+    if (m_speedTestButton != nullptr) {
+        m_speedTestButton->setEnabled(controller != nullptr);
+    }
+}
+
+void NetworkPage::openSpeedTest()
+{
+    if (m_speedTest == nullptr) {
+        return;
+    }
+    if (m_speedTestDialog == nullptr) {
+        m_speedTestDialog = new SpeedTestDialog(m_speedTest, this);
+    }
+    m_speedTestDialog->show();
+    m_speedTestDialog->raise();
+    m_speedTestDialog->activateWindow();
+}
+
 } // namespace pulse::ui

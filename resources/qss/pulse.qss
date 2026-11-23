@@ -339,3 +339,44 @@ QListWidget#settingsNav::item:selected {
     font-size: 12px;
 }
 #resetSettingsButton:hover { border-color: @primary; color: @primary; }
+/* ---- 网络测速 ---- */
+#speedTestButton {
+    background: @secondarySurface;
+    color: @text;
+    border: 1px solid @border;
+    border-radius: 6px;
+    padding: 6px 14px;
+    font-size: 12px;
+}
+#speedTestButton:hover { border-color: @primary; color: @primary; }
+#speedTestButton:disabled { color: @secondaryText; border-color: @border; }
+
+#speedTestDialog { background: @surface; }
+#speedTestTitle { color: @text; font-size: 18px; font-weight: 650; background: transparent; }
+#speedTestSubtitle { color: @secondaryText; font-size: 11px; background: transparent; }
+#speedTestStatus { color: @text; font-size: 12px; background: transparent; }
+#speedTestServer { color: @secondaryText; font-size: 11px; background: transparent; }
+#speedTestActionButton {
+    background: @primary;
+    color: @background;
+    border: 1px solid @primary;
+    border-radius: 6px;
+    padding: 7px 18px;
+    font-size: 12px;
+    font-weight: 650;
+}
+#speedTestActionButton:hover { border-color: @text; }
+#speedTestActionButton:disabled {
+    background: @secondarySurface;
+    color: @secondaryText;
+    border-color: @border;
+}
+#speedTestCloseButton {
+    background: @secondarySurface;
+    color: @text;
+    border: 1px solid @border;
+    border-radius: 6px;
+    padding: 7px 16px;
+    font-size: 12px;
+}
+#speedTestCloseButton:hover { border-color: @primary; color: @primary; }

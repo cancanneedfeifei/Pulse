@@ -13,6 +13,11 @@ add_library(pulse_core STATIC
     settings/AppSettings.cpp
     alerts/TemperatureAlert.h
     alerts/TemperatureAlert.cpp
+    speedtest/SpeedTestTypes.h
+    speedtest/ThroughputMeter.h
+    speedtest/ThroughputMeter.cpp
+    speedtest/ISpeedTestRunner.h
+    speedtest/SpeedTestController.h
 )
 
 target_include_directories(pulse_core PUBLIC ${PROJECT_SOURCE_DIR}/src)

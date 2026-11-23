@@ -12,6 +12,10 @@
 
 class QStackedWidget;
 
+namespace pulse::core {
+class SpeedTestController;
+}
+
 namespace pulse::ui {
 class Page;
 class SettingsPage;
@@ -49,6 +53,9 @@ public:
 
     /// 任务栏监控条显隐（托盘菜单控制）
     void setTaskbarMonitorVisible(bool visible);
+
+    /// 网络测速控制器（由装配点注入；为空时网络页入口按钮禁用）。
+    void setSpeedTestController(core::SpeedTestController *controller);
 
     /// 应用全局设置（任务栏显示项、关闭行为、图表范围）。
     void applyAppSettings(const core::AppSettings &settings);

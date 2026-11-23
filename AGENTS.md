@@ -360,6 +360,7 @@ CMake 目标：`pulse_core`、`pulse_platform`、`pulse_hardware`、`pulse_ui`�
 | `docs/PLAN_5.md` | Phase 5（Power）调研、数据源与降级策略 | 5 规划与执行过程中 |
 | `docs/PLAN_SETTINGS.md` | 设置页与高温告警设计 | 设置/告警变化时 |
 | `docs/PLAN_TASKBAR.md` | 任务栏监控条设计与实现 | 任务栏功能变化时 |
+| `docs/PLAN_SPEEDTEST.md` | 网络测速（F4）端点选型、测量口径与验证 | 测速功能变化时 |
 | `docs/PLAN_F2.md` | NVIDIA 显存监控实施计划与结果 | F2 执行过程中 |
 | `docs/GPU_ARCHITECTURE_REVIEW.md` | GPU 多厂商统一采集架构审查与规划（NVIDIA/AMD/Intel、能力矩阵、Provider 优先级） | GPU 架构调整前 |
 

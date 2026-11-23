@@ -734,3 +734,29 @@ SamplerWorker（采样线程，1 Hz）
   应用采样间隔、同步任务栏显示项与告警配置。
 - `core::TemperatureAlert` 是纯逻辑：输入快照 + 当前时间，输出「是否提醒」，冷却用时间戳判定，
   因此可离线单测；提醒动作由 `TrayController::showAlert` 执行气泡。
+---
+
+## 附录 H：网络测速（F4）
+
+用户主动触发的一次性网络吞吐测量，**不进入采样链路**（不是 provider，也不产生 `SystemSnapshot`）。
+
+```
+SpeedTestDialog（ui，只依赖 core 接口）
+   └─ core::SpeedTestController::start()
+        └─ app::SpeedTestService（装配点创建，自己建 QThread）
+             └─ app::SpeedTestWorker::run()（工作线程）
+                  └─ core::ISpeedTestRunner::run()：实现在 platform
+                       └─ platform::SpeedTestRunner（WinHTTP 阻塞调用）
+        ← progress / finished 经 QueuedConnection 回 UI
+```
+
+| 项 | 约定 |
+|---|---|
+| 依赖方向 | `ui → core`，`app → platform → core`；UI 不接触 WinHTTP、不建线程 |
+| 线程 | 测速期间 1 个临时工作线程，结束即 `quit() + wait()` 回收；不常驻 |
+| 取消 | `QAtomicInt` 标志，工作线程在每块读写之间检查；取消后未完成阶段为 `Unavailable("已取消")` |
+| 端点 | 延迟/下行：国内 CDN（npmmirror）；上行：Cloudflare `__up`，UI 必须标注「国际线路，仅供参考」 |
+| 口径 | 延迟取 5 次最小值；下行限时 8 s、跳过 1.2 s 慢启动后算稳态；上行必须收到 2xx 应答才计时 |
+| 失败 | 指标 `Unavailable` + 原因 → UI 显示 `N/A`；不填 0、不用上次值 |
+
+端点与实测依据见 [PLAN_SPEEDTEST.md](PLAN_SPEEDTEST.md)。
