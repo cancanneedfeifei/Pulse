@@ -705,6 +705,8 @@ SamplerWorker（采样线程，1 Hz）
 - `HistorySeries`：`timestampsMs` + `values`（`nullopt` 表示断线，不插值）。
 - 窗口按**真实时间戳**计算（`HistorySeries::window(now, ms)`），不假设固定采样间隔。
 - GPU 序列按 `gpuDeviceKey()`（VendorId:DeviceId:名称）过滤，与 GPU 页选择器同键。
+- 磁盘序列按 `DiskHistoryEntry::diskIndex`（`PhysicalDriveN` 的 N）逐盘提供，与存储页选择器同键；
+  存储页切换磁盘只重取内存中的历史，曲线随选中磁盘变化。
 - 页面不访问 `SnapshotStore`，只消费 `HistorySnapshot` 纯数据；切换范围/设备不触发硬件采集。
 ---
 

@@ -47,9 +47,12 @@ public:
     HistorySeries networkTxHistory() const;
     HistorySeries diskReadHistory() const;
     HistorySeries diskWriteHistory() const;
+    /// 单块物理磁盘（PhysicalDriveN 的 N）的读写历史。
+    HistorySeries diskReadHistory(int diskIndex) const;
+    HistorySeries diskWriteHistory(int diskIndex) const;
     HistorySeries gpuUsageHistory(const QString &deviceKey) const;
 
-    /// 一次性构建页面所需的全部历史（含每块 GPU 的条目）。
+    /// 一次性构建页面所需的全部历史（含每块 GPU / 物理磁盘的条目）。
     HistorySnapshot historySnapshot() const;
 
 signals:

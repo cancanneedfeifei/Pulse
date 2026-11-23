@@ -41,6 +41,7 @@ private slots:
     void gpuHistoryFiltersByDeviceKey();
     void historySnapshotExposesGpuEntries();
     void diskSeriesAggregateAllDisks();
+    void diskHistoryIsPerDisk();
     void networkSeriesAggregateAdapters();
 
 };
@@ -159,6 +160,50 @@ void TestHistory::diskSeriesAggregateAllDisks()
 
     QCOMPARE(*store.diskReadHistory().values.front(), 3072.0);
     QCOMPARE(*store.diskWriteHistory().values.front(), 768.0);
+}
+
+void TestHistory::diskHistoryIsPerDisk()
+{
+    pulse::core::SnapshotStore store(10);
+
+    pulse::core::PhysicalDiskInfo disk0;
+    disk0.index = 0;
+    disk0.readBytesPerSec = pulse::core::Metric<double>::available(1024.0);
+    disk0.writeBytesPerSec = pulse::core::Metric<double>::available(512.0);
+
+    pulse::core::PhysicalDiskInfo disk1;
+    disk1.index = 1;
+    disk1.readBytesPerSec = pulse::core::Metric<double>::available(2048.0);
+    disk1.writeBytesPerSec = pulse::core::Metric<double>::available(256.0);
+
+    auto first = makeSnapshot(1000, 5.0, 40.0);
+    first.physicalDisks = {disk0, disk1};
+    store.append(first);
+
+    pulse::core::PhysicalDiskInfo disk0Later;
+    disk0Later.index = 0;
+    disk0Later.readBytesPerSec = pulse::core::Metric<double>::available(4096.0);
+    disk0Later.writeBytesPerSec = pulse::core::Metric<double>::available(1024.0);
+    auto second = makeSnapshot(2000, 6.0, 41.0);
+    second.physicalDisks = {disk0Later};   // 1 号盘这一帧没采到
+    store.append(second);
+
+    const auto history = store.historySnapshot();
+    QCOMPARE(history.disks.size(), std::size_t(1));
+
+    const auto *entry = history.disk(0);
+    QVERIFY(entry != nullptr);
+    QCOMPARE(*entry->read.values.at(1), 4096.0);
+    QCOMPARE(*entry->write.values.at(1), 1024.0);
+
+    QVERIFY2(history.disk(1) == nullptr, "不再出现的磁盘不进入历史条目");
+
+    // 逐盘序列必须按盘取值，不能是全网关合计
+    QCOMPARE(*entry->read.values.at(0), 1024.0);
+    QCOMPARE(*store.diskReadHistory(0).values.at(0), 1024.0);
+    QCOMPARE(*store.diskReadHistory(1).values.at(0), 2048.0);
+    QVERIFY2(!store.diskReadHistory(1).values.at(1).has_value(),
+             "该帧缺盘的采样必须保持 nullopt，不能填 0");
 }
 
 void TestHistory::networkSeriesAggregateAdapters()

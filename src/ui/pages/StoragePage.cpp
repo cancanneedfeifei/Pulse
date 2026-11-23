@@ -2,8 +2,12 @@
 
 #include <algorithm>
 
+#include <QAbstractButton>
+#include <QButtonGroup>
 #include <QDateTime>
 #include <QHBoxLayout>
+#include <QPushButton>
+#include <QSignalBlocker>
 #include <QVBoxLayout>
 
 #include "core/model/SystemSnapshot.h"
@@ -48,6 +52,21 @@ QString healthText(core::HealthState state)
     return QStringLiteral("N/A");
 }
 
+QString storageDeviceType(core::MediaKind media, StorageVisualKind *visualKind)
+{
+    switch (media) {
+    case core::MediaKind::Ssd:
+        *visualKind = StorageVisualKind::Ssd;
+        return QStringLiteral("SSD 存储设备结构示意");
+    case core::MediaKind::Hdd:
+        *visualKind = StorageVisualKind::Hdd;
+        return QStringLiteral("机械硬盘结构示意");
+    case core::MediaKind::Unknown: break;
+    }
+    *visualKind = StorageVisualKind::Generic;
+    return QStringLiteral("存储设备结构示意");
+}
+
 core::Metric<double> asMegabytes(const core::Metric<double> &bytesPerSec)
 {
     if (!bytesPerSec.value.has_value()) {
@@ -56,6 +75,43 @@ core::Metric<double> asMegabytes(const core::Metric<double> &bytesPerSec)
     auto metric = core::Metric<double>::available(*bytesPerSec.value / kMb);
     metric.detail = bytesPerSec.detail;
     return metric;
+}
+
+QString rateText(const core::Metric<double> &bytesPerSec)
+{
+    if (!bytesPerSec.value.has_value()) {
+        return QStringLiteral("N/A");
+    }
+    return QStringLiteral("%1 MB/s").arg(QString::number(*bytesPerSec.value / kMb, 'f', 1));
+}
+
+QString temperatureText(const core::PhysicalDiskInfo &disk)
+{
+    if (!disk.temperatureC.value.has_value()) {
+        return QStringLiteral("N/A");
+    }
+    return QStringLiteral("%1 °C").arg(QString::number(*disk.temperatureC.value, 'f', 0));
+}
+
+bool volumeOnDisk(const core::VolumeInfo &volume, int diskIndex)
+{
+    return std::find(volume.diskIndices.begin(), volume.diskIndices.end(), diskIndex)
+           != volume.diskIndices.end();
+}
+
+QString volumeText(const core::VolumeInfo &volume)
+{
+    QString text = QStringLiteral("%1 可用 / 共 %2").arg(gb(volume.freeBytes), gb(volume.totalBytes));
+    if (volume.diskIndices.size() > 1) {
+        text += QStringLiteral(" · 跨 %1 块盘").arg(volume.diskIndices.size());
+    }
+    return text;
+}
+
+QString volumeLabel(const core::VolumeInfo &volume)
+{
+    return volume.label.isEmpty() ? QStringLiteral("卷 %1").arg(volume.mountPoint)
+                                  : QStringLiteral("卷 %1 · %2").arg(volume.mountPoint, volume.label);
 }
 
 } // namespace
@@ -70,6 +126,26 @@ StoragePage::StoragePage(QWidget *parent)
     outer->setSpacing(16);
 
     outer->addWidget(new PageHeader(QStringLiteral("存储"), this));
+
+    // 多磁盘选择器：单盘时隐藏（与 GPU 页一致）
+    m_selectorHost = new QWidget(this);
+    m_selectorHost->setObjectName(QStringLiteral("storageSelector"));
+    m_selectorLayout = new QHBoxLayout(m_selectorHost);
+    m_selectorLayout->setContentsMargins(0, 0, 0, 0);
+    m_selectorLayout->setSpacing(8);
+    m_selectorHost->setVisible(false);
+
+    m_selectorGroup = new QButtonGroup(this);
+    m_selectorGroup->setExclusive(true);
+    connect(m_selectorGroup, &QButtonGroup::idClicked, this, [this](int id) {
+        if (id < 0 || id >= m_selectorKeys.size()) {
+            return;
+        }
+        m_selectedKey = m_selectorKeys.at(id);
+        render();
+        renderChart();
+    });
+    outer->addWidget(m_selectorHost);
 
     m_hero = new HardwareHero(HardwareKind::Storage, this);
     outer->addWidget(m_hero);
@@ -94,12 +170,14 @@ StoragePage::StoragePage(QWidget *parent)
     });
     outer->addWidget(m_range);
 
+    auto *chartPanel = new SectionPanel(QStringLiteral("选中磁盘的读写历史"), this);
     m_chart = new LineChart(this);
     m_chart->setMode(ChartMode::Axis);
     m_chart->setRange(0.0, 500.0);
     m_chart->setMinimumHeight(160);
     m_chart->setUnitSuffix(QStringLiteral("MB/s"));
-    outer->addWidget(m_chart);
+    chartPanel->setContent(m_chart);
+    outer->addWidget(chartPanel);
 
     auto *panel = new SectionPanel(QStringLiteral("磁盘与卷"), this);
     m_table = new KeyValueTable(this);
@@ -108,83 +186,147 @@ StoragePage::StoragePage(QWidget *parent)
     outer->addStretch(1);
 }
 
+QString StoragePage::diskKey(const core::PhysicalDiskInfo &disk)
+{
+    // PhysicalDiskN 的 N 在一次系统运行内稳定；型号用于识别盘被替换。
+    return QStringLiteral("%1:%2").arg(disk.index).arg(disk.model);
+}
+
 void StoragePage::setSnapshot(const core::SystemSnapshot &snapshot)
 {
-    m_table->clear();
-    if (snapshot.physicalDisks.size() == 1) {
-        const auto &disk = snapshot.physicalDisks.front();
-        QString deviceType = QStringLiteral("存储设备结构示意");
-        auto visualKind = StorageVisualKind::Generic;
-        switch (disk.media) {
-        case core::MediaKind::Ssd:
-            deviceType = QStringLiteral("SSD 存储设备结构示意");
-            visualKind = StorageVisualKind::Ssd;
-            break;
-        case core::MediaKind::Hdd:
-            deviceType = QStringLiteral("机械硬盘结构示意");
-            visualKind = StorageVisualKind::Hdd;
-            break;
-        case core::MediaKind::Unknown:
-            break;
+    m_snapshot = snapshot;
+    rebuildSelector(m_snapshot.physicalDisks);
+    render();
+}
+
+void StoragePage::rebuildSelector(const std::vector<core::PhysicalDiskInfo> &disks)
+{
+    QStringList keys;
+    keys.reserve(static_cast<int>(disks.size()));
+    for (const auto &disk : disks) {
+        keys.append(diskKey(disk));
+    }
+
+    m_selectorHost->setVisible(disks.size() > 1);
+    if (keys == m_selectorKeys) {
+        return;   // 磁盘集合未变，无需重建按钮
+    }
+
+    const auto buttons = m_selectorGroup->buttons();
+    for (QAbstractButton *button : buttons) {
+        m_selectorGroup->removeButton(button);
+        delete button;
+    }
+    while (QLayoutItem *item = m_selectorLayout->takeAt(0)) {
+        delete item;
+    }
+
+    m_selectorKeys = keys;
+    for (int i = 0; i < static_cast<int>(disks.size()); ++i) {
+        const auto &disk = disks.at(static_cast<size_t>(i));
+        auto *button = new QPushButton(
+            disk.model.isEmpty() ? QStringLiteral("磁盘 %1").arg(disk.index)
+                                 : QStringLiteral("磁盘 %1 · %2").arg(disk.index).arg(disk.model),
+            m_selectorHost);
+        button->setObjectName(QStringLiteral("storageSelectorButton"));
+        button->setCheckable(true);
+        button->setCursor(Qt::PointingHandCursor);
+        m_selectorGroup->addButton(button, i);
+        m_selectorLayout->addWidget(button);
+    }
+    m_selectorLayout->addStretch(1);
+}
+
+const core::PhysicalDiskInfo *StoragePage::resolveSelected()
+{
+    const auto &disks = m_snapshot.physicalDisks;
+    if (disks.empty()) {
+        m_selectedKey.clear();
+        m_selectedDiskIndex = -1;
+        return nullptr;
+    }
+
+    if (!m_selectedKey.isEmpty()) {
+        for (const auto &disk : disks) {
+            if (diskKey(disk) == m_selectedKey) {
+                m_selectedDiskIndex = disk.index;
+                return &disk;
+            }
         }
-        m_hero->setSummary(disk.model.isEmpty() ? QStringLiteral("磁盘型号 N/A") : disk.model,
-                           QStringLiteral("%1 · %2")
-                               .arg(disk.busType.isEmpty() ? QStringLiteral("总线 N/A") : disk.busType,
-                                    deviceType));
-        m_hero->visual()->setStorageKind(visualKind);
-    } else {
-        const QString driveCount = snapshot.physicalDisks.empty()
-                                       ? QStringLiteral("未检测到物理磁盘")
-                                       : QStringLiteral("%1 块物理磁盘").arg(snapshot.physicalDisks.size());
-        m_hero->setSummary(driveCount, QStringLiteral("存储设备结构示意 · 明细按磁盘与卷列出"));
+    }
+
+    // 选中磁盘消失：回退第一块（采样按 PhysicalDiskN 升序）
+    m_selectedKey = diskKey(disks.front());
+    m_selectedDiskIndex = disks.front().index;
+    return &disks.front();
+}
+
+void StoragePage::render()
+{
+    const core::PhysicalDiskInfo *selected = resolveSelected();
+
+    // 同步选择器选中态（阻断信号，避免重入 render）
+    const auto buttons = m_selectorGroup->buttons();
+    for (QAbstractButton *button : buttons) {
+        const int id = m_selectorGroup->id(button);
+        if (id < 0 || id >= m_selectorKeys.size()) {
+            continue;
+        }
+        QSignalBlocker blocker(button);
+        button->setChecked(m_selectorKeys.at(id) == m_selectedKey);
+    }
+
+    m_table->clear();
+    m_table->addRow(QStringLiteral("磁盘数量"), QString::number(m_snapshot.physicalDisks.size()));
+
+    if (selected == nullptr) {
+        m_hero->setSummary(QStringLiteral("未检测到物理磁盘"), QStringLiteral("存储数据不可用"));
         m_hero->visual()->setStorageKind(StorageVisualKind::Generic);
-    }
-    m_hero->setActivity(core::Metric<double>::unavailable());
-    m_table->addRow(QStringLiteral("磁盘数量"), QString::number(snapshot.physicalDisks.size()));
-
-    for (const auto &disk : snapshot.physicalDisks) {
-        const QString temp = disk.temperatureC.value.has_value()
-                                 ? QStringLiteral("%1 °C").arg(QString::number(*disk.temperatureC.value, 'f', 0))
-                                 : QStringLiteral("温度 N/A");
-        const QString health = disk.health.state == core::HealthState::Unknown
-                                   ? QStringLiteral("健康度 N/A")
-                                   : healthText(disk.health.state);
-        m_table->addRow(QStringLiteral("磁盘 %1 · %2")
-                            .arg(disk.index)
-                            .arg(disk.model.isEmpty() ? QStringLiteral("未知") : disk.model),
-                        QStringLiteral("%1 · %2 · %3 · %4 · %5")
-                            .arg(disk.totalBytes > 0 ? gb(disk.totalBytes) : QStringLiteral("N/A"),
-                                 disk.busType.isEmpty() ? QStringLiteral("N/A") : disk.busType,
-                                 mediaText(disk.media), temp, health));
-    }
-
-    for (const auto &volume : snapshot.volumes) {
-        const QString spanned = volume.diskIndices.size() > 1
-                                    ? QStringLiteral(" · 跨 %1 块盘").arg(volume.diskIndices.size())
-                                    : QString();
-        m_table->addRow(QStringLiteral("卷 %1%2")
-                            .arg(volume.mountPoint,
-                                 volume.label.isEmpty() ? QString() : QStringLiteral(" · ") + volume.label),
-                        QStringLiteral("%1 可用 / 共 %2%3")
-                            .arg(gb(volume.freeBytes), gb(volume.totalBytes), spanned));
-    }
-
-    const core::PhysicalDiskInfo *primary =
-        snapshot.physicalDisks.empty() ? nullptr : &snapshot.physicalDisks.front();
-
-    if (primary != nullptr) {
-        m_a->setValue(primary->temperatureC, QStringLiteral("°C"), 0, primary->temperatureSampledAtMs);
-        m_b->setValue(asMegabytes(primary->readBytesPerSec), QStringLiteral("MB/s"), 1);
-        m_c->setValue(asMegabytes(primary->writeBytesPerSec), QStringLiteral("MB/s"), 1);
-        m_d->setText(primary->health.state == core::HealthState::Unknown
-                         ? QStringLiteral("N/A")
-                         : healthText(primary->health.state));
-    } else {
+        m_hero->setActivity(core::Metric<double>::unavailable());
         const core::Metric<double> missing = core::Metric<double>::unavailable(QStringLiteral("无磁盘"));
         m_a->setValue(missing, QString(), 0);
         m_b->setValue(missing, QString(), 0);
         m_c->setValue(missing, QString(), 0);
         m_d->setText(QStringLiteral("N/A"));
+        return;
+    }
+
+    StorageVisualKind visualKind = StorageVisualKind::Generic;
+    const QString deviceType = storageDeviceType(selected->media, &visualKind);
+    m_hero->setSummary(selected->model.isEmpty() ? QStringLiteral("磁盘型号 N/A") : selected->model,
+                       QStringLiteral("%1 · %2")
+                           .arg(selected->busType.isEmpty() ? QStringLiteral("总线 N/A") : selected->busType,
+                                deviceType));
+    m_hero->visual()->setStorageKind(visualKind);
+    m_hero->setActivity(core::Metric<double>::unavailable());
+
+    m_a->setValue(selected->temperatureC, QStringLiteral("°C"), 0, selected->temperatureSampledAtMs);
+    m_b->setValue(asMegabytes(selected->readBytesPerSec), QStringLiteral("MB/s"), 1);
+    m_c->setValue(asMegabytes(selected->writeBytesPerSec), QStringLiteral("MB/s"), 1);
+    m_d->setText(healthText(selected->health.state));
+
+    m_table->addRow(QStringLiteral("型号"),
+                    selected->model.isEmpty() ? QStringLiteral("N/A") : selected->model);
+    m_table->addRow(QStringLiteral("总线"),
+                    selected->busType.isEmpty() ? QStringLiteral("N/A") : selected->busType);
+    m_table->addRow(QStringLiteral("介质"), mediaText(selected->media));
+    m_table->addRow(QStringLiteral("容量"),
+                    selected->totalBytes > 0 ? gb(selected->totalBytes) : QStringLiteral("N/A"));
+    m_table->addRow(QStringLiteral("温度"), temperatureText(*selected));
+    m_table->addRow(QStringLiteral("健康度"), healthText(selected->health.state));
+    m_table->addRow(QStringLiteral("读取"), rateText(selected->readBytesPerSec));
+    m_table->addRow(QStringLiteral("写入"), rateText(selected->writeBytesPerSec));
+
+    int volumeCount = 0;
+    for (const auto &volume : m_snapshot.volumes) {
+        if (!volumeOnDisk(volume, selected->index)) {
+            continue;
+        }
+        m_table->addRow(volumeLabel(volume), volumeText(volume));
+        ++volumeCount;
+    }
+    if (volumeCount == 0) {
+        m_table->addRow(QStringLiteral("卷"), QStringLiteral("N/A（该磁盘上没有已挂载的卷）"));
     }
 }
 
@@ -196,17 +338,16 @@ void StoragePage::applyHistory(const core::HistorySnapshot &history)
 
 void StoragePage::renderChart()
 {
-    constexpr double kMb = 1024.0 * 1024.0;
-
-    if (m_history.diskRead.isEmpty()) {
+    const core::DiskHistoryEntry *entry = m_history.disk(m_selectedDiskIndex);
+    if (entry == nullptr || entry->read.isEmpty()) {
         m_chart->setTimeSpanSeconds(m_rangeSeconds);
         m_chart->setSeries({});
         return;
     }
 
-    const qint64 now = m_history.diskRead.timestampsMs.back();
-    const auto read = m_history.diskRead.window(now, static_cast<qint64>(m_rangeSeconds) * 1000);
-    const auto write = m_history.diskWrite.window(now, static_cast<qint64>(m_rangeSeconds) * 1000);
+    const qint64 now = entry->read.timestampsMs.back();
+    const auto read = entry->read.window(now, static_cast<qint64>(m_rangeSeconds) * 1000);
+    const auto write = entry->write.window(now, static_cast<qint64>(m_rangeSeconds) * 1000);
 
     std::vector<std::optional<double>> readMb(read.values.size());
     std::vector<std::optional<double>> writeMb(write.values.size());
@@ -230,7 +371,6 @@ void StoragePage::renderChart()
     m_chart->setRange(0.0, std::max(1.0, peak * 1.2));
     m_chart->setSeries({Series{theme::colors().cyan, readMb}, Series{theme::colors().purple, writeMb}});
 }
-
 
 void StoragePage::setChartRangeSeconds(int seconds)
 {

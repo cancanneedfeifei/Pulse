@@ -185,6 +185,30 @@ pulse::core::HistorySeries SnapshotStore::diskWriteHistory() const
     });
 }
 
+pulse::core::HistorySeries SnapshotStore::diskReadHistory(int diskIndex) const
+{
+    return buildSeries(m_history, [diskIndex](const pulse::core::SystemSnapshot &snapshot) {
+        for (const auto &disk : snapshot.physicalDisks) {
+            if (disk.index == diskIndex) {
+                return disk.readBytesPerSec.value;
+            }
+        }
+        return std::optional<double>();
+    });
+}
+
+pulse::core::HistorySeries SnapshotStore::diskWriteHistory(int diskIndex) const
+{
+    return buildSeries(m_history, [diskIndex](const pulse::core::SystemSnapshot &snapshot) {
+        for (const auto &disk : snapshot.physicalDisks) {
+            if (disk.index == diskIndex) {
+                return disk.writeBytesPerSec.value;
+            }
+        }
+        return std::optional<double>();
+    });
+}
+
 pulse::core::HistorySeries SnapshotStore::gpuUsageHistory(const QString &deviceKey) const
 {
     return buildSeries(m_history, [&deviceKey](const pulse::core::SystemSnapshot &snapshot) {
@@ -225,6 +249,26 @@ pulse::core::HistorySnapshot SnapshotStore::historySnapshot() const
         entry.deviceKey = key;
         entry.usage = gpuUsageHistory(key);
         out.gpus.push_back(std::move(entry));
+    }
+
+    // 磁盘集合同样以最新一帧为准；拔掉的盘其历史条目自然消失（曲线随之清空）
+    for (const auto &disk : m_history.back().physicalDisks) {
+        bool duplicated = false;
+        for (const auto &entry : out.disks) {
+            if (entry.diskIndex == disk.index) {
+                duplicated = true;
+                break;
+            }
+        }
+        if (duplicated) {
+            continue;
+        }
+
+        pulse::core::DiskHistoryEntry entry;
+        entry.diskIndex = disk.index;
+        entry.read = diskReadHistory(disk.index);
+        entry.write = diskWriteHistory(disk.index);
+        out.disks.push_back(std::move(entry));
     }
 
     return out;

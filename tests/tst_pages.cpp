@@ -1,5 +1,7 @@
-﻿#include <QtTest>
+#include <QtTest>
 
+#include <QCoreApplication>
+#include <QEvent>
 #include <QLabel>
 #include <QPushButton>
 
@@ -37,6 +39,11 @@ private slots:
     void gpuMemorySectionShowsRealValues();
     void gpuDetailTableShowsMemoryTemperatureRow();
     void cpuHistoryStoreToChartPipeline();
+    void storageSelectorAppearsForMultipleDisks();
+    void storageSelectorHiddenForSingleDisk();
+    void switchingDiskUpdatesMetricsAndVolumes();
+    void storageChartFollowsSelectedDisk();
+    void storageSelectionFallsBackWhenDiskDisappears();
 };
 
 void TestPages::pagesHaveExpectedObjectNames()
@@ -170,6 +177,111 @@ QString checkedButtonText(pulse::ui::GpuPage &page)
         }
     }
     return QString();
+}
+
+// ---- 存储页多盘选择 ----
+
+pulse::core::PhysicalDiskInfo makeDisk(int index, const QString &model, pulse::core::MediaKind media,
+                                       double temperatureC, double readMBs, double writeMBs)
+{
+    constexpr double mb = 1024.0 * 1024.0;
+
+    pulse::core::PhysicalDiskInfo disk;
+    disk.index = index;
+    disk.model = model;
+    disk.busType = QStringLiteral("SATA");
+    disk.media = media;
+    disk.totalBytes = 500ull * 1024ull * 1024ull * 1024ull;
+    disk.temperatureC = pulse::core::Metric<double>::available(temperatureC);
+    disk.readBytesPerSec = pulse::core::Metric<double>::available(readMBs * mb);
+    disk.writeBytesPerSec = pulse::core::Metric<double>::available(writeMBs * mb);
+    disk.health.state = pulse::core::HealthState::Good;
+    return disk;
+}
+
+pulse::core::VolumeInfo makeVolume(const QString &mountPoint, const QString &label,
+                                   std::vector<int> diskIndices)
+{
+    pulse::core::VolumeInfo volume;
+    volume.mountPoint = mountPoint;
+    volume.label = label;
+    volume.totalBytes = 500ull * 1024ull * 1024ull * 1024ull;
+    volume.freeBytes = 100ull * 1024ull * 1024ull * 1024ull;
+    volume.diskIndices = std::move(diskIndices);
+    return volume;
+}
+
+pulse::core::SystemSnapshot twoDiskSnapshot()
+{
+    pulse::core::SystemSnapshot snapshot;
+    snapshot.physicalDisks.push_back(
+        makeDisk(0, QStringLiteral("Samsung SSD 980"), pulse::core::MediaKind::Ssd, 40.0, 1.0, 0.5));
+    snapshot.physicalDisks.push_back(
+        makeDisk(1, QStringLiteral("WDC WD20EZBX"), pulse::core::MediaKind::Hdd, 35.0, 2.0, 1.0));
+    snapshot.volumes.push_back(makeVolume(QStringLiteral("C:\\"), QStringLiteral("系统"), {0}));
+    snapshot.volumes.push_back(makeVolume(QStringLiteral("D:\\"), QString(), {1}));
+    return snapshot;
+}
+
+QList<QPushButton *> storageSelectorButtons(pulse::ui::StoragePage &page)
+{
+    return page.findChildren<QPushButton *>(QStringLiteral("storageSelectorButton"));
+}
+
+QPushButton *storageButtonContaining(pulse::ui::StoragePage &page, const QString &textPart)
+{
+    const auto buttons = storageSelectorButtons(page);
+    for (auto *button : buttons) {
+        if (button->text().contains(textPart)) {
+            return button;
+        }
+    }
+    return nullptr;
+}
+
+QString storageTileText(pulse::ui::StoragePage &page, int index)
+{
+    const auto labels = page.findChildren<QLabel *>(QStringLiteral("metricTileValue"));
+    if (index < 0 || index >= labels.size()) {
+        return QString();
+    }
+    return labels.at(index)->text();
+}
+
+QString checkedStorageButtonText(pulse::ui::StoragePage &page)
+{
+    for (auto *button : storageSelectorButtons(page)) {
+        if (button->isChecked()) {
+            return button->text();
+        }
+    }
+    return QString();
+}
+
+bool hasLabelText(pulse::ui::StoragePage &page, const QString &text)
+{
+    for (const auto *label : page.findChildren<QLabel *>()) {
+        if (label->text() == text) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool hasLabelContaining(pulse::ui::StoragePage &page, const QString &textPart)
+{
+    for (const auto *label : page.findChildren<QLabel *>()) {
+        if (label->text().contains(textPart)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/// KeyValueTable::clear() 用 deleteLater 释放旧行；断言"旧行已消失"前必须先处理延迟删除。
+void flushDeferredDeletes()
+{
+    QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
 }
 
 } // namespace
@@ -413,6 +525,106 @@ void TestPages::cpuHistoryStoreToChartPipeline()
     QCOMPARE(series.size(), std::size_t(1));
     QCOMPARE(series.at(0).points.size(), std::size_t(5));
     QCOMPARE(*series.at(0).points.back(), 14.0);
+}
+
+void TestPages::storageSelectorAppearsForMultipleDisks()
+{
+    pulse::ui::StoragePage page;
+    page.setSnapshot(twoDiskSnapshot());
+
+    auto *selector = page.findChild<QWidget *>(QStringLiteral("storageSelector"));
+    QVERIFY(selector != nullptr);
+    QVERIFY2(!selector->isHidden(), "多盘时选择器必须可见");
+    QCOMPARE(storageSelectorButtons(page).size(), 2);
+}
+
+void TestPages::storageSelectorHiddenForSingleDisk()
+{
+    pulse::core::SystemSnapshot single;
+    single.physicalDisks.push_back(
+        makeDisk(0, QStringLiteral("Samsung SSD 980"), pulse::core::MediaKind::Ssd, 40.0, 1.0, 0.5));
+
+    pulse::ui::StoragePage page;
+    page.setSnapshot(single);
+
+    auto *selector = page.findChild<QWidget *>(QStringLiteral("storageSelector"));
+    QVERIFY(selector != nullptr);
+    QVERIFY2(selector->isHidden(), "单盘时选择器必须隐藏");
+    QCOMPARE(storageTileText(page, 0), QStringLiteral("40 °C"));
+}
+
+void TestPages::switchingDiskUpdatesMetricsAndVolumes()
+{
+    pulse::ui::StoragePage page;
+    page.setSnapshot(twoDiskSnapshot());
+    flushDeferredDeletes();
+
+    // 默认选中第一块盘（PhysicalDiskN 升序）
+    QVERIFY(checkedStorageButtonText(page).contains(QStringLiteral("Samsung")));
+    QCOMPARE(storageTileText(page, 0), QStringLiteral("40 °C"));
+    QVERIFY2(hasLabelContaining(page, QStringLiteral("卷 C:")), "应只列出选中盘上的卷");
+    QVERIFY2(!hasLabelContaining(page, QStringLiteral("卷 D:")), "不得列出其它盘的卷");
+
+    QPushButton *wdc = storageButtonContaining(page, QStringLiteral("WDC"));
+    QVERIFY(wdc != nullptr);
+    wdc->click();
+    flushDeferredDeletes();
+
+    QVERIFY(checkedStorageButtonText(page).contains(QStringLiteral("WDC")));
+    QCOMPARE(storageTileText(page, 0), QStringLiteral("35 °C"));
+    QCOMPARE(storageTileText(page, 1), QStringLiteral("2.0 MB/s"));
+    QCOMPARE(storageTileText(page, 3), QStringLiteral("良好"));
+    QVERIFY(hasLabelText(page, QStringLiteral("WDC WD20EZBX")));
+    QVERIFY(hasLabelContaining(page, QStringLiteral("卷 D:")));
+    QVERIFY(!hasLabelContaining(page, QStringLiteral("卷 C:")));
+}
+
+void TestPages::storageChartFollowsSelectedDisk()
+{
+    constexpr double mb = 1024.0 * 1024.0;
+
+    pulse::ui::StoragePage page;
+    page.setSnapshot(twoDiskSnapshot());
+
+    pulse::core::HistorySnapshot history;
+
+    pulse::core::DiskHistoryEntry first;
+    first.diskIndex = 0;
+    first.read.timestampsMs = {1000, 2000};
+    first.read.values = {1.0 * mb, 3.0 * mb};
+
+    pulse::core::DiskHistoryEntry second;
+    second.diskIndex = 1;
+    second.read.timestampsMs = {1000, 2000};
+    second.read.values = {5.0 * mb, 7.0 * mb};
+
+    history.disks = {first, second};
+    page.applyHistory(history);
+
+    const auto charts = page.findChildren<pulse::ui::LineChart *>();
+    QCOMPARE(charts.size(), 1);
+    QCOMPARE(charts.at(0)->series().size(), std::size_t(2));
+    QCOMPARE(*charts.at(0)->series().at(0).points.back(), 3.0);
+
+    storageButtonContaining(page, QStringLiteral("WDC"))->click();
+    QCOMPARE(*charts.at(0)->series().at(0).points.back(), 7.0);
+}
+
+void TestPages::storageSelectionFallsBackWhenDiskDisappears()
+{
+    pulse::ui::StoragePage page;
+    page.setSnapshot(twoDiskSnapshot());
+    storageButtonContaining(page, QStringLiteral("WDC"))->click();
+
+    // 选中的 1 号盘消失，只剩 0 号盘
+    pulse::core::SystemSnapshot onlyFirst = twoDiskSnapshot();
+    onlyFirst.physicalDisks.pop_back();
+    onlyFirst.volumes.pop_back();
+    page.setSnapshot(onlyFirst);
+
+    QCOMPARE(storageTileText(page, 0), QStringLiteral("40 °C"));
+    auto *selector = page.findChild<QWidget *>(QStringLiteral("storageSelector"));
+    QVERIFY(selector->isHidden());
 }
 
 QTEST_MAIN(TestPages)

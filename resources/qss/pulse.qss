@@ -234,9 +234,9 @@ QMessageBox QPushButton:pressed {
     font-family: "Cascadia Mono", "Consolas", monospace;
     font-size: 10px;
 }
-/* ---- GPU 多设备选择器 ---- */
-#gpuSelector { background: transparent; }
-#gpuSelectorButton {
+/* ---- 多设备选择器（GPU / 存储） ---- */
+#gpuSelector, #storageSelector { background: transparent; }
+#gpuSelectorButton, #storageSelectorButton {
     background: @secondarySurface;
     color: @secondaryText;
     border: 1px solid @border;
@@ -244,8 +244,8 @@ QMessageBox QPushButton:pressed {
     padding: 6px 14px;
     font-size: 12px;
 }
-#gpuSelectorButton:hover { color: @text; }
-#gpuSelectorButton:checked {
+#gpuSelectorButton:hover, #storageSelectorButton:hover { color: @text; }
+#gpuSelectorButton:checked, #storageSelectorButton:checked {
     background: @surface;
     color: @primary;
     border-color: @primary;
