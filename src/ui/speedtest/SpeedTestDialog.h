@@ -30,6 +30,7 @@ public:
     QString downloadText() const;
     QString uploadText() const;
     QString statusText() const;
+    QString liveText() const;
     QString actionText() const;
     bool isRunning() const { return m_running; }
 
@@ -49,6 +50,7 @@ private:
     MetricTile *m_upload = nullptr;
     BarMeter *m_progress = nullptr;
     QLabel *m_status = nullptr;
+    QLabel *m_live = nullptr;
     QLabel *m_server = nullptr;
     QPushButton *m_action = nullptr;
     bool m_running = false;

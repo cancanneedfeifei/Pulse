@@ -10,6 +10,7 @@ private slots:
     void formatsBytes();
     void formatsRates();
     void splitsRatesForWidgets();
+    void splitsMegabytesPerSecond();
     void splitsBytesForWidgets();
     void formatsFrequency();
     void formatsPercent();
@@ -69,6 +70,19 @@ void TestFormat::splitsRatesForWidgets()
     const auto mega = pulse::core::splitRate(5.0 * 1024.0 * 1024.0);
     QCOMPARE(mega.unit, QStringLiteral("MB/s"));
     QCOMPARE(mega.value, 5.0);
+}
+
+void TestFormat::splitsMegabytesPerSecond()
+{
+    // 测速结果固定用 MB/s，不自动升降单位
+    const auto small = pulse::core::splitMegabytesPerSecond(512.0 * 1024.0);
+    QCOMPARE(small.unit, QStringLiteral("MB/s"));
+    QCOMPARE(small.decimals, 2);
+    QCOMPARE(small.value, 0.5);
+
+    const auto fast = pulse::core::splitMegabytesPerSecond(12.5 * 1024.0 * 1024.0);
+    QCOMPARE(fast.unit, QStringLiteral("MB/s"));
+    QCOMPARE(fast.value, 12.5);
 }
 
 void TestFormat::splitsBytesForWidgets()

@@ -61,10 +61,15 @@ SpeedTestDialog (pulse_ui, 只依赖 core 接口)
 | 指标 | 口径 |
 |---|---|
 | 延迟 | 小文件连续 5 次 GET（连接复用），取**最小值**，单位 ms |
-| 下行 | 限时 8 s 或 240 MB（先到者）读取大文件；`ThroughputMeter` 跳过前 1.2 s 慢启动，用稳态增量算速率，单位 Mbps |
-| 上行 | POST 16 MB 随机（不可压缩）数据；**必须收到服务端 2xx 才算完成**，用端到端耗时算速率，单位 Mbps |
+| 下行 | 限时 8 s 或 240 MB（先到者）读取大文件；`ThroughputMeter` 跳过前 1.2 s 慢启动，用稳态增量算速率 |
+| 上行 | POST 16 MB 随机（不可压缩）数据；**必须收到服务端 2xx 才算完成**，用端到端耗时算速率 |
 
-> 上行最初按「客户端限时写入的字节数」计算，实测 45.2 Mbps，而 curl 同端点 32 MB 只有 27 Mbps——WinHTTP 发送缓冲把速率抬高了。改成端到端应答后回到 28.4 Mbps，与 curl 一致。
+- 速率基础单位是 **B/s**（`SpeedTestReport` 只存 B/s）；界面固定按 **MB/s**（1 MB = 1024 KB）显示，
+  换算只发生在 `core::format::splitMegabytesPerSecond()`，与网络页吞吐量的 KB/s、MB/s 口径一致。
+- 测速过程中另有一行**实时速率**（`#speedTestLive`，0.1 s 刷新）：下行阶段显示「实时下载 x.xx MB/s」，
+  上行阶段显示「实时上传 x.xx MB/s」，结束后清空（结果留在三个指标卡里）。
+
+> 上行最初按「客户端限时写入的字节数」计算，实测 45.2 Mbps，而 curl 同端点 32 MB 只有 27 Mbps——WinHTTP 发送缓冲把速率抬高了。改成端到端应答后回到 28.4 Mbps（≈3.4 MB/s），与 curl 一致。
 
 ---
 
@@ -79,10 +84,10 @@ SpeedTestDialog (pulse_ui, 只依赖 core 接口)
 ## 6. 验证记录
 
 - `cmake --build --preset mingw-debug` / `mingw-release`：0 warning。
-- `ctest --preset mingw-debug`：**24/24 通过**（新增 `tst_speedtest`：吞吐量稳态计算、窗口初态、开始/进度/结果/取消、网络页入口）。
-- 实机（Wi-Fi，Realtek 8821CE，100 Mbps 级线路）两次实测：
-  - 第 1 次（旧上行口径）：28 ms / 84.6 Mbps / 45.2 Mbps（上行偏高的 bug）
-  - 第 2 次（端到端口径）：30 ms / 107.6 Mbps / 28.4 Mbps ✔
+- `ctest --preset mingw-debug`：**24/24 通过**（`tst_speedtest`：吞吐量稳态计算、窗口初态、开始/进度/实时速率/结果/取消、网络页入口；`tst_format`：MB/s 固定口径）。
+- 实机（Wi-Fi，Realtek 8821CE，100 Mbps 级线路）实测：
+  - 单位改 MB/s、加实时下载速率后：**54 ms / 10.85 MB/s / 3.44 MB/s**（≈86.8 / 27.5 Mbps），
+    测速中实时行显示「实时下载 11.24 MB/s」，与网络页吞吐量卡的 11.2 MB/s 一致。
 
 ---
 

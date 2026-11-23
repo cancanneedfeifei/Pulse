@@ -24,10 +24,11 @@ struct SpeedTestProgress {
 };
 
 /// 一次测速的结果。不可用的指标保持 Unavailable + 原因，UI 一律显示 N/A。
+/// 速率统一用 B/s（基础单位），换算成 MB/s 只允许发生在 core::format 里。
 struct SpeedTestReport {
     Metric<double> latencyMs;
-    Metric<double> downloadMbps;
-    Metric<double> uploadMbps;
+    Metric<double> downloadBytesPerSec;
+    Metric<double> uploadBytesPerSec;
 
     QString latencyHost;   ///< 延迟/下行服务器（展示用主机名）
     QString uploadHost;    ///< 上行服务器

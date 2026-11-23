@@ -15,6 +15,9 @@ struct UnitValue {
 UnitValue splitBytes(quint64 bytes);
 UnitValue splitRate(double bytesPerSecond);
 
+/// 固定以 MB/s 表示（1 MB = 1024 KB），不自动升降单位；测速结果用这个口径。
+UnitValue splitMegabytesPerSecond(double bytesPerSecond);
+
 QString formatBytes(quint64 bytes, int decimals = 1);
 QString formatRate(double bytesPerSecond, int decimals = 1);
 QString formatMhz(double mhz);

@@ -6,12 +6,31 @@
 #include <QPushButton>
 #include <QVBoxLayout>
 
+#include "core/format/UnitFormat.h"
 #include "core/speedtest/SpeedTestController.h"
 #include "ui/widgets/BarMeter.h"
 #include "ui/widgets/MetricTile.h"
 
 namespace pulse::ui {
 namespace {
+
+/// 基础单位是 B/s；MB/s 只通过 core::format 换算（1 MB = 1024 KB）。
+core::Metric<double> asMegabytesPerSecond(const core::Metric<double> &bytesPerSec)
+{
+    if (!bytesPerSec.value.has_value()) {
+        return bytesPerSec;   // 保留 N/A 与原因
+    }
+    auto metric = core::Metric<double>::available(
+        core::splitMegabytesPerSecond(*bytesPerSec.value).value);
+    metric.detail = bytesPerSec.detail;
+    return metric;
+}
+
+QString rateText(double bytesPerSec)
+{
+    const core::UnitValue rate = core::splitMegabytesPerSecond(bytesPerSec);
+    return QStringLiteral("%1 %2").arg(QString::number(rate.value, 'f', rate.decimals), rate.unit);
+}
 
 QString phaseText(core::SpeedTestPhase phase)
 {
@@ -31,10 +50,10 @@ QString failureDetail(const core::SpeedTestReport &report)
     if (!report.latencyMs.detail.isEmpty()) {
         return report.latencyMs.detail;
     }
-    if (!report.downloadMbps.detail.isEmpty()) {
-        return report.downloadMbps.detail;
+    if (!report.downloadBytesPerSec.detail.isEmpty()) {
+        return report.downloadBytesPerSec.detail;
     }
-    return report.uploadMbps.detail;
+    return report.uploadBytesPerSec.detail;
 }
 
 } // namespace
@@ -74,6 +93,11 @@ SpeedTestDialog::SpeedTestDialog(core::SpeedTestController *controller, QWidget 
     tiles->addWidget(m_download);
     tiles->addWidget(m_upload);
     outer->addLayout(tiles);
+
+    // 测速过程中的实时速率（下行/上行阶段各自刷新）
+    m_live = new QLabel(QString(), this);
+    m_live->setObjectName(QStringLiteral("speedTestLive"));
+    outer->addWidget(m_live);
 
     m_progress = new BarMeter(this);
     m_progress->setObjectName(QStringLiteral("speedTestProgress"));
@@ -142,14 +166,23 @@ void SpeedTestDialog::resetResults()
 {
     const core::Metric<double> pending = core::Metric<double>::loading();
     m_latency->setValue(pending, QStringLiteral("ms"), 0);
-    m_download->setValue(pending, QStringLiteral("Mbps"), 1);
-    m_upload->setValue(pending, QStringLiteral("Mbps"), 1);
+    m_download->setValue(pending, QStringLiteral("MB/s"), 2);
+    m_upload->setValue(pending, QStringLiteral("MB/s"), 2);
+    m_live->clear();
 }
 
 void SpeedTestDialog::applyProgress(const core::SpeedTestProgress &progress)
 {
     m_status->setText(phaseText(progress.phase));
     m_progress->setValue(core::Metric<double>::available(progress.fraction));
+
+    if (progress.phase == core::SpeedTestPhase::Download) {
+        m_live->setText(QStringLiteral("实时下载 %1").arg(rateText(progress.bytesPerSec)));
+    } else if (progress.phase == core::SpeedTestPhase::Upload) {
+        m_live->setText(QStringLiteral("实时上传 %1").arg(rateText(progress.bytesPerSec)));
+    } else {
+        m_live->clear();
+    }
 }
 
 void SpeedTestDialog::applyReport(const core::SpeedTestReport &report)
@@ -158,8 +191,9 @@ void SpeedTestDialog::applyReport(const core::SpeedTestReport &report)
     m_progress->setValue(core::Metric<double>::available(report.isCancelled ? 0.0 : 1.0));
 
     m_latency->setValue(report.latencyMs, QStringLiteral("ms"), 0);
-    m_download->setValue(report.downloadMbps, QStringLiteral("Mbps"), 1);
-    m_upload->setValue(report.uploadMbps, QStringLiteral("Mbps"), 1);
+    m_download->setValue(asMegabytesPerSecond(report.downloadBytesPerSec), QStringLiteral("MB/s"), 2);
+    m_upload->setValue(asMegabytesPerSecond(report.uploadBytesPerSec), QStringLiteral("MB/s"), 2);
+    m_live->clear();
 
     if (!report.latencyHost.isEmpty() && !report.uploadHost.isEmpty()) {
         m_server->setText(QStringLiteral("延迟/下行：%1 · 上行：%2")
@@ -172,8 +206,8 @@ void SpeedTestDialog::applyReport(const core::SpeedTestReport &report)
     }
 
     const bool allUnavailable =
-        !report.latencyMs.value.has_value() && !report.downloadMbps.value.has_value()
-        && !report.uploadMbps.value.has_value();
+        !report.latencyMs.value.has_value() && !report.downloadBytesPerSec.value.has_value()
+        && !report.uploadBytesPerSec.value.has_value();
     if (allUnavailable) {
         const QString detail = failureDetail(report);
         m_status->setText(detail.isEmpty() ? QStringLiteral("测速失败")
@@ -182,8 +216,8 @@ void SpeedTestDialog::applyReport(const core::SpeedTestReport &report)
     }
 
     const bool partial = !report.latencyMs.value.has_value()
-                         || !report.downloadMbps.value.has_value()
-                         || !report.uploadMbps.value.has_value();
+                         || !report.downloadBytesPerSec.value.has_value()
+                         || !report.uploadBytesPerSec.value.has_value();
     m_status->setText(partial ? QStringLiteral("完成（部分指标不可用，悬停 N/A 看原因）")
                               : QStringLiteral("完成"));
 }
@@ -222,6 +256,11 @@ QString SpeedTestDialog::uploadText() const
 QString SpeedTestDialog::statusText() const
 {
     return m_status->text();
+}
+
+QString SpeedTestDialog::liveText() const
+{
+    return m_live->text();
 }
 
 QString SpeedTestDialog::actionText() const

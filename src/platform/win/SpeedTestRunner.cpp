@@ -312,7 +312,7 @@ core::Metric<double> measureDownload(HINTERNET session, const Target &target, co
         return core::Metric<double>::unavailable(QStringLiteral("未收到数据"));
     }
 
-    return core::Metric<double>::available(meter.bytesPerSecond() * 8.0 / 1e6);
+    return core::Metric<double>::available(meter.bytesPerSecond());
 }
 
 /// 上行：向 Cloudflare POST 固定大小的随机数据，必须收到服务端应答才算完成，
@@ -375,7 +375,7 @@ core::Metric<double> measureUpload(HINTERNET session, const Target &target, cons
 
     const qint64 totalMs = std::max<qint64>(1, clock.elapsed());
     return core::Metric<double>::available(
-        static_cast<double>(kUploadBytes) * 8000.0 / static_cast<double>(totalMs) / 1e6);
+        static_cast<double>(kUploadBytes) * 1000.0 / static_cast<double>(totalMs));
 }
 
 QString firstDetail(const core::SpeedTestReport &report)
@@ -383,10 +383,10 @@ QString firstDetail(const core::SpeedTestReport &report)
     if (!report.latencyMs.detail.isEmpty()) {
         return report.latencyMs.detail;
     }
-    if (!report.downloadMbps.detail.isEmpty()) {
-        return report.downloadMbps.detail;
+    if (!report.downloadBytesPerSec.detail.isEmpty()) {
+        return report.downloadBytesPerSec.detail;
     }
-    return report.uploadMbps.detail;
+    return report.uploadBytesPerSec.detail;
 }
 
 } // namespace
@@ -420,13 +420,13 @@ core::SpeedTestReport SpeedTestRunner::run(
 
     if (!cancelled) {
         publish(onProgress, core::SpeedTestPhase::Download, 0.0, 0.0);
-        report.downloadMbps =
+        report.downloadBytesPerSec =
             measureDownload(session.handle(), downloadTarget, isCancelled, &cancelled, onProgress);
     }
 
     if (!cancelled) {
         publish(onProgress, core::SpeedTestPhase::Upload, 0.0, 0.0);
-        report.uploadMbps = measureUpload(session.handle(), uploadTarget, isCancelled, &cancelled, onProgress);
+        report.uploadBytesPerSec = measureUpload(session.handle(), uploadTarget, isCancelled, &cancelled, onProgress);
     }
 
     report.isCancelled = cancelled;

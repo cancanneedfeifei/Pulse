@@ -38,6 +38,16 @@ UnitValue splitRate(double bytesPerSecond)
     return result;
 }
 
+UnitValue splitMegabytesPerSecond(double bytesPerSecond)
+{
+    constexpr double kMegabyte = 1024.0 * 1024.0;
+    UnitValue result;
+    result.value = bytesPerSecond / kMegabyte;
+    result.unit = QStringLiteral("MB/s");
+    result.decimals = 2;
+    return result;
+}
+
 QString formatBytes(quint64 bytes, int decimals)
 {
     static const std::array<const char *, 5> kUnits{"B", "KB", "MB", "GB", "TB"};
