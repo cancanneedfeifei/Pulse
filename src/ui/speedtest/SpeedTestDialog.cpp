@@ -38,6 +38,7 @@ QString phaseText(core::SpeedTestPhase phase)
     case core::SpeedTestPhase::Idle: return QStringLiteral("准备中…");
     case core::SpeedTestPhase::Latency: return QStringLiteral("正在测量延迟…");
     case core::SpeedTestPhase::Download: return QStringLiteral("正在测下载…");
+    case core::SpeedTestPhase::ParallelDownload: return QStringLiteral("正在测多线程下载…");
     case core::SpeedTestPhase::Upload: return QStringLiteral("正在测上传…");
     case core::SpeedTestPhase::Finished: return QStringLiteral("正在汇总…");
     }
@@ -53,6 +54,9 @@ QString failureDetail(const core::SpeedTestReport &report)
     if (!report.downloadBytesPerSec.detail.isEmpty()) {
         return report.downloadBytesPerSec.detail;
     }
+    if (!report.parallelDownloadBytesPerSec.detail.isEmpty()) {
+        return report.parallelDownloadBytesPerSec.detail;
+    }
     return report.uploadBytesPerSec.detail;
 }
 
@@ -66,8 +70,8 @@ SpeedTestDialog::SpeedTestDialog(core::SpeedTestController *controller, QWidget 
     setWindowTitle(QStringLiteral("网络测速"));
     setWindowFlag(Qt::WindowContextHelpButtonHint, false);
     setAttribute(Qt::WA_StyledBackground, true);
-    setMinimumSize(480, 360);
-    resize(520, 400);
+    setMinimumSize(560, 380);
+    resize(620, 420);
 
     auto *outer = new QVBoxLayout(this);
     outer->setContentsMargins(24, 22, 24, 20);
@@ -89,9 +93,11 @@ SpeedTestDialog::SpeedTestDialog(core::SpeedTestController *controller, QWidget 
     m_latency = new MetricTile(QStringLiteral("延迟"), this);
     m_download = new MetricTile(QStringLiteral("下行"), this);
     m_upload = new MetricTile(QStringLiteral("上行"), this);
+    m_parallel = new MetricTile(QStringLiteral("多线程下载"), this);
     tiles->addWidget(m_latency);
     tiles->addWidget(m_download);
     tiles->addWidget(m_upload);
+    tiles->addWidget(m_parallel);
     outer->addLayout(tiles);
 
     // 测速过程中的实时速率（下行/上行阶段各自刷新）
@@ -168,6 +174,7 @@ void SpeedTestDialog::resetResults()
     m_latency->setValue(pending, QStringLiteral("ms"), 0);
     m_download->setValue(pending, QStringLiteral("MB/s"), 2);
     m_upload->setValue(pending, QStringLiteral("MB/s"), 2);
+    m_parallel->setValue(pending, QStringLiteral("MB/s"), 2);
     m_live->clear();
 }
 
@@ -178,6 +185,8 @@ void SpeedTestDialog::applyProgress(const core::SpeedTestProgress &progress)
 
     if (progress.phase == core::SpeedTestPhase::Download) {
         m_live->setText(QStringLiteral("实时下载 %1").arg(rateText(progress.bytesPerSec)));
+    } else if (progress.phase == core::SpeedTestPhase::ParallelDownload) {
+        m_live->setText(QStringLiteral("实时多线程下载 %1").arg(rateText(progress.bytesPerSec)));
     } else if (progress.phase == core::SpeedTestPhase::Upload) {
         m_live->setText(QStringLiteral("实时上传 %1").arg(rateText(progress.bytesPerSec)));
     } else {
@@ -193,6 +202,8 @@ void SpeedTestDialog::applyReport(const core::SpeedTestReport &report)
     m_latency->setValue(report.latencyMs, QStringLiteral("ms"), 0);
     m_download->setValue(asMegabytesPerSecond(report.downloadBytesPerSec), QStringLiteral("MB/s"), 2);
     m_upload->setValue(asMegabytesPerSecond(report.uploadBytesPerSec), QStringLiteral("MB/s"), 2);
+    m_parallel->setValue(asMegabytesPerSecond(report.parallelDownloadBytesPerSec),
+                         QStringLiteral("MB/s"), 2);
     m_live->clear();
 
     if (!report.latencyHost.isEmpty() && !report.uploadHost.isEmpty()) {
@@ -207,6 +218,7 @@ void SpeedTestDialog::applyReport(const core::SpeedTestReport &report)
 
     const bool allUnavailable =
         !report.latencyMs.value.has_value() && !report.downloadBytesPerSec.value.has_value()
+        && !report.parallelDownloadBytesPerSec.value.has_value()
         && !report.uploadBytesPerSec.value.has_value();
     if (allUnavailable) {
         const QString detail = failureDetail(report);
@@ -217,6 +229,7 @@ void SpeedTestDialog::applyReport(const core::SpeedTestReport &report)
 
     const bool partial = !report.latencyMs.value.has_value()
                          || !report.downloadBytesPerSec.value.has_value()
+                         || !report.parallelDownloadBytesPerSec.value.has_value()
                          || !report.uploadBytesPerSec.value.has_value();
     m_status->setText(partial ? QStringLiteral("完成（部分指标不可用，悬停 N/A 看原因）")
                               : QStringLiteral("完成"));
@@ -246,6 +259,11 @@ QString SpeedTestDialog::latencyText() const
 QString SpeedTestDialog::downloadText() const
 {
     return m_download->displayedValue();
+}
+
+QString SpeedTestDialog::parallelText() const
+{
+    return m_parallel->displayedValue();
 }
 
 QString SpeedTestDialog::uploadText() const

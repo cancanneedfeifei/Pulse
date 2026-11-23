@@ -28,6 +28,7 @@ public:
     // 供测试断言
     QString latencyText() const;
     QString downloadText() const;
+    QString parallelText() const;
     QString uploadText() const;
     QString statusText() const;
     QString liveText() const;
@@ -47,6 +48,7 @@ private:
     core::SpeedTestController *m_controller = nullptr;
     MetricTile *m_latency = nullptr;
     MetricTile *m_download = nullptr;
+    MetricTile *m_parallel = nullptr;
     MetricTile *m_upload = nullptr;
     BarMeter *m_progress = nullptr;
     QLabel *m_status = nullptr;

@@ -12,6 +12,7 @@ enum class SpeedTestPhase {
     Idle,
     Latency,
     Download,
+    ParallelDownload,
     Upload,
     Finished,
 };
@@ -28,6 +29,8 @@ struct SpeedTestProgress {
 struct SpeedTestReport {
     Metric<double> latencyMs;
     Metric<double> downloadBytesPerSec;
+    /// 多线程（4 条连接）并行下载的合计速率，更接近浏览器/下载器实际体验。
+    Metric<double> parallelDownloadBytesPerSec;
     Metric<double> uploadBytesPerSec;
 
     QString latencyHost;   ///< 延迟/下行服务器（展示用主机名）

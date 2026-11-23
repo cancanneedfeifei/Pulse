@@ -1,6 +1,8 @@
 #include "platform/win/SpeedTestRunner.h"
 
 #include <algorithm>
+#include <atomic>
+#include <thread>
 #include <vector>
 
 #include <windows.h>
@@ -10,6 +12,7 @@
 #include <QElapsedTimer>
 #include <QRandomGenerator>
 #include <QString>
+#include <QThread>
 #include <QUrl>
 
 #include "core/speedtest/ThroughputMeter.h"
@@ -36,6 +39,10 @@ constexpr qint64 kDownloadCapBytes = 240LL * 1024 * 1024;
 // 上行必须是“请求完整送达 + 服务端应答”才计时：只统计客户端写入会被发送缓冲抬高。
 constexpr qint64 kUploadBytes = 16LL * 1024 * 1024;
 constexpr qint64 kUploadDeadlineMs = 30000;
+// 多线程下载：4 条独立连接并行拉同一个文件，聚合吞吐更接近浏览器/下载器体验。
+// 这 4 条连接只在本阶段存在，结束即 join（线程数理由见 docs/PLAN_SPEEDTEST.md）。
+constexpr int kParallelConnections = 4;
+constexpr int kParallelPollMs = 50;
 
 using ProgressFn = std::function<void(const core::SpeedTestProgress &)>;
 using CancelFn = std::function<bool()>;
@@ -315,6 +322,90 @@ core::Metric<double> measureDownload(HINTERNET session, const Target &target, co
     return core::Metric<double>::available(meter.bytesPerSecond());
 }
 
+/// 多线程下载：kParallelConnections 条独立连接同时拉同一个文件，按合计字节/墙钟时间算速率。
+/// 每条连接有自己的 WinHTTP 会话（句柄有线程亲和性），主线程只轮询聚合字节数。
+core::Metric<double> measureParallelDownload(const Target &target, const CancelFn &isCancelled,
+                                             bool *cancelled, const ProgressFn &onProgress)
+{
+    std::atomic<qint64> totalBytes{0};
+    std::atomic<bool> stop{false};
+    std::atomic<int> finishedWorkers{0};
+
+    const auto worker = [&target, &totalBytes, &stop, &finishedWorkers]() {
+        Session session;
+        if (session.handle() == nullptr) {
+            finishedWorkers.fetch_add(1);
+            return;
+        }
+
+        HttpRequest request(session.handle(), target, L"GET");
+        if (!request.isValid() || !request.send() || !request.receiveResponse()) {
+            finishedWorkers.fetch_add(1);
+            return;
+        }
+        const DWORD status = request.statusCode();
+        if (status != 0 && status != 200) {
+            finishedWorkers.fetch_add(1);
+            return;
+        }
+
+        std::vector<char> buffer;
+        DWORD read = 0;
+        while (!stop.load(std::memory_order_relaxed)) {
+            if (!readChunk(request.handle(), &buffer, &read)) {
+                break;   // 文件读完或连接中断
+            }
+            totalBytes.fetch_add(static_cast<qint64>(read), std::memory_order_relaxed);
+        }
+        finishedWorkers.fetch_add(1);
+    };
+
+    std::vector<std::thread> threads;
+    threads.reserve(static_cast<std::size_t>(kParallelConnections));
+    for (int i = 0; i < kParallelConnections; ++i) {
+        threads.emplace_back(worker);
+    }
+
+    core::ThroughputMeter meter;
+    QElapsedTimer clock;
+    clock.start();
+
+    qint64 lastReportMs = -kProgressIntervalMs;
+    while (clock.elapsed() < kPhaseBudgetMs
+           && finishedWorkers.load() < kParallelConnections) {
+        if (isCancelRequested(isCancelled)) {
+            *cancelled = true;
+            break;
+        }
+
+        QThread::msleep(static_cast<unsigned long>(kParallelPollMs));
+
+        const qint64 elapsed = clock.elapsed();
+        meter.observe(elapsed, totalBytes.load());
+        if (elapsed - lastReportMs >= kProgressIntervalMs) {
+            lastReportMs = elapsed;
+            publish(onProgress, core::SpeedTestPhase::ParallelDownload, meter.bytesPerSecond(),
+                    static_cast<double>(elapsed) / static_cast<double>(kPhaseBudgetMs));
+        }
+    }
+
+    stop.store(true);
+    for (auto &thread : threads) {
+        thread.join();
+    }
+
+    if (*cancelled) {
+        return core::Metric<double>::unavailable(QStringLiteral("已取消"));
+    }
+
+    const qint64 total = totalBytes.load();
+    meter.observe(clock.elapsed(), total);
+    if (total <= 0) {
+        return core::Metric<double>::unavailable(QStringLiteral("多线程下载未收到数据"));
+    }
+    return core::Metric<double>::available(meter.bytesPerSecond());
+}
+
 /// 上行：向 Cloudflare POST 固定大小的随机数据，必须收到服务端应答才算完成，
 /// 速率用端到端耗时计算（只数客户端写入会被发送缓冲抬高）。
 core::Metric<double> measureUpload(HINTERNET session, const Target &target, const CancelFn &isCancelled,
@@ -386,6 +477,9 @@ QString firstDetail(const core::SpeedTestReport &report)
     if (!report.downloadBytesPerSec.detail.isEmpty()) {
         return report.downloadBytesPerSec.detail;
     }
+    if (!report.parallelDownloadBytesPerSec.detail.isEmpty()) {
+        return report.parallelDownloadBytesPerSec.detail;
+    }
     return report.uploadBytesPerSec.detail;
 }
 
@@ -422,6 +516,12 @@ core::SpeedTestReport SpeedTestRunner::run(
         publish(onProgress, core::SpeedTestPhase::Download, 0.0, 0.0);
         report.downloadBytesPerSec =
             measureDownload(session.handle(), downloadTarget, isCancelled, &cancelled, onProgress);
+    }
+
+    if (!cancelled) {
+        publish(onProgress, core::SpeedTestPhase::ParallelDownload, 0.0, 0.0);
+        report.parallelDownloadBytesPerSec =
+            measureParallelDownload(downloadTarget, isCancelled, &cancelled, onProgress);
     }
 
     if (!cancelled) {

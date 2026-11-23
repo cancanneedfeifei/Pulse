@@ -122,6 +122,12 @@ void TestSpeedTest::dialogStartsAndShowsProgress()
     progress.bytesPerSec = 2.5 * 1024.0 * 1024.0;
     fake.sendProgress(progress);
     QCOMPARE(dialog.liveText(), QStringLiteral("实时上传 2.50 MB/s"));
+
+    progress.phase = pulse::core::SpeedTestPhase::ParallelDownload;
+    progress.bytesPerSec = 4.0 * 1024.0 * 1024.0;
+    fake.sendProgress(progress);
+    QCOMPARE(dialog.statusText(), QStringLiteral("正在测多线程下载…"));
+    QCOMPARE(dialog.liveText(), QStringLiteral("实时多线程下载 4.00 MB/s"));
 }
 
 void TestSpeedTest::dialogShowsResults()
@@ -134,6 +140,8 @@ void TestSpeedTest::dialogShowsResults()
     pulse::core::SpeedTestReport report;
     report.latencyMs = pulse::core::Metric<double>::available(12.0);
     report.downloadBytesPerSec = pulse::core::Metric<double>::available(13.0 * 1024.0 * 1024.0);
+    report.parallelDownloadBytesPerSec =
+        pulse::core::Metric<double>::available(20.5 * 1024.0 * 1024.0);
     report.uploadBytesPerSec =
         pulse::core::Metric<double>::unavailable(QStringLiteral("上传端点未接受数据"));
     report.latencyHost = QStringLiteral("cdn.npmmirror.com");
@@ -142,6 +150,7 @@ void TestSpeedTest::dialogShowsResults()
 
     QCOMPARE(dialog.latencyText(), QStringLiteral("12 ms"));
     QCOMPARE(dialog.downloadText(), QStringLiteral("13.00 MB/s"));
+    QCOMPARE(dialog.parallelText(), QStringLiteral("20.50 MB/s"));
     QCOMPARE(dialog.uploadText(), QStringLiteral("N/A"));
     QVERIFY2(dialog.statusText().startsWith(QStringLiteral("完成")), "部分指标可用也算完成");
     QVERIFY(!dialog.isRunning());
