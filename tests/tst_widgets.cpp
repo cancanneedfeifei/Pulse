@@ -1,4 +1,4 @@
-﻿#include <QtTest>
+#include <QtTest>
 
 #include "core/model/SystemSnapshot.h"
 
@@ -36,6 +36,7 @@ private slots:
     void taskbarMonitorFallsBackToBottomBand();
     void statusPillStoresTextAndState();
     void keyValueTableCountsRows();
+    void keyValueTableUpdatesRowsInPlace();
     void pageHeaderKeepsTitle();
     void hardwareVisualKeepsItsHardwareKind();
     void hardwareVisualsPaintAtScalableSizes();
@@ -94,6 +95,31 @@ void TestWidgets::keyValueTableCountsRows()
 
     table.clear();
     QCOMPARE(table.rowCount(), 0);
+}
+
+void TestWidgets::keyValueTableUpdatesRowsInPlace()
+{
+    pulse::ui::KeyValueTable table;
+    table.setRows({{QStringLiteral("A"), QStringLiteral("1")}, {QStringLiteral("B"), QStringLiteral("2")}});
+    QCOMPARE(table.rowCount(), 2);
+
+    auto *firstKey = table.findChildren<QLabel *>(QStringLiteral("kvKey")).at(0);
+    QList<QLabel *> before = table.findChildren<QLabel *>(QStringLiteral("kvValue"));
+
+    // 行数不变：必须复用同一批控件（重建会让外层滚动区把滚动条夹回上方）
+    table.setRows({{QStringLiteral("A"), QStringLiteral("10")}, {QStringLiteral("B"), QStringLiteral("20")}});
+    QList<QLabel *> after = table.findChildren<QLabel *>(QStringLiteral("kvValue"));
+    QCOMPARE(after.size(), 2);
+    QCOMPARE(after.at(0), before.at(0));
+    QCOMPARE(after.at(1), before.at(1));
+    QCOMPARE(table.findChildren<QLabel *>(QStringLiteral("kvKey")).at(0), firstKey);
+    QCOMPARE(after.at(1)->text(), QStringLiteral("20"));
+
+    // 行数变少：多余行必须真正移除
+    table.setRows({{QStringLiteral("A"), QStringLiteral("100")}});
+    QCOMPARE(table.rowCount(), 1);
+    QCOMPARE(table.findChildren<QLabel *>(QStringLiteral("kvKey")).size(), 1);
+    QCOMPARE(table.findChildren<QLabel *>(QStringLiteral("kvValue")).size(), 1);
 }
 
 void TestWidgets::pageHeaderKeepsTitle()

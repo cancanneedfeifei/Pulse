@@ -16,6 +16,7 @@
 #include "ui/pages/SettingsPage.h"
 #include "ui/pages/StoragePage.h"
 #include "ui/widgets/HardwareVisual.h"
+#include "ui/widgets/KeyValueTable.h"
 #include "ui/widgets/LineChart.h"
 #include "ui/widgets/RangeSelector.h"
 
@@ -44,6 +45,7 @@ private slots:
     void switchingDiskUpdatesMetricsAndVolumes();
     void storageChartFollowsSelectedDisk();
     void storageSelectionFallsBackWhenDiskDisappears();
+    void storageTableRowsAreReusedAcrossTicks();
 };
 
 void TestPages::pagesHaveExpectedObjectNames()
@@ -625,6 +627,26 @@ void TestPages::storageSelectionFallsBackWhenDiskDisappears()
     QCOMPARE(storageTileText(page, 0), QStringLiteral("40 °C"));
     auto *selector = page.findChild<QWidget *>(QStringLiteral("storageSelector"));
     QVERIFY(selector->isHidden());
+}
+
+void TestPages::storageTableRowsAreReusedAcrossTicks()
+{
+    pulse::ui::StoragePage page;
+    page.setSnapshot(twoDiskSnapshot());
+
+    auto *table = page.findChild<pulse::ui::KeyValueTable *>();
+    QVERIFY(table != nullptr);
+    const int rows = table->rowCount();
+    QVERIFY(rows > 0);
+
+    const auto before = table->findChildren<QLabel *>(QStringLiteral("kvValue"));
+    QCOMPARE(before.size(), rows);
+
+    // 下一帧刷新：必须原地改文本（重建会让页面高度塌陷，滚动条被夹回上方）
+    page.setSnapshot(twoDiskSnapshot());
+    const auto after = table->findChildren<QLabel *>(QStringLiteral("kvValue"));
+    QCOMPARE(after.size(), rows);
+    QCOMPARE(after.at(0), before.at(0));
 }
 
 QTEST_MAIN(TestPages)

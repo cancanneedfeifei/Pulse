@@ -6,6 +6,7 @@
 #include <QButtonGroup>
 #include <QDateTime>
 #include <QHBoxLayout>
+#include <QPair>
 #include <QPushButton>
 #include <QSignalBlocker>
 #include <QVBoxLayout>
@@ -276,10 +277,13 @@ void StoragePage::render()
         button->setChecked(m_selectorKeys.at(id) == m_selectedKey);
     }
 
-    m_table->clear();
-    m_table->addRow(QStringLiteral("磁盘数量"), QString::number(m_snapshot.physicalDisks.size()));
+    // 表格每秒刷新。必须整批 setRows（原地复用行控件）：先 clear 再逐行 addRow
+    // 会让页面高度瞬间塌陷，外层滚动区据此把滚动条夹回上方。
+    QList<QPair<QString, QString>> rows;
+    rows.append({QStringLiteral("磁盘数量"), QString::number(m_snapshot.physicalDisks.size())});
 
     if (selected == nullptr) {
+        m_table->setRows(rows);
         m_hero->setSummary(QStringLiteral("未检测到物理磁盘"), QStringLiteral("存储数据不可用"));
         m_hero->visual()->setStorageKind(StorageVisualKind::Generic);
         m_hero->setActivity(core::Metric<double>::unavailable());
@@ -305,29 +309,31 @@ void StoragePage::render()
     m_c->setValue(asMegabytes(selected->writeBytesPerSec), QStringLiteral("MB/s"), 1);
     m_d->setText(healthText(selected->health.state));
 
-    m_table->addRow(QStringLiteral("型号"),
-                    selected->model.isEmpty() ? QStringLiteral("N/A") : selected->model);
-    m_table->addRow(QStringLiteral("总线"),
-                    selected->busType.isEmpty() ? QStringLiteral("N/A") : selected->busType);
-    m_table->addRow(QStringLiteral("介质"), mediaText(selected->media));
-    m_table->addRow(QStringLiteral("容量"),
-                    selected->totalBytes > 0 ? gb(selected->totalBytes) : QStringLiteral("N/A"));
-    m_table->addRow(QStringLiteral("温度"), temperatureText(*selected));
-    m_table->addRow(QStringLiteral("健康度"), healthText(selected->health.state));
-    m_table->addRow(QStringLiteral("读取"), rateText(selected->readBytesPerSec));
-    m_table->addRow(QStringLiteral("写入"), rateText(selected->writeBytesPerSec));
+    rows.append({QStringLiteral("型号"),
+                 selected->model.isEmpty() ? QStringLiteral("N/A") : selected->model});
+    rows.append({QStringLiteral("总线"),
+                 selected->busType.isEmpty() ? QStringLiteral("N/A") : selected->busType});
+    rows.append({QStringLiteral("介质"), mediaText(selected->media)});
+    rows.append({QStringLiteral("容量"),
+                 selected->totalBytes > 0 ? gb(selected->totalBytes) : QStringLiteral("N/A")});
+    rows.append({QStringLiteral("温度"), temperatureText(*selected)});
+    rows.append({QStringLiteral("健康度"), healthText(selected->health.state)});
+    rows.append({QStringLiteral("读取"), rateText(selected->readBytesPerSec)});
+    rows.append({QStringLiteral("写入"), rateText(selected->writeBytesPerSec)});
 
     int volumeCount = 0;
     for (const auto &volume : m_snapshot.volumes) {
         if (!volumeOnDisk(volume, selected->index)) {
             continue;
         }
-        m_table->addRow(volumeLabel(volume), volumeText(volume));
+        rows.append({volumeLabel(volume), volumeText(volume)});
         ++volumeCount;
     }
     if (volumeCount == 0) {
-        m_table->addRow(QStringLiteral("卷"), QStringLiteral("N/A（该磁盘上没有已挂载的卷）"));
+        rows.append({QStringLiteral("卷"), QStringLiteral("N/A（该磁盘上没有已挂载的卷）")});
     }
+
+    m_table->setRows(rows);
 }
 
 void StoragePage::applyHistory(const core::HistorySnapshot &history)
