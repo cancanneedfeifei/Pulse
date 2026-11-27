@@ -115,6 +115,27 @@ struct VolumeInfo {
     std::vector<int> diskIndices;  ///< 落在哪些物理盘（可能多于一个）
 };
 
+/// Wi-Fi 频段。Unknown = 有线网卡 / 未连接 / 判定不了。
+enum class WifiBand { Unknown, Band2_4GHz, Band5GHz, Band6GHz };
+
+/// 频段展示名（UI 与日志共用，只此一处）。
+inline QString wifiBandName(WifiBand band)
+{
+    switch (band) {
+    case WifiBand::Band2_4GHz: return QStringLiteral("2.4 GHz");
+    case WifiBand::Band5GHz: return QStringLiteral("5 GHz");
+    case WifiBand::Band6GHz: return QStringLiteral("6 GHz");
+    case WifiBand::Unknown: break;
+    }
+    return QStringLiteral("未知");
+}
+
+/// 5 GHz / 6 GHz 视为"优选频段"。
+inline bool isPreferredWifiBand(WifiBand band)
+{
+    return band == WifiBand::Band5GHz || band == WifiBand::Band6GHz;
+}
+
 struct NetworkInfo {
     QString name;
     QString type;
@@ -124,6 +145,17 @@ struct NetworkInfo {
     Metric<double> txBytesPerSec;
     Metric<quint64> totalRxBytes;   ///< 本程序会话累计
     Metric<quint64> totalTxBytes;   ///< 本程序会话累计
+
+    // ---- Wi-Fi 链路（有线网卡保持默认值）----
+    bool isWireless = false;
+    QString ssid;
+    QString radioType;          ///< "802.11n" / "802.11ac" / "802.11ax"，未知为空
+    quint32 channel = 0;
+    WifiBand band = WifiBand::Unknown;
+    quint32 phyRxRateKbps = 0;  ///< 协商速率（不是实时吞吐）
+    quint32 phyTxRateKbps = 0;
+    quint32 signalQuality = 0;  ///< 0..100
+    bool bandPreferred = false; ///< 5 GHz/6 GHz 时为 true
 };
 
 enum class ChargeState { Unknown, Charging, Discharging, Full, NotCharging };

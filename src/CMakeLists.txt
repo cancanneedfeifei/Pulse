@@ -1,4 +1,4 @@
-﻿# Phase 1B：core（数据模型）+ ui + 可执行程序。
+# Phase 1B：core（数据模型）+ ui + 可执行程序。
 
 add_subdirectory(core)
 add_subdirectory(platform)
@@ -14,6 +14,8 @@ qt_add_executable(pulse
     app/MonitorService.cpp
     app/SpeedTestService.h
     app/SpeedTestService.cpp
+    app/WifiSwitchService.h
+    app/WifiSwitchService.cpp
 )
 
 target_include_directories(pulse PRIVATE ${PROJECT_SOURCE_DIR}/src)

@@ -1,7 +1,9 @@
 #include "ui/pages/NetworkPage.h"
 
 #include <QHBoxLayout>
+#include <QLabel>
 #include <QPushButton>
+#include <QStyle>
 #include <QVBoxLayout>
 
 #include <algorithm>
@@ -9,6 +11,7 @@
 #include "core/format/UnitFormat.h"
 #include "core/model/SystemSnapshot.h"
 #include "core/speedtest/SpeedTestController.h"
+#include "core/wifi/WifiSwitchController.h"
 #include "ui/speedtest/SpeedTestDialog.h"
 #include "ui/widgets/KeyValueTable.h"
 #include "ui/widgets/LineChart.h"
@@ -70,6 +73,38 @@ NetworkPage::NetworkPage(QWidget *parent)
     row->addWidget(m_d);
     row->addStretch(1);
     outer->addLayout(row);
+
+    // ---- Wi-Fi 频段诊断 + 一键切 5GHz ----
+    m_wifiPanel = new SectionPanel(QStringLiteral("Wi-Fi 频段"), this);
+    m_wifiPanel->setObjectName(QStringLiteral("wifiPanel"));
+    auto *wifiBody = new QWidget(m_wifiPanel);
+    auto *wifiLayout = new QVBoxLayout(wifiBody);
+    wifiLayout->setContentsMargins(0, 0, 0, 0);
+    wifiLayout->setSpacing(8);
+
+    m_wifiTable = new KeyValueTable(wifiBody);
+    wifiLayout->addWidget(m_wifiTable);
+
+    auto *wifiFooter = new QHBoxLayout();
+    wifiFooter->setContentsMargins(0, 0, 0, 0);
+    wifiFooter->setSpacing(12);
+    m_wifiHint = new QLabel(wifiBody);
+    m_wifiHint->setObjectName(QStringLiteral("wifiHint"));
+    m_wifiHint->setWordWrap(true);
+    wifiFooter->addWidget(m_wifiHint, 1);
+
+    m_wifiSwitchButton = new QPushButton(QStringLiteral("切到 5 GHz"), wifiBody);
+    m_wifiSwitchButton->setObjectName(QStringLiteral("wifiSwitchButton"));
+    m_wifiSwitchButton->setCursor(Qt::PointingHandCursor);
+    m_wifiSwitchButton->setEnabled(false);
+    m_wifiSwitchButton->hide();
+    connect(m_wifiSwitchButton, &QPushButton::clicked, this, &NetworkPage::startWifiSwitch);
+    wifiFooter->addWidget(m_wifiSwitchButton, 0, Qt::AlignBottom);
+
+    wifiLayout->addLayout(wifiFooter);
+    m_wifiPanel->setContent(wifiBody);
+    m_wifiPanel->hide();   // 没有无线网卡时整块隐藏
+    outer->addWidget(m_wifiPanel);
 
     m_chart = new LineChart(this);
     m_chart->setMode(ChartMode::Axis);
@@ -155,6 +190,15 @@ void NetworkPage::setSnapshot(const core::SystemSnapshot &snapshot)
     const auto txTotal = core::splitBytes(txSession);
     m_c->setValue(core::Metric<double>::available(rxTotal.value), rxTotal.unit, rxTotal.decimals);
     m_d->setValue(core::Metric<double>::available(txTotal.value), txTotal.unit, txTotal.decimals);
+
+    const core::NetworkInfo *wifi = nullptr;
+    for (const auto &nic : snapshot.network) {
+        if (nic.isWireless) {
+            wifi = &nic;
+            break;
+        }
+    }
+    renderWifi(wifi);
     // 曲线由 setHistory 维护，避免每帧清空
 }
 
@@ -217,6 +261,117 @@ void NetworkPage::setSpeedTestController(core::SpeedTestController *controller)
     if (m_speedTestButton != nullptr) {
         m_speedTestButton->setEnabled(controller != nullptr);
     }
+}
+
+void NetworkPage::setWifiSwitchController(core::WifiSwitchController *controller)
+{
+    m_wifiSwitch = controller;
+    if (controller == nullptr) {
+        return;
+    }
+
+    connect(controller, &core::WifiSwitchController::finished, this,
+            [this](const core::WifiSwitchResult &result) {
+                m_switching = false;
+                m_wifiSwitchButton->setText(QStringLiteral("切到 5 GHz"));
+                m_wifiSwitchButton->setEnabled(m_wifiIs24GHz);
+                m_wifiFeedback = result.message;
+                m_wifiFeedbackOk = result.ok;
+                setWifiHint(result.message, result.ok ? "ok" : "danger");
+            });
+}
+
+void NetworkPage::startWifiSwitch()
+{
+    if (m_wifiSwitch == nullptr || m_switching) {
+        return;
+    }
+
+    m_switching = true;
+    m_wifiFeedback.clear();
+    m_wifiSwitchButton->setEnabled(false);
+    m_wifiSwitchButton->setText(QStringLiteral("正在切换…"));
+    setWifiHint(QStringLiteral("正在切到 5 GHz：Wi-Fi 会短暂断开 2~8 秒，游戏/下载时请勿操作"), "warn");
+    m_wifiSwitch->start();
+}
+
+void NetworkPage::renderWifi(const core::NetworkInfo *wifi)
+{
+    if (wifi == nullptr) {
+        m_wifiPanel->hide();
+        m_wifiIs24GHz = false;
+        m_lastBand = core::WifiBand::Unknown;
+        m_wifiSwitchButton->hide();
+        return;
+    }
+    m_wifiPanel->show();
+
+    const bool connected = !wifi->ssid.isEmpty() || wifi->band != core::WifiBand::Unknown;
+
+    QList<QPair<QString, QString>> rows;
+    rows.append({QStringLiteral("网络"), wifi->name.isEmpty() ? QStringLiteral("N/A") : wifi->name});
+    rows.append({QStringLiteral("SSID"), wifi->ssid.isEmpty() ? QStringLiteral("N/A") : wifi->ssid});
+    rows.append({QStringLiteral("频段"),
+                 connected ? core::wifiBandName(wifi->band) : QStringLiteral("N/A")});
+    rows.append({QStringLiteral("信道"),
+                 wifi->channel > 0 ? QString::number(wifi->channel) : QStringLiteral("N/A")});
+    rows.append({QStringLiteral("协议"),
+                 wifi->radioType.isEmpty() ? QStringLiteral("N/A") : wifi->radioType});
+    rows.append({QStringLiteral("协商速率"),
+                 wifi->phyRxRateKbps > 0
+                     ? QStringLiteral("%1 Mbps").arg(wifi->phyRxRateKbps / 1000)
+                     : QStringLiteral("N/A")});
+    rows.append({QStringLiteral("信号"),
+                 connected ? QStringLiteral("%1 %").arg(wifi->signalQuality) : QStringLiteral("N/A")});
+    m_wifiTable->setRows(rows);
+
+    // 频段一变，说明切换已生效：清掉上一次的结果文案
+    if (wifi->band != m_lastBand) {
+        m_lastBand = wifi->band;
+        m_wifiFeedback.clear();
+    }
+
+    m_wifiIs24GHz = connected && wifi->band == core::WifiBand::Band2_4GHz;
+    m_wifiSwitchButton->setVisible(m_wifiIs24GHz || m_switching);
+    m_wifiSwitchButton->setEnabled(m_wifiIs24GHz && !m_switching && m_wifiSwitch != nullptr);
+
+    if (!m_wifiFeedback.isEmpty()) {
+        setWifiHint(m_wifiFeedback, m_wifiFeedbackOk ? "ok" : "danger");
+        return;
+    }
+
+    if (!connected) {
+        setWifiHint(QStringLiteral("Wi-Fi 未连接"), "plain");
+        return;
+    }
+
+    const QString detail =
+        QStringLiteral("%1 · 信道 %2 · %3")
+            .arg(core::wifiBandName(wifi->band))
+            .arg(wifi->channel)
+            .arg(wifi->radioType.isEmpty() ? QStringLiteral("协议 N/A") : wifi->radioType);
+
+    if (wifi->band == core::WifiBand::Band2_4GHz) {
+        setWifiHint(QStringLiteral("%1 — 2.4 GHz 易受干扰（丢包/掉速），建议切到 5 GHz").arg(detail),
+                    "warn");
+    } else if (core::isPreferredWifiBand(wifi->band)) {
+        setWifiHint(QStringLiteral("%1 — 频段正常").arg(detail), "ok");
+    } else {
+        setWifiHint(QStringLiteral("%1 — 频段未知（拿不到中心频率）").arg(detail), "plain");
+    }
+}
+
+void NetworkPage::setWifiHint(const QString &text, const char *level)
+{
+    m_wifiHint->setText(text);
+    m_wifiHint->setProperty("level", QString::fromLatin1(level));
+    repolishHint();
+}
+
+void NetworkPage::repolishHint()
+{
+    m_wifiHint->style()->unpolish(m_wifiHint);
+    m_wifiHint->style()->polish(m_wifiHint);
 }
 
 void NetworkPage::openSpeedTest()

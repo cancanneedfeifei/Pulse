@@ -9,6 +9,7 @@
 
 #include "app/MonitorService.h"
 #include "app/SpeedTestService.h"
+#include "app/WifiSwitchService.h"
 #include "core/alerts/TemperatureAlert.h"
 #include "core/settings/AppSettings.h"
 #include "core/store/SnapshotStore.h"
@@ -57,6 +58,10 @@ int main(int argc, char *argv[])
     auto *speedTest =
         new pulse::app::SpeedTestService(std::make_unique<pulse::platform::SpeedTestRunner>(), &app);
     window.setSpeedTestController(speedTest);
+
+    // Wi-Fi 频段切换：wlanapi 实现在 platform，阻塞调用放进 app 的工作线程
+    auto *wifiSwitch = new pulse::app::WifiSwitchService(&app);
+    window.setWifiSwitchController(wifiSwitch);
 
     auto *store = new pulse::core::SnapshotStore(pulse::core::SnapshotStore::kDefaultCapacity, &app);
     // 厂商后端是可选的：没有 NVIDIA 驱动时 initialize() 失败，GPU 通用能力照常

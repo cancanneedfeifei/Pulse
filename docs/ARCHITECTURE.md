@@ -345,6 +345,14 @@ struct NetworkInfo {
     Metric<double>  txBytesPerSec;
     Metric<quint64> totalRxBytes;
     Metric<quint64> totalTxBytes;
+    // Wi-Fi 链路（有线网卡保持默认值）
+    bool isWireless = false;
+    QString ssid, radioType;                    // "802.11ac"
+    quint32 channel = 0;
+    WifiBand band = WifiBand::Unknown;          // 2.4G / 5G / 6G
+    quint32 phyRxRateKbps = 0, phyTxRateKbps = 0;  // 协商速率，非实时吞吐
+    quint32 signalQuality = 0;                  // 0..100
+    bool bandPreferred = false;                 // 5G/6G
 };
 
 enum class ChargeState { Unknown, Charging, Discharging, Full, NotCharging };
@@ -761,3 +769,30 @@ SpeedTestDialog（ui，只依赖 core 接口）
 | 失败 | 指标 `Unavailable` + 原因 → UI 显示 `N/A`；不填 0、不用上次值 |
 
 端点与实测依据见 [PLAN_SPEEDTEST.md](PLAN_SPEEDTEST.md)。
+---
+
+## 附录 I：Wi-Fi 频段诊断与一键切 5GHz
+
+```
+NetworkProvider::sample()（采样线程）
+   └─ WifiLink::query()（wlanapi；5 秒降频 + 缓存）
+        └─ NetworkInfo::{band, channel, radioType, phyRxRateKbps, signalQuality, ...}
+
+NetworkPage「Wi-Fi 频段」面板
+   ├─ 只读展示：SSID / 频段 / 信道 / 协议 / 协商速率 / 信号 + 判据提示
+   └─ 「切到 5 GHz」按钮（仅 2.4GHz 时出现）
+        └─ core::WifiSwitchController::start()
+             └─ app::WifiSwitchService（临时工作线程）
+                  └─ platform::WifiSwitcher::switchToPreferredBand()（阻塞 2~20 秒）
+```
+
+| 项 | 约定 |
+|---|---|
+| 依赖方向 | `ui → core`，`app → platform → core`；UI 不接触 wlanapi、不建线程 |
+| 采样开销 | `WifiLink::query()` 单次 10~30 ms，比 PDH 重一个量级 → provider 内 5 秒缓存，其余帧复用 |
+| 切换线程 | 阻塞调用只放临时工作线程，UI 禁用按钮并提示「会短暂断网 2~8 秒」 |
+| 权限 | `WlanConnect`/`WlanDisconnect` 不需要管理员权限（操作当前用户自己的配置） |
+| 失败行为 | 找不到同 SSID 的 5GHz BSSID 时只返回原因，不改动现有连接 |
+| 局限 | 只对「同一 SSID 同时广播 2.4G/5G」有效；路由器把 5G 配成独立 SSID 时应引导用户直接连 |
+
+设计取舍、故障复盘与验证记录见 [PLAN_WIFI.md](PLAN_WIFI.md)。

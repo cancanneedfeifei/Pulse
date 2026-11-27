@@ -11,6 +11,7 @@
 
 #include "platform/win/NetworkAccumulator.h"
 #include "platform/win/PdhQuery.h"
+#include "platform/win/WifiLink.h"
 
 namespace pulse::platform {
 namespace {
@@ -45,6 +46,13 @@ struct NetworkProvider::Impl {
     std::vector<AdapterEntry> adapters;
     NetworkAccumulator accumulator;
     bool primed = false;
+
+    // Wi-Fi 查询（WlanOpenHandle + EnumInterfaces + BSS 列表）单次 10~30 ms，
+    // 比 PDH 重一个量级：降频到 5 秒一次，其余采样复用缓存。
+    static constexpr qint64 kWifiCacheMs = 5000;
+    WifiLinkInfo wifi;
+    bool wifiQueried = false;
+    qint64 wifiQueriedAtMs = 0;
 };
 
 NetworkProvider::NetworkProvider()
@@ -147,6 +155,15 @@ void NetworkProvider::sample(std::vector<core::NetworkInfo> &out)
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     std::set<quint32> alive;
 
+    // Wi-Fi 状态降频查询（5 秒缓存）
+    if (!m_impl->wifiQueried || now - m_impl->wifiQueriedAtMs >= Impl::kWifiCacheMs) {
+        QString wifiError;
+        const auto wifi = WifiLink::query(&wifiError);
+        m_impl->wifi = wifi.value_or(WifiLinkInfo{});
+        m_impl->wifiQueried = true;
+        m_impl->wifiQueriedAtMs = now;
+    }
+
     for (const auto &adapter : m_impl->adapters) {
         double rxRate = 0.0;
         double txRate = 0.0;
@@ -178,6 +195,21 @@ void NetworkProvider::sample(std::vector<core::NetworkInfo> &out)
         auto txTotal = core::Metric<quint64>::available(m_impl->accumulator.sessionTx(adapter.key));
         txTotal.detail = QStringLiteral("本次会话累计（Pulse 积分）");
         info.totalTxBytes = txTotal;
+
+        // 无线网卡：填 Wi-Fi 链路信息（频段/信道/协议/协商速率/信号）
+        if (adapter.type == QStringLiteral("Wi-Fi")) {
+            info.isWireless = true;
+            if (m_impl->wifi.connected) {
+                info.ssid = m_impl->wifi.ssid;
+                info.radioType = m_impl->wifi.radioType;
+                info.channel = m_impl->wifi.channel;
+                info.band = m_impl->wifi.band;
+                info.phyRxRateKbps = m_impl->wifi.rxRateKbps;
+                info.phyTxRateKbps = m_impl->wifi.txRateKbps;
+                info.signalQuality = m_impl->wifi.signalQuality;
+                info.bandPreferred = core::isPreferredWifiBand(m_impl->wifi.band);
+            }
+        }
 
         out.push_back(std::move(info));
     }

@@ -29,6 +29,10 @@ add_library(pulse_platform STATIC
     win/PowerProvider.cpp
     win/SpeedTestRunner.h
     win/SpeedTestRunner.cpp
+    win/WifiLink.h
+    win/WifiLink.cpp
+    win/WifiSwitcher.h
+    win/WifiSwitcher.cpp
 )
 
 target_include_directories(pulse_platform PUBLIC ${PROJECT_SOURCE_DIR}/src)
@@ -45,4 +49,5 @@ target_link_libraries(pulse_platform
         setupapi
         dxgi
         winhttp
+        wlanapi
 )

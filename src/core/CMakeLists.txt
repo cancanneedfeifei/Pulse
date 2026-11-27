@@ -18,6 +18,7 @@ add_library(pulse_core STATIC
     speedtest/ThroughputMeter.cpp
     speedtest/ISpeedTestRunner.h
     speedtest/SpeedTestController.h
+    wifi/WifiSwitchController.h
 )
 
 target_include_directories(pulse_core PUBLIC ${PROJECT_SOURCE_DIR}/src)

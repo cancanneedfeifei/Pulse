@@ -1,4 +1,4 @@
-﻿#include "ui/mainwindow/MainWindow.h"
+#include "ui/mainwindow/MainWindow.h"
 
 #include <QHBoxLayout>
 #include <QCloseEvent>
@@ -197,6 +197,13 @@ void MainWindow::setSpeedTestController(core::SpeedTestController *controller)
 {
     if (m_networkPage != nullptr) {
         m_networkPage->setSpeedTestController(controller);
+    }
+}
+
+void MainWindow::setWifiSwitchController(core::WifiSwitchController *controller)
+{
+    if (m_networkPage != nullptr) {
+        m_networkPage->setWifiSwitchController(controller);
     }
 }
 

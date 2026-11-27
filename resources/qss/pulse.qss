@@ -386,3 +386,23 @@ QListWidget#settingsNav::item:selected {
     font-size: 12px;
 }
 #speedTestCloseButton:hover { border-color: @primary; color: @primary; }
+/* ---- Wi-Fi 频段诊断 ---- */
+#wifiHint { color: @secondaryText; font-size: 12px; background: transparent; }
+#wifiHint[level="warn"] { color: @warning; }
+#wifiHint[level="ok"] { color: @success; }
+#wifiHint[level="danger"] { color: @danger; }
+#wifiSwitchButton {
+    background: @primary;
+    color: @background;
+    border: 1px solid @primary;
+    border-radius: 6px;
+    padding: 6px 16px;
+    font-size: 12px;
+    font-weight: 650;
+}
+#wifiSwitchButton:hover { border-color: @text; }
+#wifiSwitchButton:disabled {
+    background: @secondarySurface;
+    color: @secondaryText;
+    border-color: @border;
+}

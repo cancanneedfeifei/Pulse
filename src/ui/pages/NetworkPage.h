@@ -1,12 +1,15 @@
-﻿#pragma once
+#pragma once
 
 #include "ui/pages/Page.h"
 
+class QLabel;
 class QPushButton;
 
 namespace pulse::core {
 class SpeedTestController;
-}
+class WifiSwitchController;
+struct NetworkInfo;
+} // namespace pulse::core
 
 namespace pulse::ui {
 
@@ -14,6 +17,7 @@ class KeyValueTable;
 class LineChart;
 class MetricTile;
 class HardwareHero;
+class SectionPanel;
 class SpeedTestDialog;
 
 class NetworkPage : public Page
@@ -31,8 +35,15 @@ public:
     /// 由装配点注入（main.cpp）；为空时入口按钮禁用。
     void setSpeedTestController(core::SpeedTestController *controller);
 
+    /// 由装配点注入（main.cpp）；为空时「切到 5 GHz」按钮禁用。
+    void setWifiSwitchController(core::WifiSwitchController *controller);
+
 private:
     void openSpeedTest();
+    void startWifiSwitch();
+    void renderWifi(const core::NetworkInfo *wifi);
+    void setWifiHint(const QString &text, const char *level);
+    void repolishHint();
 
     MetricTile *m_a = nullptr;
     MetricTile *m_b = nullptr;
@@ -49,6 +60,17 @@ private:
     QPushButton *m_speedTestButton = nullptr;
     SpeedTestDialog *m_speedTestDialog = nullptr;
     core::SpeedTestController *m_speedTest = nullptr;
+
+    SectionPanel *m_wifiPanel = nullptr;
+    KeyValueTable *m_wifiTable = nullptr;
+    QLabel *m_wifiHint = nullptr;
+    QPushButton *m_wifiSwitchButton = nullptr;
+    core::WifiSwitchController *m_wifiSwitch = nullptr;
+    core::WifiBand m_lastBand = core::WifiBand::Unknown;
+    QString m_wifiFeedback;   ///< 切频结果文案，频段变化后清空
+    bool m_wifiFeedbackOk = false;
+    bool m_wifiIs24GHz = false;
+    bool m_switching = false;
 };
 
 } // namespace pulse::ui

@@ -7,6 +7,8 @@
 
 #include "core/model/SystemSnapshot.h"
 #include "core/store/SnapshotStore.h"
+#include "core/speedtest/SpeedTestController.h"
+#include "core/wifi/WifiSwitchController.h"
 #include "ui/pages/CpuPage.h"
 #include "ui/pages/GpuPage.h"
 #include "ui/pages/MemoryPage.h"
@@ -46,6 +48,9 @@ private slots:
     void storageChartFollowsSelectedDisk();
     void storageSelectionFallsBackWhenDiskDisappears();
     void storageTableRowsAreReusedAcrossTicks();
+    void wifiPanelHiddenWithoutWirelessNic();
+    void wifiPanelShows5GHzAsHealthy();
+    void wifiPanelWarnsOn24GHzAndSwitches();
 };
 
 void TestPages::pagesHaveExpectedObjectNames()
@@ -285,6 +290,55 @@ void flushDeferredDeletes()
 {
     QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
 }
+
+// ---- Wi-Fi 频段 ----
+
+pulse::core::SystemSnapshot wifiSnapshot(pulse::core::WifiBand band, quint32 channel,
+                                         const QString &radio)
+{
+    pulse::core::SystemSnapshot snapshot;
+    pulse::core::NetworkInfo nic;
+    nic.name = QStringLiteral("Realtek 8821CE Wireless LAN 802.11ac PCI-E NIC");
+    nic.type = QStringLiteral("Wi-Fi");
+    nic.isUp = true;
+    nic.isWireless = true;
+    nic.ssid = QStringLiteral("HUAWEI-004R7F");
+    nic.radioType = radio;
+    nic.channel = channel;
+    nic.band = band;
+    nic.phyRxRateKbps = 260000;
+    nic.signalQuality = 100;
+    nic.bandPreferred = pulse::core::isPreferredWifiBand(band);
+    snapshot.network.push_back(nic);
+    return snapshot;
+}
+
+class FakeWifiSwitchController : public pulse::core::WifiSwitchController
+{
+public:
+    explicit FakeWifiSwitchController(QObject *parent = nullptr)
+        : WifiSwitchController(parent)
+    {
+    }
+
+    void start() override
+    {
+        ++startCount;
+        m_running = true;
+    }
+    bool isRunning() const override { return m_running; }
+
+    void sendResult(const pulse::core::WifiSwitchResult &value)
+    {
+        m_running = false;
+        emit finished(value);
+    }
+
+    int startCount = 0;
+
+private:
+    bool m_running = false;
+};
 
 } // namespace
 
@@ -647,6 +701,84 @@ void TestPages::storageTableRowsAreReusedAcrossTicks()
     const auto after = table->findChildren<QLabel *>(QStringLiteral("kvValue"));
     QCOMPARE(after.size(), rows);
     QCOMPARE(after.at(0), before.at(0));
+}
+
+void TestPages::wifiPanelHiddenWithoutWirelessNic()
+{
+    pulse::ui::NetworkPage page;
+
+    pulse::core::SystemSnapshot snapshot;
+    pulse::core::NetworkInfo wired;
+    wired.name = QStringLiteral("Intel(R) Ethernet Connection I219-V");
+    wired.type = QStringLiteral("Ethernet");
+    wired.isUp = true;
+    snapshot.network.push_back(wired);
+    page.setSnapshot(snapshot);
+
+    auto *panel = page.findChild<QWidget *>(QStringLiteral("wifiPanel"));
+    QVERIFY(panel != nullptr);
+    QVERIFY2(panel->isHidden(), "没有无线网卡时 Wi-Fi 面板应隐藏");
+}
+
+void TestPages::wifiPanelShows5GHzAsHealthy()
+{
+    pulse::ui::NetworkPage page;
+    FakeWifiSwitchController fake;
+    page.setWifiSwitchController(&fake);
+    page.setSnapshot(wifiSnapshot(pulse::core::WifiBand::Band5GHz, 149, QStringLiteral("802.11ac")));
+
+    auto *panel = page.findChild<QWidget *>(QStringLiteral("wifiPanel"));
+    QVERIFY(!panel->isHidden());
+
+    auto *hint = page.findChild<QLabel *>(QStringLiteral("wifiHint"));
+    QVERIFY(hint != nullptr);
+    QVERIFY2(hint->text().contains(QStringLiteral("5 GHz")), "提示应显示当前频段");
+    QVERIFY2(hint->text().contains(QStringLiteral("频段正常")), "5GHz 应判为正常");
+    QCOMPARE(hint->property("level").toString(), QStringLiteral("ok"));
+
+    auto *button = page.findChild<QPushButton *>(QStringLiteral("wifiSwitchButton"));
+    QVERIFY(button != nullptr);
+    QVERIFY2(button->isHidden(), "已在 5GHz 时不应显示切换按钮");
+
+    bool hasChannelValue = false;
+    for (const auto *label : page.findChildren<QLabel *>()) {
+        if (label->text() == QStringLiteral("149")) {
+            hasChannelValue = true;
+        }
+    }
+    QVERIFY2(hasChannelValue, "频段面板应显示信道号");
+}
+
+void TestPages::wifiPanelWarnsOn24GHzAndSwitches()
+{
+    pulse::ui::NetworkPage page;
+    FakeWifiSwitchController fake;
+    page.setWifiSwitchController(&fake);
+    page.setSnapshot(
+        wifiSnapshot(pulse::core::WifiBand::Band2_4GHz, 1, QStringLiteral("802.11n")));
+
+    auto *hint = page.findChild<QLabel *>(QStringLiteral("wifiHint"));
+    QVERIFY(hint->text().contains(QStringLiteral("2.4 GHz")));
+    QVERIFY(hint->text().contains(QStringLiteral("建议切到 5 GHz")));
+    QCOMPARE(hint->property("level").toString(), QStringLiteral("warn"));
+
+    auto *button = page.findChild<QPushButton *>(QStringLiteral("wifiSwitchButton"));
+    QVERIFY(!button->isHidden());
+    QVERIFY(button->isEnabled());
+
+    button->click();
+    QCOMPARE(fake.startCount, 1);
+    QCOMPARE(button->text(), QStringLiteral("正在切换…"));
+    QVERIFY2(!button->isEnabled(), "切换中按钮必须禁用");
+
+    pulse::core::WifiSwitchResult result;
+    result.ok = true;
+    result.message = QStringLiteral("已切到 5 GHz（信道 149，260 Mbps）");
+    fake.sendResult(result);
+
+    QCOMPARE(button->text(), QStringLiteral("切到 5 GHz"));
+    QVERIFY(hint->text().contains(QStringLiteral("已切到 5 GHz")));
+    QCOMPARE(hint->property("level").toString(), QStringLiteral("ok"));
 }
 
 QTEST_MAIN(TestPages)
