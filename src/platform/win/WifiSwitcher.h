@@ -21,8 +21,8 @@ public:
         QString message;               ///< 给 UI 直接展示的一句话
     };
 
-    /// 阻塞调用，最长约 maxAttempts * (connectTimeoutMs + 2000) 毫秒。
-    /// 只能在后台线程调用，不要放 UI 线程。
+    /// 阻塞调用：每次尝试 = 扫描 2.5 s + 等待断开 ≤4 s + 等待连上 ≤connectTimeoutMs。
+    /// 默认 2 次尝试，最坏约 30 秒。只能在后台线程调用，不要放 UI 线程。
     static Result switchToPreferredBand(int maxAttempts = 2, int connectTimeoutMs = 8000);
 };
 

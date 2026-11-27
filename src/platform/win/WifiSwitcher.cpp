@@ -21,21 +21,11 @@ struct WlanHandle {
     }
 };
 
-// 注意：MinGW 的 windot11.h 把 DOT11_BSSID_LIST.BSSIDs 错定义成了裸 MAC 数组，
-// 而 Windows 运行时（WlanConnect）期望的是 DOT11_BSSID_ENTRY 数组。
-// 这里按真实布局自定义结构，最后 reinterpret_cast 成 PDOT11_BSSID_LIST 传给 API。
-struct DesiredBssidEntry {
-    ULONG uLinkQuality;
-    DOT11_MAC_ADDRESS dot11Bssid;
-    DOT11_BSS_TYPE dot11BssType;
-};
-
-struct DesiredBssidList {
-    NDIS_OBJECT_HEADER Header;
-    ULONG uNumOfEntries;
-    ULONG uTotalNumOfEntries;
-    DesiredBssidEntry Entries[1];
-};
+// 注意：DOT11_BSSID_LIST 的条目就是**裸 MAC 地址数组**
+// （Windows SDK / MinGW 都是 `DOT11_MAC_ADDRESS BSSIDs[1]`，见 windot11.h）。
+// 早期版本误以为条目是 DOT11_BSSID_ENTRY 结构（多写了 uLinkQuality），
+// 传给 WlanConnect 的 BSSID 会错位，事件日志表现为「特定的网络不可用」。
+// 不要"顺手"把它改回结构体数组。
 
 bool ssidEquals(const DOT11_SSID &a, const DOT11_SSID &b)
 {
@@ -48,7 +38,7 @@ bool ssidEquals(const DOT11_SSID &a, const DOT11_SSID &b)
 bool findPreferredBssid(HANDLE handle,
                         const GUID &ifaceGuid,
                         const DOT11_SSID &targetSsid,
-                        DesiredBssidEntry *outEntry)
+                        DOT11_MAC_ADDRESS outBssid)
 {
     PWLAN_BSS_LIST list = nullptr;
     if (::WlanGetNetworkBssList(handle, &ifaceGuid, nullptr, dot11_BSS_type_any, FALSE, nullptr, &list)
@@ -69,10 +59,7 @@ bool findPreferredBssid(HANDLE handle,
         }
         if (!found || entry.uLinkQuality > bestSignal) {
             bestSignal = entry.uLinkQuality;
-            std::memset(outEntry, 0, sizeof(*outEntry));
-            std::memcpy(outEntry->dot11Bssid, entry.dot11Bssid, sizeof(DOT11_MAC_ADDRESS));
-            outEntry->dot11BssType = entry.dot11BssType;
-            outEntry->uLinkQuality = entry.uLinkQuality;
+            std::memcpy(outBssid, entry.dot11Bssid, sizeof(DOT11_MAC_ADDRESS));
             found = true;
         }
     }
@@ -187,28 +174,34 @@ WifiSwitcher::Result WifiSwitcher::switchToPreferredBand(int maxAttempts, int co
         return result;
     }
 
-    DesiredBssidEntry desired = {};
-    if (!findPreferredBssid(handle.h, ifaceGuid, targetSsid, &desired)) {
-        result.message = QStringLiteral("周围没有该 SSID 的 5GHz/6GHz 信号（路由器可能没开 5G）");
-        return result;
-    }
-
-    DesiredBssidList bssidList = {};
-    bssidList.Header.Type = NDIS_OBJECT_TYPE_DEFAULT;
-    bssidList.Header.Revision = DOT11_BSSID_LIST_REVISION_1;
-    bssidList.Header.Size = sizeof(DesiredBssidList);
-    bssidList.uNumOfEntries = 1;
-    bssidList.uTotalNumOfEntries = 1;
-    bssidList.Entries[0] = desired;
-
     for (int attempt = 1; attempt <= maxAttempts; ++attempt) {
+        // 指定 BSSID 重连的前提是该 BSSID 在扫描缓存里，否则 Windows 会拒绝
+        // （事件日志：失败原因「特定的网络不可用」）。每次尝试前主动扫描一次。
+        ::WlanScan(handle.h, &ifaceGuid, nullptr, nullptr, nullptr);
+        QThread::msleep(2500);
+
+        DOT11_MAC_ADDRESS desired = {};
+        if (!findPreferredBssid(handle.h, ifaceGuid, targetSsid, desired)) {
+            result.message = QStringLiteral("周围没有该 SSID 的 5GHz/6GHz 信号（路由器可能没开 5G）");
+            return result;
+        }
+
+        // 条目就是裸 MAC：DOT11_MAC_ADDRESS BSSIDs[1]（见 windot11.h）
+        DOT11_BSSID_LIST bssidList = {};
+        bssidList.Header.Type = NDIS_OBJECT_TYPE_DEFAULT;
+        bssidList.Header.Revision = DOT11_BSSID_LIST_REVISION_1;
+        bssidList.Header.Size = sizeof(DOT11_BSSID_LIST);
+        bssidList.uNumOfEntries = 1;
+        bssidList.uTotalNumOfEntries = 1;
+        std::memcpy(bssidList.BSSIDs[0], desired, sizeof(DOT11_MAC_ADDRESS));
+
         ::WlanDisconnect(handle.h, &ifaceGuid, nullptr);
         waitForState(handle.h, ifaceGuid, false, 4000);
 
         WLAN_CONNECTION_PARAMETERS params = {};
         params.wlanConnectionMode = wlan_connection_mode_profile;
         params.strProfile = reinterpret_cast<LPCWSTR>(profile.utf16());
-        params.pDesiredBssidList = reinterpret_cast<PDOT11_BSSID_LIST>(&bssidList);
+        params.pDesiredBssidList = &bssidList;
         params.dot11BssType = dot11_BSS_type_infrastructure;
 
         const DWORD rc = ::WlanConnect(handle.h, &ifaceGuid, &params, nullptr);
@@ -218,7 +211,7 @@ WifiSwitcher::Result WifiSwitcher::switchToPreferredBand(int maxAttempts, int co
         }
 
         if (!waitForState(handle.h, ifaceGuid, true, connectTimeoutMs)) {
-            result.message = QStringLiteral("重连超时");
+            result.message = QStringLiteral("重连超时（%1 秒内未连上）").arg(connectTimeoutMs / 1000);
             continue;
         }
 

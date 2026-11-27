@@ -60,33 +60,57 @@ ui::NetworkPage           面板展示 + 按钮 + 判定文案
 
 - 做法：找同 SSID 且中心频率 ≥ 3000 MHz 里信号最好的 BSSID → `WlanDisconnect` → 带
   `pDesiredBssidList` 的 `WlanConnect` → 轮询回读校验；默认最多 2 次尝试、每次 8 秒。
-- 阻塞 2~20 秒，**只在工作线程执行**；期间 Wi-Fi 会短暂断开 2~8 秒。
+- 阻塞约 10~30 秒（每次尝试：扫描 2.5 s + 等断开 ≤4 s + 等连上 ≤8 s；默认最多 2 次），
+  **只在工作线程执行**；期间 Wi-Fi 会短暂断开 2~8 秒。
 - 不需要管理员权限。
 - 路由器没开 5GHz 时返回「周围没有该 SSID 的 5GHz/6GHz 信号」，**不会破坏现有连接**。
 - 只适用于「同一 SSID 同时广播双频」；5G 是独立 SSID 时要用户自己换网络。
 
 ---
 
-## 6. 两个 MinGW 头文件坑（已绕开，勿"顺手修正"）
+## 6. 三个坑（已绕开，勿"顺手修正"）
 
 1. `windot11.h` 只枚举到 `dot11_phy_type_ht`；vht/he/eht 用数值兜底（8/9/10）。
-2. `windot11.h` 把 `DOT11_BSSID_LIST.BSSIDs` 错定义为裸 MAC 数组，而 `WlanConnect` 运行时期望
-   `DOT11_BSSID_ENTRY` 数组。`WifiSwitcher.cpp` 按真实布局自定义了 `DesiredBssidEntry/List`
-   再 `reinterpret_cast` 传入——改成头文件里的类型能编译，但**运行时会连不上**。
+
+2. **`DOT11_BSSID_LIST` 的条目就是裸 MAC 地址数组**：Windows SDK 与 MinGW 的定义都是
+
+   ```c
+   typedef struct DOT11_BSSID_LIST {
+       NDIS_OBJECT_HEADER Header;
+       ULONG uNumOfEntries;
+       ULONG uTotalNumOfEntries;
+       DOT11_MAC_ADDRESS BSSIDs[1];   // 6 字节一个，没有 DOT11_BSSID_ENTRY 这回事
+   } DOT11_BSSID_LIST;
+   ```
+
+   模块包最初以为条目是 `DOT11_BSSID_ENTRY`（含 `uLinkQuality`/`dot11BssType`），
+   自己拼了个 16 字节结构再 `reinterpret_cast`。结果传给 `WlanConnect` 的 BSSID 整体错位 4 字节，
+   系统找不到该 BSSID，事件日志（WLAN-AutoConfig）表现为**失败原因「特定的网络不可用」**。
+   现在直接用头文件里的 `DOT11_BSSID_LIST`，`memcpy` 6 字节 MAC 即可。
+
+3. **指定 BSSID 重连前，该 BSSID 必须在扫描缓存里**。关联在 2.4GHz 时 Windows 不会主动扫描，
+   缓存里可能只有当前 BSS；直接按 BSSID 连接同样报「特定的网络不可用」。
+   所以每次尝试前先 `WlanScan` 并等 2.5 秒，再读 BSS 列表选目标。
 
 ---
 
 ## 7. 验证记录
 
 - 构建：`mingw-debug` / `mingw-release` 0 warning。
-- 测试：`ctest --preset mingw-debug` **24/24 通过**；新增 3 条页面级用例
+- 测试：`ctest --preset mingw-debug` **24/24 通过**；页面级用例覆盖
   （无无线网卡时隐藏、5GHz 判为正常且不显示按钮、2.4GHz 告警 + 点击切换 + 结果回显）。
-- 实机（Realtek 8821CE，当前 5 GHz）：面板显示
-  `SSID HUAWEI-004R7F / 5 GHz / 信道 149 / 802.11ac / 390 Mbps / 100%`，
-  提示「5 GHz · 信道 149 · 802.11ac — 频段正常」，切换按钮不出现；与 `tools/check-band.ps1` 输出一致。
-- **未验证**：2.4GHz → 5GHz 的真实切换路径。本机当前就在 5GHz，无法在不改路由器设置的前提下
-  构造 2.4GHz 关联；该路径由 `WifiSwitcher`（模块包作者已在真实故障中验证）+ 页面级用例的
-  状态机测试覆盖。需要真机验收时请在 2.4GHz 下点一次按钮。
+- 实机（Realtek 8821CE）：5 GHz 时面板显示
+  `SSID HUAWEI-004R7F / 5 GHz / 信道 149 / 802.11ac / 390 Mbps / 100%`，提示「频段正常」，按钮不出现。
+- **真实切换已验证**（2026-11-27，修好 BSSID 布局后）：
+  - 起点：2.4 GHz / BSSID `10:32:7E:14:C7:40` / 信道 1 / 802.11n / 72.2 Mbps
+  - 调用 `WifiSwitcher::switchToPreferredBand()` → `ok=true`，耗时约 18 秒
+  - 终点：5 GHz / BSSID `10:32:7E:14:C7:44` / 信道 149 / 802.11ac / 390 Mbps
+  - 返回文案：「已切到 5 GHz（信道 149，390 Mbps）」
+- 反向（5 GHz → 2.4 GHz）用同一套 API 手工验证过，说明 BSSID 定向在两个方向都成立。
+
+> 修复前该路径返回「第 2 次尝试后仍在 2.4 GHz」，事件日志为「特定的网络不可用」，
+> 根因即上面第 2、3 条。
+
 
 ---
 
