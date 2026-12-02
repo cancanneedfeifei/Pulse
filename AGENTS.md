@@ -346,16 +346,6 @@ CMake 目标：`pulse_core`、`pulse_platform`、`pulse_hardware`、`pulse_ui`�
 | `docs/ARCHITECTURE.md` | 分层、模块职责、数据模型、数据流、线程模型、平台适配 | 结构、接口、数据契约变化时 |
 | `docs/DEVELOPMENT.md` | Phase 路线、阶段门禁、工具链、构建命令、测试、排错 | 路线、工具链或流程变化时 |
 | `docs/UI_DESIGN.md` | 界面布局、设计 token、组件规范（Phase 1B 冻结版） | 界面规范变化时 |
-| `docs/PLAN_1B.md` | Phase 1B 实施计划与任务分解 | 1B 执行过程中 |
-| `docs/PLAN_2.md` | Phase 2（CPU & Memory）实施计划与任务分解 | 2 执行过程中 |
-| `docs/PLAN_3.md` | Phase 3（GPU）实施计划、数据源分工与聚合语义 | 3 执行过程中 |
-| `docs/PLAN_4.md` | Phase 4（Storage & Network）调研、数据源与降级策略 | 4 规划与执行过程中 |
-| `docs/PLAN_5.md` | Phase 5（Power）调研、数据源与降级策略 | 5 规划与执行过程中 |
-| `docs/PLAN_SETTINGS.md` | 设置页与高温告警设计 | 设置/告警变化时 |
-| `docs/PLAN_TASKBAR.md` | 任务栏监控条设计与实现 | 任务栏功能变化时 |
-| `docs/PLAN_SPEEDTEST.md` | 网络测速（F4）端点选型、测量口径与验证 | 测速功能变化时 |
-| `docs/PLAN_WIFI.md` | Wi-Fi 频段诊断 + 一键切 5GHz 的设计与验证 | 频段功能变化时 |
-| `docs/PLAN_F2.md` | NVIDIA 显存监控实施计划与结果 | F2 执行过程中 |
 | `docs/GPU_ARCHITECTURE_REVIEW.md` | GPU 多厂商统一采集架构审查与规划（NVIDIA/AMD/Intel、能力矩阵、Provider 优先级） | GPU 架构调整前 |
 
 ## 附录 B：待确认决策

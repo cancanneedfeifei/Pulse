@@ -768,7 +768,7 @@ SpeedTestDialog（ui，只依赖 core 接口）
 | 单位 | `SpeedTestReport` 只存 B/s；界面固定按 MB/s 显示（换算在 `core::format`），测速中另有实时速率行 |
 | 失败 | 指标 `Unavailable` + 原因 → UI 显示 `N/A`；不填 0、不用上次值 |
 
-端点与实测依据见 [PLAN_SPEEDTEST.md](PLAN_SPEEDTEST.md)。
+
 ---
 
 ## 附录 I：Wi-Fi 频段诊断与一键切 5GHz
@@ -795,4 +795,4 @@ NetworkPage「Wi-Fi 频段」面板
 | 失败行为 | 找不到同 SSID 的 5GHz BSSID 时只返回原因，不改动现有连接 |
 | 局限 | 只对「同一 SSID 同时广播 2.4G/5G」有效；路由器把 5G 配成独立 SSID 时应引导用户直接连 |
 
-设计取舍、故障复盘与验证记录见 [PLAN_WIFI.md](PLAN_WIFI.md)。
+
