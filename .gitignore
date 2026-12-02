@@ -102,3 +102,6 @@ $RECYCLE.BIN/
 *.key
 *.pfx
 secrets.*
+
+# ---------- 本地其他项目（不纳入本仓库）----------
+/InsightHub/
