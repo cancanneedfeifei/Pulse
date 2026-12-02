@@ -1,4 +1,7 @@
-﻿#include "ui/widgets/LineChart.h"
+#include "ui/widgets/LineChart.h"
+
+#include <algorithm>
+#include <vector>
 
 #include <QFontMetrics>
 #include <QPainter>
@@ -8,7 +11,8 @@
 
 namespace pulse::ui {
 namespace {
-constexpr int kAxisWidth = 36;
+constexpr int kAxisWidth = 36;      ///< 轴标签最小宽度（实际按文本测量后取大值）
+constexpr int kAxisLabelGap = 12;   ///< 标签与绘图区之间的留白
 constexpr double kLineWidth = 1.5;
 constexpr int kTickCount = 4;
 } // namespace
@@ -148,8 +152,25 @@ void LineChart::paintEvent(QPaintEvent *event)
     painter.fillRect(rect(), Qt::transparent);
 
     QRectF plot = rect().adjusted(0, 4, 0, -4);
+
+    // 轴标签宽度必须按真实文本量出来：固定宽度会把 "100 %" 左裁成 "00 %"。
+    int axisWidth = kAxisWidth;
+    std::vector<QString> tickTexts;
     if (m_mode == ChartMode::Axis) {
-        plot.setLeft(plot.left() + kAxisWidth);
+        tickTexts.resize(static_cast<std::size_t>(kTickCount));
+        const QFontMetrics fm(font());
+        for (int i = 0; i < kTickCount; ++i) {
+            const double t = static_cast<double>(i) / (kTickCount - 1);
+            const double value = m_min + (m_max - m_min) * t;
+            QString text = QString::asprintf("%.0f", value);
+            if (!m_unitSuffix.isEmpty() && i == kTickCount - 1) {
+                text += QStringLiteral(" ") + m_unitSuffix;
+            }
+            tickTexts[static_cast<std::size_t>(i)] = text;
+            axisWidth = std::max(axisWidth, fm.horizontalAdvance(text) + kAxisLabelGap);
+        }
+
+        plot.setLeft(plot.left() + axisWidth);
         if (m_timeSpanSeconds > 0) {
             plot.setBottom(plot.bottom() - 18);
         }
@@ -166,14 +187,10 @@ void LineChart::paintEvent(QPaintEvent *event)
             const double y = plot.bottom() - plot.height() * t;
             painter.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y));
 
-            const double value = m_min + (m_max - m_min) * t;
             painter.setPen(c.secondaryText);
-            const QRectF labelRect(0, y - fm.height() / 2.0, kAxisWidth - 8, fm.height());
-            QString text = QString::asprintf("%.0f", value);
-            if (!m_unitSuffix.isEmpty() && i == kTickCount - 1) {
-                text += QStringLiteral(" ") + m_unitSuffix;
-            }
-            painter.drawText(labelRect, Qt::AlignRight | Qt::AlignVCenter, text);
+            const QRectF labelRect(0, y - fm.height() / 2.0, axisWidth - 8, fm.height());
+            painter.drawText(labelRect, Qt::AlignRight | Qt::AlignVCenter,
+                             tickTexts[static_cast<std::size_t>(i)]);
             painter.setPen(QPen(grid, 1.0));
         }
     } else {
