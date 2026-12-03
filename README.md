@@ -5,6 +5,8 @@
 一眼看清 CPU / GPU / 显存 / 内存 / 磁盘 / 网络 / 电源的实时状态；每个模块都有独立详情页。
 能读到就给真实数字，读不到就明确显示 `N/A` 并说明原因——**不填 0、不估算、不联网上报**。
 
+> **下载**：[Pulse 0.1.0 · Windows x64](https://github.com/cancanneedfeifei/Pulse/releases/latest) — 解压即用，无需安装
+
 ![Pulse 总览](docs/screenshots/overview.png)
 
 ---
