@@ -1,4 +1,4 @@
-﻿# Phase 1B：pulse_ui = 主题 + 组件 + 页面 + 主窗口。
+# Phase 1B：pulse_ui = 主题 + 组件 + 页面 + 主窗口。
 
 add_library(pulse_ui STATIC
     NavId.h
@@ -23,6 +23,10 @@ add_library(pulse_ui STATIC
     pages/SettingsPage.cpp
     speedtest/SpeedTestDialog.h
     speedtest/SpeedTestDialog.cpp
+    diagnosis/DiagnosisRow.h
+    diagnosis/DiagnosisRow.cpp
+    diagnosis/NetworkDiagnosisDialog.h
+    diagnosis/NetworkDiagnosisDialog.cpp
     widgets/BarMeter.h
     widgets/BarMeter.cpp
     widgets/MetricTile.h

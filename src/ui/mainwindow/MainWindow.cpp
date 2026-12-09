@@ -230,6 +230,13 @@ void MainWindow::setWifiSwitchController(core::WifiSwitchController *controller)
     }
 }
 
+void MainWindow::setDiagnosisController(core::DiagnosisController *controller)
+{
+    if (m_networkPage != nullptr) {
+        m_networkPage->setDiagnosisController(controller);
+    }
+}
+
 void MainWindow::setHistory(const core::HistorySnapshot &history)
 {
     // 与 setSnapshot 同理：只更新当前页，切页时补刷。

@@ -18,6 +18,8 @@ qt_add_executable(pulse
     app/WifiSwitchService.cpp
     app/ConnectivityService.h
     app/ConnectivityService.cpp
+    app/DiagnosisService.h
+    app/DiagnosisService.cpp
 )
 
 target_include_directories(pulse PRIVATE ${PROJECT_SOURCE_DIR}/src)

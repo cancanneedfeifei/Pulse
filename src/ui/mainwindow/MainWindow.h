@@ -15,6 +15,7 @@ class QStackedWidget;
 namespace pulse::core {
 class SpeedTestController;
 class WifiSwitchController;
+class DiagnosisController;
 }
 
 namespace pulse::ui {
@@ -57,9 +58,11 @@ public:
 
     /// 网络测速控制器（由装配点注入；为空时网络页入口按钮禁用）。
     void setSpeedTestController(core::SpeedTestController *controller);
-
     /// Wi-Fi 频段切换控制器（由装配点注入；为空时「切到 5 GHz」按钮禁用）。
     void setWifiSwitchController(core::WifiSwitchController *controller);
+
+    /// 手动网络诊断控制器（由装配点注入；为空时「网络诊断」按钮禁用）。
+    void setDiagnosisController(core::DiagnosisController *controller);
 
     /// 应用全局设置（任务栏显示项、关闭行为、图表范围）。
     void applyAppSettings(const core::AppSettings &settings);

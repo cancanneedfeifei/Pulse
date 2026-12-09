@@ -10,8 +10,10 @@
 
 #include "core/format/UnitFormat.h"
 #include "core/model/SystemSnapshot.h"
+#include "core/net/DiagnosisController.h"
 #include "core/speedtest/SpeedTestController.h"
 #include "core/wifi/WifiSwitchController.h"
+#include "ui/diagnosis/NetworkDiagnosisDialog.h"
 #include "ui/speedtest/SpeedTestDialog.h"
 #include "ui/widgets/KeyValueTable.h"
 #include "ui/widgets/LineChart.h"
@@ -50,12 +52,26 @@ NetworkPage::NetworkPage(QWidget *parent)
     outer->setSpacing(16);
 
     auto *header = new PageHeader(QStringLiteral("网络"), this);
+    auto *headerActions = new QWidget(this);
+    auto *headerActionsLayout = new QHBoxLayout(headerActions);
+    headerActionsLayout->setContentsMargins(0, 0, 0, 0);
+    headerActionsLayout->setSpacing(8);
+
+    m_diagnosisButton = new QPushButton(QStringLiteral("网络诊断"), this);
+    m_diagnosisButton->setObjectName(QStringLiteral("diagnosisButton"));
+    m_diagnosisButton->setCursor(Qt::PointingHandCursor);
+    m_diagnosisButton->setEnabled(false);   // 等装配点注入诊断控制器
+    connect(m_diagnosisButton, &QPushButton::clicked, this, &NetworkPage::openDiagnosis);
+    headerActionsLayout->addWidget(m_diagnosisButton);
+
     m_speedTestButton = new QPushButton(QStringLiteral("网络测速"), this);
     m_speedTestButton->setObjectName(QStringLiteral("speedTestButton"));
     m_speedTestButton->setCursor(Qt::PointingHandCursor);
     m_speedTestButton->setEnabled(false);   // 等装配点注入测速控制器
     connect(m_speedTestButton, &QPushButton::clicked, this, &NetworkPage::openSpeedTest);
-    header->setTrailing(m_speedTestButton);
+    headerActionsLayout->addWidget(m_speedTestButton);
+
+    header->setTrailing(headerActions);
     outer->addWidget(header);
 
     m_hero = new HardwareHero(HardwareKind::Network, this);
@@ -273,6 +289,27 @@ void NetworkPage::setChartRangeSeconds(int seconds)
         m_range->setRangeSeconds(seconds);
     }
     renderChart();
+}
+
+void NetworkPage::setDiagnosisController(core::DiagnosisController *controller)
+{
+    m_diagnosis = controller;
+    if (m_diagnosisButton != nullptr) {
+        m_diagnosisButton->setEnabled(controller != nullptr);
+    }
+}
+
+void NetworkPage::openDiagnosis()
+{
+    if (m_diagnosis == nullptr) {
+        return;
+    }
+    if (m_diagnosisDialog == nullptr) {
+        m_diagnosisDialog = new NetworkDiagnosisDialog(m_diagnosis, this);
+    }
+    m_diagnosisDialog->show();
+    m_diagnosisDialog->raise();
+    m_diagnosisDialog->activateWindow();
 }
 
 void NetworkPage::setSpeedTestController(core::SpeedTestController *controller)

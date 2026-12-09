@@ -7,6 +7,7 @@
 
 #include "core/model/SystemSnapshot.h"
 #include "core/store/SnapshotStore.h"
+#include "core/net/DiagnosisController.h"
 #include "core/speedtest/SpeedTestController.h"
 #include "core/wifi/WifiSwitchController.h"
 #include "ui/pages/CpuPage.h"
@@ -51,6 +52,7 @@ private slots:
     void wifiPanelHiddenWithoutWirelessNic();
     void wifiPanelShows5GHzAsHealthy();
     void wifiPanelWarnsOn24GHzAndSwitches();
+    void networkDiagnosisButtonOpensDialog();
     void connPanelWarnsOnDeadProxy();
     void connPanelOkWhenProxyDisabled();
 };
@@ -340,6 +342,22 @@ public:
 
 private:
     bool m_running = false;
+};
+
+class FakeDiagnosisController : public pulse::core::DiagnosisController
+{
+public:
+    explicit FakeDiagnosisController(QObject *parent = nullptr)
+        : DiagnosisController(parent)
+    {
+    }
+
+    void start() override { ++startCount; }
+    void cancel() override { ++cancelCount; }
+    bool isRunning() const override { return false; }
+
+    int startCount = 0;
+    int cancelCount = 0;
 };
 
 } // namespace
@@ -826,6 +844,24 @@ void TestPages::connPanelOkWhenProxyDisabled()
     QVERIFY(hint != nullptr);
     QCOMPARE(hint->property("level").toString(), QStringLiteral("ok"));
     QVERIFY(hint->text().contains(QStringLiteral("网关正常")));
+}
+
+void TestPages::networkDiagnosisButtonOpensDialog()
+{
+    pulse::ui::NetworkPage page;
+    auto *button = page.findChild<QPushButton *>(QStringLiteral("diagnosisButton"));
+    QVERIFY(button != nullptr);
+    QVERIFY(!button->isEnabled());   // 未注入控制器前禁用
+
+    FakeDiagnosisController fake;
+    page.setDiagnosisController(&fake);
+    QVERIFY(button->isEnabled());
+
+    button->click();
+    auto *dialog = page.findChild<QWidget *>(QStringLiteral("diagnosisDialog"));
+    QVERIFY(dialog != nullptr);
+    const auto rows = dialog->findChildren<QWidget *>(QStringLiteral("diagnosisRow"));
+    QCOMPARE(rows.size(), 6);
 }
 
 QTEST_MAIN(TestPages)

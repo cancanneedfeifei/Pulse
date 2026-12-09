@@ -59,6 +59,9 @@ target_sources(tst_monitor_service PRIVATE
     ${PROJECT_SOURCE_DIR}/src/app/SamplerWorker.cpp
 )
 pulse_add_test(tst_speedtest)
+pulse_add_test(tst_diagnosis)
+pulse_add_test(tst_diagnosis_probe)
+target_link_libraries(tst_diagnosis_probe PRIVATE pulse_platform)
 
 
 

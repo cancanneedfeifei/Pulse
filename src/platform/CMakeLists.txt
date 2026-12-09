@@ -35,6 +35,8 @@ add_library(pulse_platform STATIC
     win/WifiSwitcher.cpp
     win/NetworkDiagnostics.h
     win/NetworkDiagnostics.cpp
+    win/DiagnosisProbe.h
+    win/DiagnosisProbe.cpp
 )
 
 target_include_directories(pulse_platform PUBLIC ${PROJECT_SOURCE_DIR}/src)

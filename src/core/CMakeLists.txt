@@ -21,6 +21,9 @@ add_library(pulse_core STATIC
     wifi/WifiSwitchController.h
     net/ProxyEndpoint.h
     net/ProxyEndpoint.cpp
+    net/NetworkDiagnosis.h
+    net/NetworkDiagnosis.cpp
+    net/DiagnosisController.h
 )
 
 target_include_directories(pulse_core PUBLIC ${PROJECT_SOURCE_DIR}/src)

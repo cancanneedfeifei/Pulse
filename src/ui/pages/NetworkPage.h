@@ -6,6 +6,7 @@ class QLabel;
 class QPushButton;
 
 namespace pulse::core {
+class DiagnosisController;
 class SpeedTestController;
 class WifiSwitchController;
 struct NetworkInfo;
@@ -19,6 +20,7 @@ class MetricTile;
 class HardwareHero;
 class SectionPanel;
 class SpeedTestDialog;
+class NetworkDiagnosisDialog;
 
 class NetworkPage : public Page
 {
@@ -38,8 +40,12 @@ public:
     /// 由装配点注入（main.cpp）；为空时「切到 5 GHz」按钮禁用。
     void setWifiSwitchController(core::WifiSwitchController *controller);
 
+    /// 由装配点注入（main.cpp）；为空时「网络诊断」按钮禁用。
+    void setDiagnosisController(core::DiagnosisController *controller);
+
 private:
     void openSpeedTest();
+    void openDiagnosis();
     void startWifiSwitch();
     void renderWifi(const core::NetworkInfo *wifi);
     void renderConnectivity(const core::ConnectivityInfo &info);
@@ -62,6 +68,10 @@ private:
     QPushButton *m_speedTestButton = nullptr;
     SpeedTestDialog *m_speedTestDialog = nullptr;
     core::SpeedTestController *m_speedTest = nullptr;
+
+    QPushButton *m_diagnosisButton = nullptr;
+    NetworkDiagnosisDialog *m_diagnosisDialog = nullptr;
+    core::DiagnosisController *m_diagnosis = nullptr;
 
     SectionPanel *m_wifiPanel = nullptr;
     KeyValueTable *m_wifiTable = nullptr;

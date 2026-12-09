@@ -813,3 +813,41 @@ NetworkPageã€ŒWi-Fi é¢‘æ®µã€é¢æ¿
 | å±€é™ | åªå¯¹ã€ŒåŒä¸€ SSID åŒæ—¶å¹¿æ’­ 2.4G/5Gã€æœ‰æ•ˆï¼›è·¯ç”±å™¨æŠŠ 5G é…æˆç‹¬ç«‹ SSID æ—¶åº”å¼•å¯¼ç”¨æˆ·ç›´æŽ¥è¿ž |
 
 
+
+
+---
+
+## ¸½Â¼ J£ºÊÖ¶¯ÍøÂçÕï¶Ï£¨ÁùÏî¼ì²é£©
+
+ÓÃ»§µã¡¸ÍøÂçÕï¶Ï¡¹ºóÅÜÒ»´ÎµÄ**Ö»¶Á**Ìå¼ì£¬Í¬Ñù²»½øÈë²ÉÑùÁ´Â·¡¢²»²úÉú `SystemSnapshot`¡£
+
+```
+NetworkPage¡¸ÍøÂçÕï¶Ï¡¹°´Å¥
+   ©¸©¤ DiagnosisDialog£¨ui£¬Ö»ÒÀÀµ core ½Ó¿Ú£©
+        ©¸©¤ core::DiagnosisController::start()
+             ©¸©¤ app::DiagnosisService£¨×°Åäµã´´½¨£¬Ã¿´ÎÔËÐÐÐÂ½¨ QThread£©
+                  ©¸©¤ app::DiagnosisWorker::run()£¨¹¤×÷Ïß³Ì£¬×èÈûÅÜÍêÕûÁ÷³Ì£©
+                       ©À©¤ platform::DiagnosisProbe::{adapterFacts,ping,tcpConnect,interfaceTraffic,¡­}
+                       ©À©¤ platform::WifiLink::query() / sameChannelApCount()
+                       ©¸©¤ platform::NetworkDiagnostics::probe()£¨ÏµÍ³´úÀí£©
+             ¡û itemReady / progress / finished ¾­ QueuedConnection »Ø UI
+```
+
+| ¼ì²é | ÅÐ¾Ý£¨ãÐÖµÔÚ `core/net/NetworkDiagnosis.cpp`£© | ÓÃµ½µÄÏµÍ³½Ó¿Ú |
+|---|---|---|
+| ÍøÂçÁ¬½Ó | Íø¿¨ up ¡ú Íø¹Ø ICMP£¨4 °ü ¡Á 700 ms£©¡ú ÍâÍø TCP 443£»ÈÎÒ»»·Ê§°Ü¸ø Fail | `GetAdaptersAddresses`¡¢`IcmpSendEcho`¡¢`connect()` |
+| WLAN ÖÊÁ¿ | ·ÇÎÞÏß ¡ú Skip£»ÐÅºÅ < 60%¡¢¶ª°ü > 2%¡¢RTT ¶¶¶¯ > 50 ms¡¢Í¬Æµ AP ¡Ý 5 ¸ö ¡ú Warn | `WlanQueryInterface`¡¢`WlanGetNetworkBssList` |
+| ÍøÂçÐ­Òé | 169.254 µØÖ· / ÎÞÍø¹Ø / ÎÞ DNS / ´úÀí¿ªÁËµ«¶Ë¿Ú²»Í¨ ¡ú Fail£»Â·¾¶ MTU < 1500 ¡ú Warn | `GetIpForwardTable2`¡¢`WinHTTP` ´úÀíÌ½²â¡¢DF Î» ICMP |
+| DNS | 4 ¸öÓòÃû½âÎö³É¹¦ÂÊÓëÆ½¾ùÊ±ÑÓ£¨> 300 ms Warn£©£»½âÎöµ½ 0.0.0.0 / ±¾»ú/¾ÖÓòÍøµØÖ·ÅÐÎªÒÉËÆ½Ù³Ö | Ô­Ê¼ UDP ²éÑ¯£¨²»ÒÀÀµ Dnscache£© |
+| ºóÌ¨ÏÂÔØ | 1.5 s ´°¿ÚÄÚÍø¿¨×ÜÍÌÍÂ³ÖÐø > 1 MB/s ¡ú Warn£»Á½´Î²ÉÑùÊ§°Ü ¡ú Skip | `GetIfTable2` ¼ÆÊý²î·Ö |
+| Ó¦ÓÃÁªÍø | Dnscache / WlanSvc / NlaSvc / WinHttpAutoProxySvc ÊÇ·ñÔËÐÐ¡¢hosts ÊÇ·ñÆÁ±Î³£¼ûÓòÃû¡¢ÒÑ½¨Á¢ TCP Á¬½ÓÊý | SCM¡¢hosts ÎÄ¼þ¡¢`GetExtendedTcpTable` |
+
+| Ïî | Ô¼¶¨ |
+|---|---|
+| ÒÀÀµ·½Ïò | `ui ¡ú core`£¬`app ¡ú platform ¡ú core`£»UI ²»½Ó´¥ Win32¡¢²»½¨Ïß³Ì |
+| Ïß³Ì | ½öÕï¶ÏÆÚ¼ä 1 ¸öÁÙÊ±Ïß³Ì£¬½áÊø `quit() + wait()` »ØÊÕ£»³£×¤Ïß³ÌÊý²»±ä£¨UI + ²ÉÑù + Á¬½ÓÌ½²â£© |
+| È¡Ïû | `std::atomic_bool`£¬¹¤×÷Ïß³ÌÔÚÃ¿Ïî¼ì²éÖ®¼ä¼ì²é£»ÒÑÍê³ÉµÄ¼ì²é½á¹û±£Áô£¬×´Ì¬À¸ÏÔÊ¾¡¸ÒÑÈ¡Ïû¡¹ |
+| ½ø¶È | Ã¿Íê³ÉÒ»Ïî·¢ `itemReady(index, item)`£¬½çÃæÖðÐÐÌî½á¹û£¬²»ÊÇµÈÈ«²¿ÅÜÍê²ÅË¢ÐÂ |
+| Íø¿¨Ñ¡Ôñ | ´ò·ÖÌôÎïÀíÍø¿¨£¨ÎïÀí +5¡¢ÓÐÍø¹Ø +2¡¢Ä¬ÈÏÂ·ÓÉ +1£©£¬Ìø¹ý´úÀí TUN / ÐéÄâ½»»»»ú£ºTUN Íø¹Ø²»Ó¦´ð ICMP£¬ÄÃËü²âÁ¬Í¨ÐÔ±ØÈ»Îó±¨ |
+| ºóÌ¨Á÷Á¿ | Windows ²»Ìá¹©ÃâÌáÈ¨µÄ°´½ø³ÌÍÌÍÂ£¨ESTATS ÐèÖðÁ¬½Ó¿ªÆôÊÕ¼¯£©£¬Òò´ËÖ»ÅÐ"Íø¿¨ÉÏÓÐÃ»ÓÐ³ÖÐø´óÁ÷Á¿"£¬²»µãÃû½ø³Ì |
+| Ê§°ÜÐÐÎª | µ¥²½Ì½²âÊ§°Ü²»ÖÐ¶ÏÕûÂÖ£¬Ö»°Ñ¸ÃÏî±êÎª Fail/Skip ²¢Ð´Ô­Òò£»N/A ¹æÔòÍ¬ÑùÊÊÓÃ |

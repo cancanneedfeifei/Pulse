@@ -11,6 +11,7 @@
 #include "app/MonitorService.h"
 #include "app/SpeedTestService.h"
 #include "app/WifiSwitchService.h"
+#include "app/DiagnosisService.h"
 #include "core/alerts/TemperatureAlert.h"
 #include "core/settings/AppSettings.h"
 #include "core/store/SnapshotStore.h"
@@ -63,6 +64,10 @@ int main(int argc, char *argv[])
     // Wi-Fi 频段切换：wlanapi 实现在 platform，阻塞调用放进 app 的工作线程
     auto *wifiSwitch = new pulse::app::WifiSwitchService(&app);
     window.setWifiSwitchController(wifiSwitch);
+
+    // 手动网络诊断：六项探测全部阻塞，跑在独立线程，可取消
+    auto *diagnosis = new pulse::app::DiagnosisService(&app);
+    window.setDiagnosisController(diagnosis);
 
     auto *store = new pulse::core::SnapshotStore(pulse::core::SnapshotStore::kDefaultCapacity, &app);
     // 厂商后端是可选的：没有 NVIDIA 驱动时 initialize() 失败，GPU 通用能力照常
