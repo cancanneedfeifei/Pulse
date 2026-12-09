@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QDialog>
+#include <QStringList>
 #include <QVector>
 
 #include "core/net/NetworkDiagnosis.h"
@@ -33,6 +34,7 @@ public:
 
 private slots:
     void startOrCancel();
+    void applyItemStarted(int index);
     void applyItem(int index, const core::DiagnosisItem &item);
     void applyProgress(int finished, int total);
     void applyReport(const core::DiagnosisReport &report);
@@ -47,6 +49,7 @@ private:
 
     core::DiagnosisController *m_controller = nullptr;
     QVector<DiagnosisRow *> m_rows;
+    QStringList m_rowTitles;
     QLabel *m_status = nullptr;
     BarMeter *m_progress = nullptr;
     QPushButton *m_action = nullptr;

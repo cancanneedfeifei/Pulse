@@ -409,6 +409,7 @@ QListWidget#settingsNav::item:selected {
     border: 1px solid @border;
     border-radius: 6px;
 }
+#diagnosisRow[running="true"] { border-color: @primary; }
 #diagnosisRowTitle { color: @text; font-size: 13px; font-weight: 600; background: transparent; }
 #diagnosisRowSummary { color: @secondaryText; font-size: 12px; background: transparent; }
 #diagnosisRowSummary[state="pass"] { color: @success; }

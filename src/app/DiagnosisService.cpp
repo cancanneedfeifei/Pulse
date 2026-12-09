@@ -1,6 +1,7 @@
 #include "app/DiagnosisService.h"
 
 #include <QDateTime>
+#include <QElapsedTimer>
 #include <QMetaType>
 #include <QThread>
 
@@ -20,6 +21,8 @@ constexpr int kWlanPingCount = 10;
 constexpr int kWlanPingTimeoutMs = 400;
 constexpr int kTcpProbeTimeoutMs = 2500;
 constexpr int kBackgroundWindowMs = 1500;
+/// 单项最快 320 ms 才出结果：够 UI 转一圈，又不至于让「逐项检测」看起来是瞬间刷完。
+constexpr int kMinStepVisibleMs = 320;
 
 struct ExternalTarget {
     const char *host;
@@ -80,11 +83,20 @@ void DiagnosisWorker::run()
         emit progress(finished, kTotalChecks);
     };
     const auto stopRequested = [this] { return m_cancelled.load(); };
+    const auto pace = [](const QElapsedTimer &timer) {
+        const qint64 elapsed = timer.elapsed();
+        if (elapsed < kMinStepVisibleMs) {
+            QThread::msleep(static_cast<unsigned long>(kMinStepVisibleMs - elapsed));
+        }
+    };
 
     try {
         const platform::AdapterFacts adapter = platform::DiagnosisProbe::adapterFacts();
 
         // ---- 1. 网络连接 ----
+        emit itemStarted(0);
+        QElapsedTimer stepTimer;
+        stepTimer.start();
         core::ConnectivityFacts connectivity;
         connectivity.adapterUp = adapter.anyUp;
         connectivity.adapterName = adapter.name;
@@ -105,6 +117,7 @@ void DiagnosisWorker::run()
                 ++connectivity.externalOk;
             }
         }
+        pace(stepTimer);
         step(core::judgeConnectivity(connectivity));
         if (stopRequested()) {
             emit cancelled();
@@ -112,6 +125,8 @@ void DiagnosisWorker::run()
         }
 
         // ---- 2. WLAN 质量 ----
+        emit itemStarted(1);
+        stepTimer.restart();
         core::WlanFacts wlan;
         if (const auto link = platform::WifiLink::query(); link.has_value() && link->connected) {
             wlan.isWireless = true;
@@ -130,6 +145,7 @@ void DiagnosisWorker::run()
             }
             wlan.sameChannelAps = platform::DiagnosisProbe::sameChannelApCount(link->ssid, link->channel);
         }
+        pace(stepTimer);
         step(core::judgeWlanQuality(wlan));
         if (stopRequested()) {
             emit cancelled();
@@ -137,6 +153,8 @@ void DiagnosisWorker::run()
         }
 
         // ---- 3. 网络协议 ----
+        emit itemStarted(2);
+        stepTimer.restart();
         core::ProtocolFacts protocol;
         protocol.ipv4 = adapter.ipv4;
         protocol.selfAssigned = adapter.ipv4.startsWith(QStringLiteral("169.254."));
@@ -155,6 +173,7 @@ void DiagnosisWorker::run()
                 protocol.mtuMidOk = platform::DiagnosisProbe::ping(mtuHost, 1, 900, true, 1400).ok;
             }
         }
+        pace(stepTimer);
         step(core::judgeProtocol(protocol));
         if (stopRequested()) {
             emit cancelled();
@@ -162,6 +181,8 @@ void DiagnosisWorker::run()
         }
 
         // ---- 4. DNS ----
+        emit itemStarted(3);
+        stepTimer.restart();
         core::DnsFacts dnsFacts;
         dnsFacts.total = kDnsHosts.size();
         qint64 totalMs = 0;
@@ -218,6 +239,7 @@ void DiagnosisWorker::run()
             }
         }
         dnsFacts.hijackDetail = hijackDetail;
+        pace(stepTimer);
         step(core::judgeDns(dnsFacts));
         if (stopRequested()) {
             emit cancelled();
@@ -225,6 +247,8 @@ void DiagnosisWorker::run()
         }
 
         // ---- 5. 后台下载 ----
+        emit itemStarted(4);
+        stepTimer.restart();
         // Windows 没有免提权的按进程流量来源（ESTATS 需要逐连接开启收集），
         // 因此这里只测「网卡总流量」的持续值，判为后台下载的依据是持续占用带宽。
         core::BackgroundFacts background;
@@ -237,6 +261,7 @@ void DiagnosisWorker::run()
             background.totalRxBytesPerSec = static_cast<double>(after.rxBytes - before.rxBytes) / seconds;
             background.totalTxBytesPerSec = static_cast<double>(after.txBytes - before.txBytes) / seconds;
         }
+        pace(stepTimer);
         step(core::judgeBackgroundTraffic(background));
         if (stopRequested()) {
             emit cancelled();
@@ -244,6 +269,8 @@ void DiagnosisWorker::run()
         }
 
         // ---- 6. 应用联网 ----
+        emit itemStarted(5);
+        stepTimer.restart();
         core::AppConnectivityFacts appFacts;
         const QVector<platform::ServiceState> services = platform::DiagnosisProbe::queryServices(kCoreServices);
         for (const platform::ServiceState &service : services) {
@@ -253,6 +280,7 @@ void DiagnosisWorker::run()
         }
         appFacts.suspiciousHosts = platform::DiagnosisProbe::suspiciousHostsEntries();
         appFacts.establishedConnections = platform::DiagnosisProbe::establishedConnectionCount();
+        pace(stepTimer);
         step(core::judgeAppConnectivity(appFacts));
     } catch (...) {
         // 探测异常不应让线程函数逃逸异常（AGENTS §7.2）。
@@ -303,6 +331,7 @@ void DiagnosisService::start()
     m_worker->moveToThread(m_thread);
 
     connect(m_thread, &QThread::started, m_worker, &DiagnosisWorker::run);
+    connect(m_worker, &DiagnosisWorker::itemStarted, this, &DiagnosisController::itemStarted, Qt::QueuedConnection);
     connect(m_worker, &DiagnosisWorker::itemReady, this, &DiagnosisController::itemReady, Qt::QueuedConnection);
     connect(m_worker, &DiagnosisWorker::progress, this, &DiagnosisController::progress, Qt::QueuedConnection);
     connect(m_worker, &DiagnosisWorker::completed, this, &DiagnosisService::handleCompleted, Qt::QueuedConnection);

@@ -25,6 +25,7 @@ public slots:
     void run();
 
 signals:
+    void itemStarted(int index);
     void itemReady(int index, const pulse::core::DiagnosisItem &item);
     void progress(int finished, int total);
     void completed(const pulse::core::DiagnosisReport &report);

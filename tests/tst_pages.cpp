@@ -53,6 +53,7 @@ private slots:
     void wifiPanelShows5GHzAsHealthy();
     void wifiPanelWarnsOn24GHzAndSwitches();
     void networkDiagnosisButtonOpensDialog();
+    void diagnosisRowsShowSpinnerWhileRunning();
     void connPanelWarnsOnDeadProxy();
     void connPanelOkWhenProxyDisabled();
 };
@@ -355,6 +356,9 @@ public:
     void start() override { ++startCount; }
     void cancel() override { ++cancelCount; }
     bool isRunning() const override { return false; }
+
+    void emitStarted(int index) { emit itemStarted(index); }
+    void emitItem(int index, const pulse::core::DiagnosisItem &item) { emit itemReady(index, item); }
 
     int startCount = 0;
     int cancelCount = 0;
@@ -799,6 +803,47 @@ void TestPages::wifiPanelWarnsOn24GHzAndSwitches()
     QCOMPARE(button->text(), QStringLiteral("切到 5 GHz"));
     QVERIFY(hint->text().contains(QStringLiteral("已切到 5 GHz")));
     QCOMPARE(hint->property("level").toString(), QStringLiteral("ok"));
+}
+
+void TestPages::diagnosisRowsShowSpinnerWhileRunning()
+{
+    pulse::ui::NetworkPage page;
+    FakeDiagnosisController fake;
+    page.setDiagnosisController(&fake);
+
+    auto *button = page.findChild<QPushButton *>(QStringLiteral("diagnosisButton"));
+    QVERIFY(button != nullptr);
+    button->click();
+
+    auto *dialog = page.findChild<QWidget *>(QStringLiteral("diagnosisDialog"));
+    QVERIFY(dialog != nullptr);
+    const auto rows = dialog->findChildren<QWidget *>(QStringLiteral("diagnosisRow"));
+    QCOMPARE(rows.size(), 6);
+
+    fake.emitStarted(2);
+    auto *spinner = rows.at(2)->findChild<QWidget *>(QStringLiteral("diagnosisSpinner"));
+    QVERIFY(spinner != nullptr);
+    QVERIFY2(!spinner->isHidden(), "正在检测的行必须显示转圈动画");
+    auto *summary = rows.at(2)->findChild<QLabel *>(QStringLiteral("diagnosisRowSummary"));
+    QVERIFY(summary != nullptr);
+    QCOMPARE(summary->text(), QStringLiteral("正在检测…"));
+
+    for (int index = 0; index < rows.size(); ++index) {
+        if (index == 2) {
+            continue;
+        }
+        auto *other = rows.at(index)->findChild<QWidget *>(QStringLiteral("diagnosisSpinner"));
+        QVERIFY2(other == nullptr || other->isHidden(), "未开始的行不应出现转圈动画");
+    }
+
+    pulse::core::DiagnosisItem item;
+    item.check = pulse::core::DiagnosisCheck::Protocol;
+    item.status = pulse::core::DiagnosisStatus::Fail;
+    item.summary = QStringLiteral("测试结论");
+    fake.emitItem(2, item);
+
+    QVERIFY2(spinner->isHidden(), "结果到达后转圈动画必须收起");
+    QCOMPARE(summary->text(), QStringLiteral("测试结论"));
 }
 
 void TestPages::connPanelWarnsOnDeadProxy()

@@ -6,6 +6,8 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 
+#include "ui/widgets/Spinner.h"
+
 namespace pulse::ui {
 namespace {
 
@@ -72,13 +74,17 @@ DiagnosisRow::DiagnosisRow(core::DiagnosisCheck check, QWidget *parent)
     m_summary->setWordWrap(true);
     head->addWidget(m_summary, 1, 1);
 
+    m_spinner = new Spinner(this);
+    m_spinner->setObjectName(QStringLiteral("diagnosisSpinner"));
+    head->addWidget(m_spinner, 0, 2, Qt::AlignRight | Qt::AlignVCenter);
+
     m_toggle = new QToolButton(this);
     m_toggle->setObjectName(QStringLiteral("diagnosisDetailToggle"));
     m_toggle->setText(QStringLiteral("明细"));
     m_toggle->setCheckable(true);
     m_toggle->setCursor(Qt::PointingHandCursor);
     m_toggle->setVisible(false);
-    head->addWidget(m_toggle, 0, 2, 2, 1, Qt::AlignTop | Qt::AlignRight);
+    head->addWidget(m_toggle, 1, 2, Qt::AlignRight | Qt::AlignVCenter);
     head->setColumnStretch(1, 1);
 
     outer->addLayout(head);
@@ -99,6 +105,7 @@ DiagnosisRow::DiagnosisRow(core::DiagnosisCheck check, QWidget *parent)
 
 void DiagnosisRow::setResult(const core::DiagnosisItem &item)
 {
+    setRunning(false);
     setStatus(item.status);
     m_summary->setText(item.summary.isEmpty() ? core::diagnosisStatusName(item.status) : item.summary);
     m_detail->setText(item.details.join(QLatin1Char('\n')));
@@ -113,6 +120,7 @@ void DiagnosisRow::setResult(const core::DiagnosisItem &item)
 
 void DiagnosisRow::reset()
 {
+    setRunning(false);
     setStatus(core::DiagnosisStatus::Unknown);
     m_summary->setText(QStringLiteral("待检"));
     m_detail->clear();
@@ -120,6 +128,37 @@ void DiagnosisRow::reset()
     m_hasDetail = false;
     m_toggle->setChecked(false);
     m_toggle->setVisible(false);
+}
+
+void DiagnosisRow::setRunning(bool running)
+{
+    if (m_running == running) {
+        return;
+    }
+    m_running = running;
+
+    m_spinner->setVisible(running);
+    if (running) {
+        // 进行中不显示上一轮结论，避免「正在检测…」和旧结果同时出现。
+        m_summary->setText(QStringLiteral("正在检测…"));
+        m_detail->setVisible(false);
+        m_toggle->setVisible(false);
+        setStatus(core::DiagnosisStatus::Unknown);
+    }
+    refreshRowStyle();
+}
+
+bool DiagnosisRow::isRunning() const
+{
+    return m_running;
+}
+
+void DiagnosisRow::refreshRowStyle()
+{
+    setProperty("running", m_running);
+    style()->unpolish(this);
+    style()->polish(this);
+    update();
 }
 
 QString DiagnosisRow::summaryText() const

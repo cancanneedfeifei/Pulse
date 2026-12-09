@@ -29,6 +29,8 @@ add_library(pulse_ui STATIC
     diagnosis/NetworkDiagnosisDialog.cpp
     widgets/BarMeter.h
     widgets/BarMeter.cpp
+    widgets/Spinner.h
+    widgets/Spinner.cpp
     widgets/MetricTile.h
     widgets/MetricTile.cpp
     widgets/RangeSelector.h

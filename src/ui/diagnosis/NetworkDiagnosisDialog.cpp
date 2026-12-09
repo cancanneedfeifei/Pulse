@@ -79,6 +79,7 @@ NetworkDiagnosisDialog::NetworkDiagnosisDialog(core::DiagnosisController *contro
     for (core::DiagnosisCheck check : kChecks) {
         auto *row = new DiagnosisRow(check, list);
         m_rows.append(row);
+        m_rowTitles.append(core::diagnosisCheckTitle(check));
         listLayout->addWidget(row);
     }
     listLayout->addStretch(1);
@@ -123,6 +124,8 @@ NetworkDiagnosisDialog::NetworkDiagnosisDialog(core::DiagnosisController *contro
     outer->addLayout(buttons);
 
     if (m_controller != nullptr) {
+        connect(m_controller, &core::DiagnosisController::itemStarted, this,
+                &NetworkDiagnosisDialog::applyItemStarted);
         connect(m_controller, &core::DiagnosisController::itemReady, this, &NetworkDiagnosisDialog::applyItem);
         connect(m_controller, &core::DiagnosisController::progress, this, &NetworkDiagnosisDialog::applyProgress);
         connect(m_controller, &core::DiagnosisController::finished, this, &NetworkDiagnosisDialog::applyReport);
@@ -146,6 +149,19 @@ void NetworkDiagnosisDialog::startOrCancel()
     m_status->setText(QStringLiteral("开始检查…"));
     setRunning(true);
     m_controller->start();
+}
+
+void NetworkDiagnosisDialog::applyItemStarted(int index)
+{
+    if (index < 0 || index >= m_rows.size()) {
+        return;
+    }
+    m_rows.at(index)->setRunning(true);
+    m_progress->setValue(core::Metric<double>::available(static_cast<double>(index) / m_rows.size()));
+    m_status->setText(QStringLiteral("正在检查（%1/%2）· %3")
+                          .arg(index + 1)
+                          .arg(m_rows.size())
+                          .arg(m_rowTitles.value(index)));
 }
 
 void NetworkDiagnosisDialog::applyItem(int index, const core::DiagnosisItem &item)
@@ -205,6 +221,12 @@ void NetworkDiagnosisDialog::setRunning(bool running)
     m_running = running;
     m_action->setText(running ? QStringLiteral("取消") : QStringLiteral("重新诊断"));
     m_action->setEnabled(m_controller != nullptr);
+    if (!running) {
+        // 取消或异常结束时，残留的转圈动画必须收掉。
+        for (DiagnosisRow *row : m_rows) {
+            row->setRunning(false);
+        }
+    }
 }
 
 int NetworkDiagnosisDialog::rowCount() const

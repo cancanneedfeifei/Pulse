@@ -817,37 +817,41 @@ NetworkPage「Wi-Fi 频段」面板
 
 ---
 
-## ��¼ J���ֶ�������ϣ������飩
+## 附录 J：手动网络诊断（六项检查）
 
-�û��㡸������ϡ�����һ�ε�**ֻ��**��죬ͬ�������������·�������� `SystemSnapshot`��
+用户点「网络诊断」后跑一次的**只读**体检，同样不进入采样链路、不产生 `SystemSnapshot`。
 
 ```
-NetworkPage��������ϡ���ť
-   ���� DiagnosisDialog��ui��ֻ���� core �ӿڣ�
-        ���� core::DiagnosisController::start()
-             ���� app::DiagnosisService��װ��㴴����ÿ�������½� QThread��
-                  ���� app::DiagnosisWorker::run()�������̣߳��������������̣�
-                       ���� platform::DiagnosisProbe::{adapterFacts,ping,tcpConnect,interfaceTraffic,��}
-                       ���� platform::WifiLink::query() / sameChannelApCount()
-                       ���� platform::NetworkDiagnostics::probe()��ϵͳ������
-             �� itemReady / progress / finished �� QueuedConnection �� UI
+NetworkPage「网络诊断」按钮
+   └─ DiagnosisDialog（ui，只依赖 core 接口）
+        └─ core::DiagnosisController::start()
+             └─ app::DiagnosisService（装配点创建，每次运行新建 QThread）
+                  └─ app::DiagnosisWorker::run()（工作线程，阻塞跑完整流程）
+                       ├─ platform::DiagnosisProbe::{adapterFacts,ping,tcpConnect,interfaceTraffic,…}
+                       ├─ platform::WifiLink::query() / sameChannelApCount()
+                       └─ platform::NetworkDiagnostics::probe()（系统代理）
+             ← itemStarted / itemReady / progress / finished 经 QueuedConnection 回 UI
 ```
 
-| ��� | �оݣ���ֵ�� `core/net/NetworkDiagnosis.cpp`�� | �õ���ϵͳ�ӿ� |
+- 六项严格串行：`DiagnosisWorker` 每开始一项先发 `itemStarted(index)`，UI 把对应行切成「正在检测…」并显示转圈动画（`ui/widgets/Spinner`，QPainter 画的 270° 弧），完成后 `itemReady` 收起动画、填入结论。
+- 单项最短展示 320 ms（`kMinStepVisibleMs`）：否则「应用联网」这类毫秒级检查会一闪而过，看不出逐项节奏。
+- 取消、异常结束、重跑都用 `setRunning(false)` 统一收掉所有动画，避免残留转圈。
+
+| 检查 | 判据（阈值在 `core/net/NetworkDiagnosis.cpp`） | 用到的系统接口 |
 |---|---|---|
-| �������� | ���� up �� ���� ICMP��4 �� �� 700 ms���� ���� TCP 443����һ��ʧ�ܸ� Fail | `GetAdaptersAddresses`��`IcmpSendEcho`��`connect()` |
-| WLAN ���� | ������ �� Skip���ź� < 60%������ > 2%��RTT ���� > 50 ms��ͬƵ AP �� 5 �� �� Warn | `WlanQueryInterface`��`WlanGetNetworkBssList` |
-| ����Э�� | 169.254 ��ַ / ������ / �� DNS / �������˵��˿ڲ�ͨ �� Fail��·�� MTU < 1500 �� Warn | `GetIpForwardTable2`��`WinHTTP` ����̽�⡢DF λ ICMP |
-| DNS | 4 �����������ɹ�����ƽ��ʱ�ӣ�> 300 ms Warn���������� 0.0.0.0 / ����/��������ַ��Ϊ���ƽٳ� | ԭʼ UDP ��ѯ�������� Dnscache�� |
-| ��̨���� | 1.5 s ���������������³��� > 1 MB/s �� Warn�����β���ʧ�� �� Skip | `GetIfTable2` ������� |
-| Ӧ������ | Dnscache / WlanSvc / NlaSvc / WinHttpAutoProxySvc �Ƿ����С�hosts �Ƿ����γ����������ѽ��� TCP ������ | SCM��hosts �ļ���`GetExtendedTcpTable` |
+| 网络连接 | 网卡 up → 网关 ICMP（4 包 × 700 ms）→ 外网 TCP 443；任一环失败给 Fail | `GetAdaptersAddresses`、`IcmpSendEcho`、`connect()` |
+| WLAN 质量 | 非无线 → Skip；信号 < 60%、丢包 > 2%、RTT 抖动 > 50 ms、同频 AP ≥ 5 个 → Warn | `WlanQueryInterface`、`WlanGetNetworkBssList` |
+| 网络协议 | 169.254 地址 / 无网关 / 无 DNS / 代理开了但端口不通 → Fail；路径 MTU < 1500 → Warn | `GetIpForwardTable2`、`WinHTTP` 代理探测、DF 位 ICMP |
+| DNS | 4 个域名解析成功率与平均时延（> 300 ms Warn）；解析到 0.0.0.0 / 本机/局域网地址判为疑似劫持 | 原始 UDP 查询（不依赖 Dnscache） |
+| 后台下载 | 1.5 s 窗口内网卡总吞吐持续 > 1 MB/s → Warn；两次采样失败 → Skip | `GetIfTable2` 计数差分 |
+| 应用联网 | Dnscache / WlanSvc / NlaSvc / WinHttpAutoProxySvc 是否运行、hosts 是否屏蔽常见域名、已建立 TCP 连接数 | SCM、hosts 文件、`GetExtendedTcpTable` |
 
-| �� | Լ�� |
+| 项 | 约定 |
 |---|---|
-| �������� | `ui �� core`��`app �� platform �� core`��UI ���Ӵ� Win32�������߳� |
-| �߳� | ������ڼ� 1 ����ʱ�̣߳����� `quit() + wait()` ���գ���פ�߳������䣨UI + ���� + ����̽�⣩ |
-| ȡ�� | `std::atomic_bool`�������߳���ÿ����֮���飻����ɵļ����������״̬����ʾ����ȡ���� |
-| ���� | ÿ���һ� `itemReady(index, item)`�������������������ǵ�ȫ�������ˢ�� |
-| ����ѡ�� | ������������������� +5�������� +2��Ĭ��·�� +1������������ TUN / ���⽻������TUN ���ز�Ӧ�� ICMP����������ͨ�Ա�Ȼ�� |
-| ��̨���� | Windows ���ṩ����Ȩ�İ��������£�ESTATS �������ӿ����ռ��������ֻ��"��������û�г���������"������������ |
-| ʧ����Ϊ | ����̽��ʧ�ܲ��ж����֣�ֻ�Ѹ����Ϊ Fail/Skip ��дԭ��N/A ����ͬ������ |
+| 依赖方向 | `ui → core`，`app → platform → core`；UI 不接触 Win32、不建线程 |
+| 线程 | 仅诊断期间 1 个临时线程，结束 `quit() + wait()` 回收；常驻线程数不变（UI + 采样 + 连接探测） |
+| 取消 | `std::atomic_bool`，工作线程在每项检查之间检查；已完成的检查结果保留，状态栏显示「已取消」 |
+| 进度 | 每完成一项发 `itemReady(index, item)`，界面逐行填结果，不是等全部跑完才刷新 |
+| 网卡选择 | 打分挑物理网卡（物理 +5、有网关 +2、默认路由 +1），跳过代理 TUN / 虚拟交换机：TUN 网关不应答 ICMP，拿它测连通性必然误报 |
+| 后台流量 | Windows 不提供免提权的按进程吞吐（ESTATS 需逐连接开启收集），因此只判"网卡上有没有持续大流量"，不点名进程 |
+| 失败行为 | 单步探测失败不中断整轮，只把该项标为 Fail/Skip 并写原因；N/A 规则同样适用 |
