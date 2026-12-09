@@ -158,6 +158,21 @@ struct NetworkInfo {
     bool bandPreferred = false; ///< 5 GHz/6 GHz 时为 true
 };
 
+/// 系统代理模式（HKCU\...\Internet Settings）。
+enum class ProxyMode { Disabled, Manual, AutoConfig };
+
+/// 连接状态：系统代理 + 默认路由。只读，不发起外网请求。
+/// 代理软件非正常退出后，ProxyEnable 会残留在注册表里，此时所有走系统代理的
+/// 请求都会失败（WinHTTP 12029），这个结构用来把该状态显式暴露给 UI。
+struct ConnectivityInfo {
+    ProxyMode proxyMode = ProxyMode::Disabled;
+    QString proxyServer;          ///< 手动代理 "host:port"；AutoConfig 时为空
+    bool proxyReachable = false;  ///< 仅 Manual 有意义：TCP 连接是否成功
+    bool hasDefaultRoute = false;
+    QString gatewayAddress;       ///< 默认网关，未知为空
+    qint64 checkedAtMs = 0;       ///< 最近一次探测时刻
+};
+
 enum class ChargeState { Unknown, Charging, Discharging, Full, NotCharging };
 
 struct PowerInfo {
@@ -187,9 +202,11 @@ struct SystemSnapshot {
     std::vector<PhysicalDiskInfo> physicalDisks;
     std::vector<VolumeInfo> volumes;
     std::vector<NetworkInfo> network;
+    ConnectivityInfo connectivity;
     PowerInfo power;
 };
 
 } // namespace pulse::core
 
 Q_DECLARE_METATYPE(pulse::core::SystemSnapshot)
+Q_DECLARE_METATYPE(pulse::core::ConnectivityInfo)

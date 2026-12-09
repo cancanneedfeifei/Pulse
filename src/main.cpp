@@ -7,6 +7,7 @@
 #include <QMessageBox>
 #include <QStandardPaths>
 
+#include "app/ConnectivityService.h"
 #include "app/MonitorService.h"
 #include "app/SpeedTestService.h"
 #include "app/WifiSwitchService.h"
@@ -77,6 +78,12 @@ int main(int argc, char *argv[])
 
     QObject::connect(service, &pulse::app::MonitorService::snapshotReady,
                      store, &pulse::core::SnapshotStore::append);
+
+    // 连接状态探测：注册表读取 + 代理端口 TCP 测试都在独立线程（10 s 一次）
+    auto *connectivity = new pulse::app::ConnectivityService(&app);
+    QObject::connect(connectivity, &pulse::app::ConnectivityService::updated,
+                     service, &pulse::app::MonitorService::setConnectivityInfo);
+    connectivity->start();
 
     // F3：设置与高温告警
     pulse::core::TemperatureAlert temperatureAlert;

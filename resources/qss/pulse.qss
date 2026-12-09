@@ -391,6 +391,11 @@ QListWidget#settingsNav::item:selected {
 #wifiHint[level="warn"] { color: @warning; }
 #wifiHint[level="ok"] { color: @success; }
 #wifiHint[level="danger"] { color: @danger; }
+
+#connHint { color: @secondaryText; font-size: 12px; background: transparent; }
+#connHint[level="warn"] { color: @warning; }
+#connHint[level="ok"] { color: @success; }
+#connHint[level="danger"] { color: @danger; }
 #wifiSwitchButton {
     background: @primary;
     color: @background;

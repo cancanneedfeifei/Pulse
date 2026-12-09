@@ -107,6 +107,11 @@ void SamplerWorker::setInterval(int intervalMs)
     }
 }
 
+void SamplerWorker::setConnectivity(const core::ConnectivityInfo &info)
+{
+    m_connectivity = info;
+}
+
 void SamplerWorker::tick()
 {
     if (!m_ready) {
@@ -115,6 +120,7 @@ void SamplerWorker::tick()
 
     core::SystemSnapshot snapshot;
     snapshot.timestampMs = QDateTime::currentMSecsSinceEpoch();
+    snapshot.connectivity = m_connectivity;
 
     m_cpuProvider->sample(snapshot.cpu);
     m_memoryProvider->sample(snapshot.memory);

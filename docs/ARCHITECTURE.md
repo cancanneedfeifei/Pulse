@@ -355,6 +355,18 @@ struct NetworkInfo {
     bool bandPreferred = false;                 // 5G/6G
 };
 
+enum class ProxyMode { Disabled, Manual, AutoConfig };
+
+// 连接状态：与网卡指标不同，系统代理是「系统级」状态，不由某个网卡决定。
+struct ConnectivityInfo {
+    ProxyMode proxyMode = ProxyMode::Disabled;
+    QString proxyServer;                        // "127.0.0.1:7897"，AutoConfig 时为空
+    bool proxyReachable = false;                // 系统代理端口 TCP 是否可连
+    bool hasDefaultRoute = false;
+    QString gatewayAddress;
+    qint64 checkedAtMs = 0;                     // 0 = 尚未探测
+};
+
 enum class ChargeState { Unknown, Charging, Discharging, Full, NotCharging };
 
 struct PowerInfo {
@@ -375,6 +387,7 @@ struct SystemSnapshot {
     std::vector<PhysicalDiskInfo> physicalDisks;  // 物理盘列表
     std::vector<VolumeInfo> volumes;             // 逻辑卷列表（与物理盘解耦）
     std::vector<NetworkInfo> network;           // 网卡列表
+    ConnectivityInfo connectivity;              // 系统代理 / 默认网关（系统级，非网卡级）
     PowerInfo power;
 };
 ```
@@ -464,8 +477,12 @@ Windows APIs / Hardware SDKs
 |---|---|---|---|
 | UI（主）线程 | 1 | 事件循环、Widgets、绘制 | 不做 I/O |
 | 采样线程 | 1（Phase 2 起） | 定时采集 + 组装快照 | `QThread` + `SamplerWorker`（moveToThread）；Phase 1 不存在该线程 |
+| 连接探测线程 | 1（P0 起） | 注册表读取 + 系统代理端口 TCP 测试（10 s 一次） | `QThread` + `ConnectivityWorker`；TCP 超时 200 ms，结果经 `MonitorService::setConnectivityInfo` 汇入下一帧快照 |
 | 慢速采集线程 | 0 → 1（按需） | WMI / SMART / 厂商 SDK 首次探测 | 仅当某 provider 最坏耗时 > 50 ms 时启用 |
 | 系统/驱动线程 | N | 不在我们控制内 | 不等待它们的回调 |
+
+**为什么连接探测单独一条线程**：`connect()` 到本机代理端口在「代理软件未运行」时最长要等满超时（200 ms），而 `RegGetValueW` 也可能被安全软件拖慢；这类延迟不该进入 1 Hz 的采样节拍，否则快照会抖动。UI 仍只消费一种数据源（`SystemSnapshot.connectivity`），不直接读注册表。
+
 
 ### 8.2 通信规则
 

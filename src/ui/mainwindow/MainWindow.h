@@ -79,6 +79,12 @@ protected:
 private:
     void buildUi();
 
+    /// 当前可见页（页面都在 QScrollArea 里）。
+    Page *visiblePage() const;
+
+    /// 用最近一份快照/历史补刷当前页（切页时调用）。
+    void refreshCurrentPage();
+
     TopBar *m_topBar = nullptr;
     SideNav *m_sideNav = nullptr;
     QStackedWidget *m_stack = nullptr;
@@ -91,6 +97,12 @@ private:
     bool m_closeToTray = true;
     TaskbarMonitor *m_taskbarMonitor = nullptr;
     SettingsPage *m_settingsPage = nullptr;
+
+    // 隐藏页不刷新：缓存最近一份数据，切页时补刷
+    core::SystemSnapshot m_lastSnapshot;
+    core::HistorySnapshot m_lastHistory;
+    bool m_hasSnapshot = false;
+    bool m_hasHistory = false;
 };
 
 } // namespace pulse::ui

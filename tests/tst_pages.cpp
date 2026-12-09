@@ -51,6 +51,8 @@ private slots:
     void wifiPanelHiddenWithoutWirelessNic();
     void wifiPanelShows5GHzAsHealthy();
     void wifiPanelWarnsOn24GHzAndSwitches();
+    void connPanelWarnsOnDeadProxy();
+    void connPanelOkWhenProxyDisabled();
 };
 
 void TestPages::pagesHaveExpectedObjectNames()
@@ -779,6 +781,51 @@ void TestPages::wifiPanelWarnsOn24GHzAndSwitches()
     QCOMPARE(button->text(), QStringLiteral("切到 5 GHz"));
     QVERIFY(hint->text().contains(QStringLiteral("已切到 5 GHz")));
     QCOMPARE(hint->property("level").toString(), QStringLiteral("ok"));
+}
+
+void TestPages::connPanelWarnsOnDeadProxy()
+{
+    pulse::ui::NetworkPage page;
+
+    pulse::core::SystemSnapshot snapshot;
+    snapshot.connectivity.proxyMode = pulse::core::ProxyMode::Manual;
+    snapshot.connectivity.proxyServer = QStringLiteral("127.0.0.1:7897");
+    snapshot.connectivity.proxyReachable = false;
+    snapshot.connectivity.hasDefaultRoute = true;
+    snapshot.connectivity.gatewayAddress = QStringLiteral("192.168.3.1");
+    snapshot.connectivity.checkedAtMs = 1;
+    page.setSnapshot(snapshot);
+
+    auto *hint = page.findChild<QLabel *>(QStringLiteral("connHint"));
+    QVERIFY(hint != nullptr);
+    QCOMPARE(hint->property("level").toString(), QStringLiteral("danger"));
+    QVERIFY2(hint->text().contains(QStringLiteral("代理软件可能未运行")),
+             "代理端口不可达时要给出可执行的原因");
+
+    bool hasProxyRow = false;
+    for (const auto *label : page.findChildren<QLabel *>()) {
+        if (label->text().contains(QStringLiteral("127.0.0.1:7897"))) {
+            hasProxyRow = true;
+        }
+    }
+    QVERIFY2(hasProxyRow, "面板应显示系统代理地址");
+}
+
+void TestPages::connPanelOkWhenProxyDisabled()
+{
+    pulse::ui::NetworkPage page;
+
+    pulse::core::SystemSnapshot snapshot;
+    snapshot.connectivity.proxyMode = pulse::core::ProxyMode::Disabled;
+    snapshot.connectivity.hasDefaultRoute = true;
+    snapshot.connectivity.gatewayAddress = QStringLiteral("192.168.3.1");
+    snapshot.connectivity.checkedAtMs = 1;
+    page.setSnapshot(snapshot);
+
+    auto *hint = page.findChild<QLabel *>(QStringLiteral("connHint"));
+    QVERIFY(hint != nullptr);
+    QCOMPARE(hint->property("level").toString(), QStringLiteral("ok"));
+    QVERIFY(hint->text().contains(QStringLiteral("网关正常")));
 }
 
 QTEST_MAIN(TestPages)

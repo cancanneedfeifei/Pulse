@@ -79,6 +79,20 @@ bool parseTarget(const char *url, Target *target)
 
 QString errorText(const char *stage, DWORD code)
 {
+    // 常见 WinHTTP 错误给出可执行的解释，避免只有数字。
+    switch (code) {
+    case ERROR_WINHTTP_CANNOT_CONNECT:
+        return QStringLiteral("%1：无法连接服务器（系统代理是否指向未运行的代理软件？）")
+            .arg(QLatin1String(stage));
+    case ERROR_WINHTTP_NAME_NOT_RESOLVED:
+        return QStringLiteral("%1：域名解析失败（检查 DNS）").arg(QLatin1String(stage));
+    case ERROR_WINHTTP_TIMEOUT:
+        return QStringLiteral("%1：请求超时").arg(QLatin1String(stage));
+    case ERROR_WINHTTP_CONNECTION_ERROR:
+        return QStringLiteral("%1：连接被中断（TLS 或网络不稳定）").arg(QLatin1String(stage));
+    default:
+        break;
+    }
     return QStringLiteral("%1（WinHTTP %2）").arg(QLatin1String(stage)).arg(code);
 }
 
@@ -88,13 +102,10 @@ class Session
 public:
     Session()
     {
-        m_handle = WinHttpOpen(kUserAgent, WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
+        // 直连：测速要测真实链路，不能被系统代理的带宽/可用性污染。
+        // （代理失效时 AUTOMATIC_PROXY 会直接 12029，见 NetworkDiagnostics 的说明。）
+        m_handle = WinHttpOpen(kUserAgent, WINHTTP_ACCESS_TYPE_NO_PROXY, WINHTTP_NO_PROXY_NAME,
                                WINHTTP_NO_PROXY_BYPASS, 0);
-        if (m_handle == nullptr) {
-            // Win7 语义的回退（AUTOMATIC_PROXY 不可用时仍能工作）
-            m_handle = WinHttpOpen(kUserAgent, WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME,
-                                   WINHTTP_NO_PROXY_BYPASS, 0);
-        }
         if (m_handle != nullptr) {
             WinHttpSetTimeouts(m_handle, 5000, 5000, 8000, 8000);
         }

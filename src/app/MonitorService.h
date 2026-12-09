@@ -44,6 +44,10 @@ public:
     int intervalMs() const { return m_intervalMs; }
     void setIntervalMs(int intervalMs);
 
+    /// 连接状态由独立的探测服务产出，这里跨线程转发给采样线程，
+    /// 随下一次快照一起下发（保证 UI 只消费一种数据源）。
+    void setConnectivityInfo(const core::ConnectivityInfo &info);
+
 signals:
     void snapshotReady(const pulse::core::SystemSnapshot &snapshot);
     void samplingFailed(const QString &reason);

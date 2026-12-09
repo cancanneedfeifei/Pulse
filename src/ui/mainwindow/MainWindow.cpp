@@ -141,6 +141,7 @@ void MainWindow::showPage(NavId id)
     }
     m_stack->setCurrentIndex(index);
     m_sideNav->setCurrent(id);
+    refreshCurrentPage();   // 页面在后台期间不刷新，切回来时补一次
 }
 
 NavId MainWindow::currentPage() const
@@ -148,16 +149,38 @@ NavId MainWindow::currentPage() const
     return static_cast<NavId>(m_stack->currentIndex());
 }
 
+ui::Page *MainWindow::visiblePage() const
+{
+    auto *area = qobject_cast<QScrollArea *>(m_stack->currentWidget());
+    return area != nullptr ? qobject_cast<Page *>(area->widget()) : nullptr;
+}
+
+void MainWindow::refreshCurrentPage()
+{
+    ui::Page *page = visiblePage();
+    if (page == nullptr) {
+        return;
+    }
+    if (m_hasSnapshot) {
+        page->setSnapshot(m_lastSnapshot);
+    }
+    if (m_hasHistory) {
+        page->applyHistory(m_lastHistory);
+        if (page == m_overview) {
+            m_overview->setHistory(m_lastHistory.cpuUsage.values);
+        }
+    }
+}
+
 void MainWindow::setSnapshot(const core::SystemSnapshot &snapshot)
 {
-    for (int i = 0; i < m_stack->count(); ++i) {
-        auto *area = qobject_cast<QScrollArea *>(m_stack->widget(i));
-        if (area == nullptr) {
-            continue;
-        }
-        if (auto *page = qobject_cast<Page *>(area->widget())) {
-            page->setSnapshot(snapshot);
-        }
+    // 只刷新当前可见页：隐藏页面继续刷新等于白烧 CPU（1 Hz × 8 页）。
+    // 切页时由 refreshCurrentPage() 用缓存补一次。
+    m_lastSnapshot = snapshot;
+    m_hasSnapshot = true;
+
+    if (auto *page = visiblePage()) {
+        page->setSnapshot(snapshot);
     }
     if (m_taskbarMonitor != nullptr) {
         m_taskbarMonitor->setSnapshot(snapshot);
@@ -209,12 +232,14 @@ void MainWindow::setWifiSwitchController(core::WifiSwitchController *controller)
 
 void MainWindow::setHistory(const core::HistorySnapshot &history)
 {
-    if (m_overview != nullptr) {
-        m_overview->setHistory(history.cpuUsage.values);
-    }
-    for (Page *page : m_pages) {
-        if (page != nullptr) {
-            page->applyHistory(history);
+    // 与 setSnapshot 同理：只更新当前页，切页时补刷。
+    m_lastHistory = history;
+    m_hasHistory = true;
+
+    if (Page *page = visiblePage()) {
+        page->applyHistory(history);
+        if (page == m_overview && m_overview != nullptr) {
+            m_overview->setHistory(history.cpuUsage.values);
         }
     }
 }

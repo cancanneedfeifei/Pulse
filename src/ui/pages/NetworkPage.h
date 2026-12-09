@@ -42,7 +42,9 @@ private:
     void openSpeedTest();
     void startWifiSwitch();
     void renderWifi(const core::NetworkInfo *wifi);
+    void renderConnectivity(const core::ConnectivityInfo &info);
     void setWifiHint(const QString &text, const char *level);
+    void setConnHint(const QString &text, const char *level);
     void repolishHint();
 
     MetricTile *m_a = nullptr;
@@ -71,6 +73,10 @@ private:
     bool m_wifiFeedbackOk = false;
     bool m_wifiIs24GHz = false;
     bool m_switching = false;
+
+    SectionPanel *m_connPanel = nullptr;
+    KeyValueTable *m_connTable = nullptr;
+    QLabel *m_connHint = nullptr;
 };
 
 } // namespace pulse::ui

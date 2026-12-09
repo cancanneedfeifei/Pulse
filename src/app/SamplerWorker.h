@@ -40,6 +40,10 @@ public slots:
     void stop();
     void setInterval(int intervalMs);
 
+    /// 由 MonitorService 转发（跨线程队列调用）：连接状态由独立探测服务产出，
+    /// 这里只保存最新值，随下一次快照一起下发。
+    void setConnectivity(const pulse::core::ConnectivityInfo &info);
+
 signals:
     void snapshotReady(const pulse::core::SystemSnapshot &snapshot);
     void failed(const QString &reason);
@@ -56,6 +60,7 @@ private:
     QTimer *m_timer = nullptr;
     bool m_ready = false;
     QString m_initError;
+    core::ConnectivityInfo m_connectivity;
 };
 
 } // namespace pulse::app

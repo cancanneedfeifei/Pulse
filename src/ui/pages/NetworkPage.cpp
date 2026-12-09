@@ -106,6 +106,25 @@ NetworkPage::NetworkPage(QWidget *parent)
     m_wifiPanel->hide();   // 没有无线网卡时整块隐藏
     outer->addWidget(m_wifiPanel);
 
+    // ---- 连接状态：系统代理 + 默认网关 ----
+    m_connPanel = new SectionPanel(QStringLiteral("连接状态"), this);
+    m_connPanel->setObjectName(QStringLiteral("connPanel"));
+    auto *connBody = new QWidget(m_connPanel);
+    auto *connLayout = new QVBoxLayout(connBody);
+    connLayout->setContentsMargins(0, 0, 0, 0);
+    connLayout->setSpacing(8);
+
+    m_connTable = new KeyValueTable(connBody);
+    connLayout->addWidget(m_connTable);
+
+    m_connHint = new QLabel(connBody);
+    m_connHint->setObjectName(QStringLiteral("connHint"));
+    m_connHint->setWordWrap(true);
+    connLayout->addWidget(m_connHint);
+
+    m_connPanel->setContent(connBody);
+    outer->addWidget(m_connPanel);
+
     m_chart = new LineChart(this);
     m_chart->setMode(ChartMode::Axis);
     m_chart->setRange(0.0, 100.0);
@@ -199,6 +218,7 @@ void NetworkPage::setSnapshot(const core::SystemSnapshot &snapshot)
         }
     }
     renderWifi(wifi);
+    renderConnectivity(snapshot.connectivity);
     // 曲线由 setHistory 维护，避免每帧清空
 }
 
@@ -372,6 +392,76 @@ void NetworkPage::repolishHint()
 {
     m_wifiHint->style()->unpolish(m_wifiHint);
     m_wifiHint->style()->polish(m_wifiHint);
+}
+
+void NetworkPage::renderConnectivity(const core::ConnectivityInfo &info)
+{
+    if (m_connTable == nullptr) {
+        return;
+    }
+
+    QList<QPair<QString, QString>> rows;
+
+    switch (info.proxyMode) {
+    case core::ProxyMode::Disabled:
+        rows.append({QStringLiteral("系统代理"), QStringLiteral("关闭")});
+        break;
+    case core::ProxyMode::Manual:
+        rows.append({QStringLiteral("系统代理"),
+                     QStringLiteral("开启 · %1 · %2")
+                         .arg(info.proxyServer.isEmpty() ? QStringLiteral("N/A") : info.proxyServer,
+                              info.proxyReachable ? QStringLiteral("可用")
+                                                  : QStringLiteral("不可达"))});
+        break;
+    case core::ProxyMode::AutoConfig:
+        rows.append({QStringLiteral("系统代理"), QStringLiteral("自动配置（PAC）")});
+        break;
+    }
+
+    rows.append({QStringLiteral("默认网关"),
+                 info.hasDefaultRoute
+                     ? (info.gatewayAddress.isEmpty() ? QStringLiteral("N/A") : info.gatewayAddress)
+                     : QStringLiteral("无")});
+    m_connTable->setRows(rows);
+
+    if (info.checkedAtMs == 0) {
+        setConnHint(QStringLiteral("正在检测连接状态…"), "plain");
+        return;
+    }
+
+    if (info.proxyMode == core::ProxyMode::Manual && !info.proxyReachable) {
+        setConnHint(QStringLiteral("系统代理已开启但端口不可达：代理软件可能未运行。"
+                                   "这会导致网页打不开、测速失败（WinHTTP 12029）。"),
+                    "danger");
+        return;
+    }
+
+    if (!info.hasDefaultRoute) {
+        setConnHint(QStringLiteral("未检测到默认网关：本机可能没有连上任何网络。"), "danger");
+        return;
+    }
+
+    if (info.proxyMode == core::ProxyMode::AutoConfig) {
+        setConnHint(QStringLiteral("系统代理由 PAC 自动配置，实际可用性取决于代理服务器。"), "warn");
+        return;
+    }
+
+    setConnHint(QStringLiteral("网关正常%1")
+                    .arg(info.proxyMode == core::ProxyMode::Manual
+                             ? QStringLiteral("，系统代理可用")
+                             : QStringLiteral("，未使用系统代理")),
+                "ok");
+}
+
+void NetworkPage::setConnHint(const QString &text, const char *level)
+{
+    if (m_connHint == nullptr) {
+        return;
+    }
+    m_connHint->setText(text);
+    m_connHint->setProperty("level", QString::fromLatin1(level));
+    m_connHint->style()->unpolish(m_connHint);
+    m_connHint->style()->polish(m_connHint);
 }
 
 void NetworkPage::openSpeedTest()

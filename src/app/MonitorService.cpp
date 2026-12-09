@@ -28,6 +28,7 @@ MonitorService::MonitorService(std::unique_ptr<core::ICpuProvider> cpuProvider,
                                  std::move(networkProvider), std::move(powerProvider)))
 {
     qRegisterMetaType<pulse::core::SystemSnapshot>("pulse::core::SystemSnapshot");
+    qRegisterMetaType<pulse::core::ConnectivityInfo>("pulse::core::ConnectivityInfo");
     m_thread->setObjectName(QStringLiteral("PulseSampler"));
     m_worker->moveToThread(m_thread);
 
@@ -47,6 +48,15 @@ MonitorService::~MonitorService()
 bool MonitorService::isRunning() const
 {
     return m_thread != nullptr && m_thread->isRunning();
+}
+
+void MonitorService::setConnectivityInfo(const core::ConnectivityInfo &info)
+{
+    if (!isRunning()) {
+        return;
+    }
+    QMetaObject::invokeMethod(m_worker, "setConnectivity", Qt::QueuedConnection,
+                              Q_ARG(pulse::core::ConnectivityInfo, info));
 }
 
 void MonitorService::start()

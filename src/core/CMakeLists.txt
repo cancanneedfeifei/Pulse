@@ -19,6 +19,8 @@ add_library(pulse_core STATIC
     speedtest/ISpeedTestRunner.h
     speedtest/SpeedTestController.h
     wifi/WifiSwitchController.h
+    net/ProxyEndpoint.h
+    net/ProxyEndpoint.cpp
 )
 
 target_include_directories(pulse_core PUBLIC ${PROJECT_SOURCE_DIR}/src)

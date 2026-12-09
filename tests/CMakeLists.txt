@@ -1,4 +1,4 @@
-﻿# 每个测试一个可执行文件；资源随测试目标一起编译，避免静态库资源被裁剪。
+# 每个测试一个可执行文件；资源随测试目标一起编译，避免静态库资源被裁剪。
 
 function(pulse_add_test name)
     qt_add_executable(${name} ${name}.cpp)
@@ -29,6 +29,7 @@ pulse_add_test(tst_settings)
 pulse_add_test(tst_alerts)
 pulse_add_test(tst_store)
 pulse_add_test(tst_history)
+pulse_add_test(tst_proxy_endpoint)
 pulse_add_test(tst_format)
 pulse_add_test(tst_cpu_provider)
 target_link_libraries(tst_cpu_provider PRIVATE pulse_platform)
