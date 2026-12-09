@@ -1,6 +1,7 @@
 #include "ui/speedtest/SpeedTestDialog.h"
 
 #include <QCloseEvent>
+#include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
@@ -70,8 +71,8 @@ SpeedTestDialog::SpeedTestDialog(core::SpeedTestController *controller, QWidget 
     setWindowTitle(QStringLiteral("网络测速"));
     setWindowFlag(Qt::WindowContextHelpButtonHint, false);
     setAttribute(Qt::WA_StyledBackground, true);
-    setMinimumSize(560, 380);
-    resize(620, 420);
+    setMinimumSize(560, 470);
+    resize(640, 520);
 
     auto *outer = new QVBoxLayout(this);
     outer->setContentsMargins(24, 22, 24, 20);
@@ -88,16 +89,17 @@ SpeedTestDialog::SpeedTestDialog(core::SpeedTestController *controller, QWidget 
     subtitle->setWordWrap(true);
     outer->addWidget(subtitle);
 
-    auto *tiles = new QHBoxLayout();
+    // 2×2 网格：行内 4 列时 "25.37 MB/s" 这类宽数值会被卡片裁掉
+    auto *tiles = new QGridLayout();
     tiles->setSpacing(12);
     m_latency = new MetricTile(QStringLiteral("延迟"), this);
     m_download = new MetricTile(QStringLiteral("下行"), this);
     m_upload = new MetricTile(QStringLiteral("上行"), this);
     m_parallel = new MetricTile(QStringLiteral("多线程下载"), this);
-    tiles->addWidget(m_latency);
-    tiles->addWidget(m_download);
-    tiles->addWidget(m_upload);
-    tiles->addWidget(m_parallel);
+    tiles->addWidget(m_latency, 0, 0);
+    tiles->addWidget(m_download, 0, 1);
+    tiles->addWidget(m_upload, 1, 0);
+    tiles->addWidget(m_parallel, 1, 1);
     outer->addLayout(tiles);
 
     // 测速过程中的实时速率（下行/上行阶段各自刷新）

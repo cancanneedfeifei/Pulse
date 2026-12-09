@@ -36,8 +36,11 @@ constexpr qint64 kPhaseBudgetMs = 8000;
 constexpr qint64 kProgressIntervalMs = 100;
 constexpr qint64 kChunkBytes = 64 * 1024;
 constexpr qint64 kDownloadCapBytes = 240LL * 1024 * 1024;
-// 上行必须是“请求完整送达 + 服务端应答”才计时：只统计客户端写入会被发送缓冲抬高。
-constexpr qint64 kUploadBytes = 16LL * 1024 * 1024;
+// 上行用自适应载荷：固定 16 MB 在国内国际出口（实测 1~4 Mbps）下必然撞 30 s 超时，
+// 所以先发 4 MB 探针；探针在 2 s 内完成说明链路够快，再用 16 MB 重测取更稳的平均值。
+constexpr qint64 kUploadProbeBytes = 4LL * 1024 * 1024;
+constexpr qint64 kUploadMaxBytes = 16LL * 1024 * 1024;
+constexpr qint64 kUploadFastMs = 2000;
 constexpr qint64 kUploadDeadlineMs = 30000;
 // 多线程下载：4 条独立连接并行拉同一个文件，聚合吞吐更接近浏览器/下载器体验。
 // 这 4 条连接只在本阶段存在，结束即 join（线程数理由见 docs/PLAN_SPEEDTEST.md）。
@@ -417,17 +420,27 @@ core::Metric<double> measureParallelDownload(const Target &target, const CancelF
     return core::Metric<double>::available(meter.bytesPerSecond());
 }
 
-/// 上行：向 Cloudflare POST 固定大小的随机数据，必须收到服务端应答才算完成，
+/// 上行单次记录：一次“写满 N 字节 + 服务端应答”的端到端结果。
+struct UploadRun {
+    core::Metric<double> rate;
+    qint64 elapsedMs = 0;
+    bool ok = false;
+};
+
+/// 上行一次完整往返：向 Cloudflare POST 指定大小的随机数据，必须收到服务端应答才算完成，
 /// 速率用端到端耗时计算（只数客户端写入会被发送缓冲抬高）。
-core::Metric<double> measureUpload(HINTERNET session, const Target &target, const CancelFn &isCancelled,
-                                   bool *cancelled, const ProgressFn &onProgress)
+UploadRun uploadOnce(HINTERNET session, const Target &target, qint64 bytes, const CancelFn &isCancelled,
+                     bool *cancelled, const ProgressFn &onProgress)
 {
+    UploadRun run;
     HttpRequest request(session, target, L"POST");
     if (!request.isValid()) {
-        return core::Metric<double>::unavailable(QStringLiteral("无法建立连接"));
+        run.rate = core::Metric<double>::unavailable(QStringLiteral("无法建立连接"));
+        return run;
     }
-    if (!request.send(kUploadBytes, L"Content-Type: application/octet-stream")) {
-        return core::Metric<double>::unavailable(errorText("上传请求发送失败", GetLastError()));
+    if (!request.send(bytes, L"Content-Type: application/octet-stream")) {
+        run.rate = core::Metric<double>::unavailable(errorText("上传请求发送失败", GetLastError()));
+        return run;
     }
 
     std::vector<char> chunk(static_cast<std::size_t>(kChunkBytes));
@@ -439,21 +452,22 @@ core::Metric<double> measureUpload(HINTERNET session, const Target &target, cons
 
     qint64 sent = 0;
     qint64 lastReportMs = -kProgressIntervalMs;
-    while (sent < kUploadBytes) {
+    while (sent < bytes) {
         if (isCancelRequested(isCancelled)) {
             *cancelled = true;
-            return core::Metric<double>::unavailable(QStringLiteral("已取消"));
+            run.rate = core::Metric<double>::unavailable(QStringLiteral("已取消"));
+            return run;
         }
         if (clock.elapsed() >= kUploadDeadlineMs) {
-            return core::Metric<double>::unavailable(QStringLiteral("上传超时（30 秒未完成）"));
+            run.rate = core::Metric<double>::unavailable(QStringLiteral("上传超时（30 秒未完成）"));
+            return run;
         }
 
-        const DWORD todo =
-            static_cast<DWORD>(std::min<qint64>(kChunkBytes, kUploadBytes - sent));
+        const DWORD todo = static_cast<DWORD>(std::min<qint64>(kChunkBytes, bytes - sent));
         DWORD written = 0;
         if (WinHttpWriteData(request.handle(), chunk.data(), todo, &written) == FALSE) {
-            return core::Metric<double>::unavailable(
-                errorText("上传中断", GetLastError()));
+            run.rate = core::Metric<double>::unavailable(errorText("上传中断", GetLastError()));
+            return run;
         }
         sent += static_cast<qint64>(written);
 
@@ -462,22 +476,39 @@ core::Metric<double> measureUpload(HINTERNET session, const Target &target, cons
             lastReportMs = elapsed;
             publish(onProgress, core::SpeedTestPhase::Upload,
                     static_cast<double>(sent) * 1000.0 / static_cast<double>(std::max<qint64>(1, elapsed)),
-                    static_cast<double>(sent) / static_cast<double>(kUploadBytes));
+                    static_cast<double>(sent) / static_cast<double>(bytes));
         }
     }
 
     // 服务端确认收到全部数据（此时端到端吞吐才是真实的）
     if (!request.receiveResponse()) {
-        return core::Metric<double>::unavailable(errorText("上传未收到应答", GetLastError()));
+        run.rate = core::Metric<double>::unavailable(errorText("上传未收到应答", GetLastError()));
+        return run;
     }
     const DWORD status = request.statusCode();
     if (status < 200 || status >= 300) {
-        return core::Metric<double>::unavailable(QStringLiteral("上传端点返回 HTTP %1").arg(status));
+        run.rate = core::Metric<double>::unavailable(QStringLiteral("上传端点返回 HTTP %1").arg(status));
+        return run;
     }
 
-    const qint64 totalMs = std::max<qint64>(1, clock.elapsed());
-    return core::Metric<double>::available(
-        static_cast<double>(kUploadBytes) * 1000.0 / static_cast<double>(totalMs));
+    run.elapsedMs = std::max<qint64>(1, clock.elapsed());
+    run.rate = core::Metric<double>::available(static_cast<double>(bytes) * 1000.0 /
+                                               static_cast<double>(run.elapsedMs));
+    run.ok = true;
+    return run;
+}
+
+core::Metric<double> measureUpload(HINTERNET session, const Target &target, const CancelFn &isCancelled,
+                                   bool *cancelled, const ProgressFn &onProgress)
+{
+    const UploadRun probe = uploadOnce(session, target, kUploadProbeBytes, isCancelled, cancelled, onProgress);
+    if (!probe.ok || probe.elapsedMs >= kUploadFastMs || *cancelled) {
+        return probe.rate;
+    }
+
+    // 探针耗时很短（链路很快），用 16 MB 重测一次：固定小载荷会被握手与首包摊薄。
+    const UploadRun full = uploadOnce(session, target, kUploadMaxBytes, isCancelled, cancelled, onProgress);
+    return full.ok ? full.rate : probe.rate;
 }
 
 QString firstDetail(const core::SpeedTestReport &report)
