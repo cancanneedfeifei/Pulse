@@ -1,4 +1,4 @@
-﻿#include "ui/pages/CpuPage.h"
+#include "ui/pages/CpuPage.h"
 
 #include <cmath>
 
@@ -170,7 +170,7 @@ void CpuPage::setHistory(const std::vector<std::optional<double>> &usagePercent)
         m_chart->setSeries({});
         return;
     }
-    m_chart->setSeries({Series{theme::colors().primary, usagePercent}});
+    m_chart->setSeries({Series{theme::colors().primary, QStringLiteral("使用率"), usagePercent}});
 }
 
 void CpuPage::applyHistory(const core::HistorySnapshot &history)
@@ -194,7 +194,7 @@ void CpuPage::renderChart()
     m_chart->setTimeSpanSeconds(m_rangeSeconds);
     m_chart->setUnitSuffix(QStringLiteral("%"));
     m_chart->setRange(0.0, 100.0);
-    m_chart->setSeries({Series{theme::colors().primary, window.values}});
+    m_chart->setSeries({Series{theme::colors().primary, QStringLiteral("使用率"), window.values}});
 }
 
 

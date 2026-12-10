@@ -759,6 +759,13 @@ SamplerWorker（采样线程，1 Hz）
   应用采样间隔、同步任务栏显示项与告警配置。
 - `core::TemperatureAlert` 是纯逻辑：输入快照 + 当前时间，输出「是否提醒」，冷却用时间戳判定，
   因此可离线单测；提醒动作由 `TrayController::showAlert` 执行气泡。
+- `core::AlertEngine` 在其之上统一多类提醒：温度（复用 `TemperatureAlert`）、网络不可用（按
+  「正常 → 异常」边沿触发）、系统代理已配置但端口不可达、磁盘剩余 < 10%、CPU 持续 > 90%。
+  全部提醒走同一个气泡出口，同类提醒各自独立冷却，避免刷屏；探测结果超过 60 s 未更新时不下结论。
+- 窗口几何用 `AppSettingsStore::saveWindowGeometry/loadWindowGeometry` 存取 `QByteArray`（`QSettings`
+  `window/geometry`），`MainWindow` 构造时 `restoreGeometry`、`closeEvent` 保存；UI 不直接读注册表。
+- `core::UsageStatistics::percentChangeFromMean` 计算「当前值 vs 窗口均值」的百分比，供 Overview 卡片
+  显示参照；样本不足、均值为 0 时返回 `nullopt`，界面不显示该行，而不是显示 0%。
 ---
 
 ## 附录 H：网络测速（F4）

@@ -16,6 +16,7 @@ constexpr const char *kChartRange = "chart/rangeSeconds";
 constexpr const char *kAlertEnabled = "alert/temperatureEnabled";
 constexpr const char *kAlertThreshold = "alert/temperatureC";
 constexpr const char *kAlertCooldown = "alert/cooldownSeconds";
+constexpr const char *kWindowGeometry = "window/geometry";
 
 QSettings makeSettings()
 {
@@ -86,6 +87,21 @@ void AppSettingsStore::reset()
 QString AppSettingsStore::storageLocation()
 {
     return makeSettings().fileName();
+}
+
+QByteArray AppSettingsStore::loadWindowGeometry()
+{
+    return makeSettings().value(QLatin1String(kWindowGeometry)).toByteArray();
+}
+
+void AppSettingsStore::saveWindowGeometry(const QByteArray &geometry)
+{
+    QSettings out = makeSettings();
+    if (geometry.isEmpty()) {
+        out.remove(QLatin1String(kWindowGeometry));
+    } else {
+        out.setValue(QLatin1String(kWindowGeometry), geometry);
+    }
 }
 
 } // namespace pulse::core

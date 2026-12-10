@@ -375,7 +375,8 @@ void StoragePage::renderChart()
     m_chart->setTimeSpanSeconds(m_rangeSeconds);
     m_chart->setUnitSuffix(QStringLiteral("MB/s"));
     m_chart->setRange(0.0, std::max(1.0, peak * 1.2));
-    m_chart->setSeries({Series{theme::colors().cyan, readMb}, Series{theme::colors().purple, writeMb}});
+    m_chart->setSeries({Series{theme::colors().cyan, QStringLiteral("读"), readMb},
+                        Series{theme::colors().purple, QStringLiteral("写"), writeMb}});
 }
 
 void StoragePage::setChartRangeSeconds(int seconds)

@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include <vector>
 
@@ -25,6 +25,8 @@ public:
 
     void setPrimary(const core::Metric<double> &value, QString unit, int decimals = 0);
     void setSecondaryText(QString text);
+    /// 对照值（如"较 5 分钟均值 ↑ 12%"）；空字符串隐藏。
+    void setReference(QString text, bool warn = false);
     void setSecondaryMeter(const core::Metric<double> &percent);
     void setSecondaryMeterVisible(bool visible);
     void setFooter(QString text);
@@ -46,6 +48,7 @@ private:
     QLabel *m_primary = nullptr;
     QLabel *m_unit = nullptr;
     QLabel *m_secondary = nullptr;
+    QLabel *m_reference = nullptr;
     QWidget *m_meterHost = nullptr;
     QLabel *m_footer = nullptr;
     LineChart *m_spark = nullptr;

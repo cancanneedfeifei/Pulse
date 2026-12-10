@@ -279,7 +279,8 @@ void NetworkPage::renderChart()
     m_chart->setTimeSpanSeconds(m_rangeSeconds);
     m_chart->setUnitSuffix(QStringLiteral("KB/s"));
     m_chart->setRange(0.0, std::max(1.0, peak * 1.2));
-    m_chart->setSeries({Series{theme::colors().cyan, rxKb}, Series{theme::colors().purple, txKb}});
+    m_chart->setSeries({Series{theme::colors().cyan, QStringLiteral("下载"), rxKb},
+                        Series{theme::colors().purple, QStringLiteral("上传"), txKb}});
 }
 
 void NetworkPage::setChartRangeSeconds(int seconds)

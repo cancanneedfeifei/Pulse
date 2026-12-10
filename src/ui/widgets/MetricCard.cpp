@@ -1,8 +1,9 @@
-﻿#include "ui/widgets/MetricCard.h"
+#include "ui/widgets/MetricCard.h"
 
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMouseEvent>
+#include <QStyle>
 #include <QVBoxLayout>
 
 #include "ui/widgets/BarMeter.h"
@@ -79,6 +80,11 @@ MetricCard::MetricCard(QString title, NavId target, QWidget *parent)
     m_secondary->setObjectName(QStringLiteral("cardSecondary"));
     m_contentLayout->addWidget(m_secondary);
 
+    m_reference = new QLabel(this);
+    m_reference->setObjectName(QStringLiteral("cardReference"));
+    m_reference->hide();
+    m_contentLayout->addWidget(m_reference);
+
     m_meterHost = new QWidget(this);
     auto *meterLayout = new QVBoxLayout(m_meterHost);
     meterLayout->setContentsMargins(0, 0, 0, 0);
@@ -125,6 +131,17 @@ void MetricCard::setSecondaryText(QString text)
 {
     m_secondary->setText(text);
     m_secondary->setVisible(!text.isEmpty());
+}
+
+void MetricCard::setReference(QString text, bool warn)
+{
+    m_reference->setText(text);
+    m_reference->setVisible(!text.isEmpty());
+    if (m_reference->property("warn").toBool() != warn) {
+        m_reference->setProperty("warn", warn);
+        m_reference->style()->unpolish(m_reference);
+        m_reference->style()->polish(m_reference);
+    }
 }
 
 void MetricCard::setSecondaryMeter(const core::Metric<double> &percent)

@@ -1,4 +1,4 @@
-﻿#include "ui/pages/MemoryPage.h"
+#include "ui/pages/MemoryPage.h"
 
 #include <QHBoxLayout>
 #include <QVBoxLayout>
@@ -102,7 +102,7 @@ void MemoryPage::setHistory(const std::vector<std::optional<double>> &usagePerce
         m_chart->setSeries({});
         return;
     }
-    m_chart->setSeries({Series{theme::colors().primary, usagePercent}});
+    m_chart->setSeries({Series{theme::colors().primary, QStringLiteral("使用率"), usagePercent}});
 }
 
 void MemoryPage::applyHistory(const core::HistorySnapshot &history)
@@ -126,7 +126,7 @@ void MemoryPage::renderChart()
     m_chart->setTimeSpanSeconds(m_rangeSeconds);
     m_chart->setUnitSuffix(QStringLiteral("%"));
     m_chart->setRange(0.0, 100.0);
-    m_chart->setSeries({Series{theme::colors().primary, window.values}});
+    m_chart->setSeries({Series{theme::colors().primary, QStringLiteral("使用率"), window.values}});
 }
 
 

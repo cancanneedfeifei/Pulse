@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QByteArray>
 #include <QString>
 
 namespace pulse::core {
@@ -34,6 +35,10 @@ public:
     static void save(const AppSettings &settings);
     static void reset();
     static QString storageLocation();
+
+    /// 主窗口几何（QWidget::saveGeometry 的原始字节）；空表示从未保存过。
+    static QByteArray loadWindowGeometry();
+    static void saveWindowGeometry(const QByteArray &geometry);
 };
 
 } // namespace pulse::core

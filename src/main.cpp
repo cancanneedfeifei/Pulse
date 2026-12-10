@@ -12,7 +12,7 @@
 #include "app/SpeedTestService.h"
 #include "app/WifiSwitchService.h"
 #include "app/DiagnosisService.h"
-#include "core/alerts/TemperatureAlert.h"
+#include "core/alerts/AlertEngine.h"
 #include "core/settings/AppSettings.h"
 #include "core/store/SnapshotStore.h"
 #include "hardware/NvmlBackend.h"
@@ -90,24 +90,27 @@ int main(int argc, char *argv[])
                      service, &pulse::app::MonitorService::setConnectivityInfo);
     connectivity->start();
 
-    // F3：设置与高温告警
-    pulse::core::TemperatureAlert temperatureAlert;
+    // F3：设置与告警（温度 / 网络 / 磁盘 / CPU 持续高负载）
+    pulse::core::AlertEngine alertEngine;
     const pulse::core::AppSettings initialSettings = pulse::core::AppSettingsStore::load();
-    temperatureAlert.configure(initialSettings.temperatureAlertEnabled,
-                               initialSettings.temperatureThresholdC,
-                               initialSettings.alertCooldownSeconds);
+    auto alertConfig = [](const pulse::core::AppSettings &settings) {
+        pulse::core::AlertEngine::Config config;
+        config.temperatureEnabled = settings.temperatureAlertEnabled;
+        config.temperatureThresholdC = settings.temperatureThresholdC;
+        config.temperatureCooldownSeconds = settings.alertCooldownSeconds;
+        return config;
+    };
+    alertEngine.configure(alertConfig(initialSettings));
     window.applyAppSettings(initialSettings);
     service->setIntervalMs(initialSettings.samplingIntervalMs);
     if (auto *settingsPage = window.settingsPage()) {
         settingsPage->applySettings(initialSettings);
         QObject::connect(settingsPage, &pulse::ui::SettingsPage::settingsChanged, &window,
-                         [&window, service, &temperatureAlert](const pulse::core::AppSettings &updated) {
+                         [&window, service, &alertEngine, alertConfig](const pulse::core::AppSettings &updated) {
                              pulse::core::AppSettingsStore::save(updated);
                              window.applyAppSettings(updated);
                              service->setIntervalMs(updated.samplingIntervalMs);
-                             temperatureAlert.configure(updated.temperatureAlertEnabled,
-                                                        updated.temperatureThresholdC,
-                                                        updated.alertCooldownSeconds);
+                             alertEngine.configure(alertConfig(updated));
                          });
     }
     QObject::connect(&trayController, &pulse::ui::TrayController::taskbarMonitorToggled, &window,
@@ -121,13 +124,13 @@ int main(int argc, char *argv[])
                          window.setTaskbarMonitorVisible(visible);
                      });
     QObject::connect(store, &pulse::core::SnapshotStore::snapshotAppended, &window,
-                     [&window, &trayController, store, &temperatureAlert](const pulse::core::SystemSnapshot &snapshot) {
+                     [&window, &trayController, store, &alertEngine](const pulse::core::SystemSnapshot &snapshot) {
                          window.setSnapshot(snapshot);
                          window.setHistory(store->historySnapshot());
                          trayController.updateSnapshot(snapshot);
 
-                         if (const auto alert = temperatureAlert.check(snapshot, snapshot.timestampMs)) {
-                             trayController.showAlert(alert->title, alert->body);
+                         for (const auto &alert : alertEngine.check(snapshot, snapshot.timestampMs)) {
+                             trayController.showAlert(alert.title, alert.body);
                          }
                      });
     QObject::connect(&app, &QCoreApplication::aboutToQuit,

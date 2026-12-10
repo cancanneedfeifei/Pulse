@@ -9,6 +9,8 @@
 #include <QVBoxLayout>
 #include <QWidget>
 
+#include "core/analysis/UsageStatistics.h"
+#include "core/model/HistorySnapshot.h"
 #include "ui/mainwindow/SideNav.h"
 #include "ui/mainwindow/TopBar.h"
 #include "ui/pages/CpuPage.h"
@@ -26,6 +28,9 @@
 
 namespace pulse::ui {
 namespace {
+
+/// Overview 卡片的"参照线"窗口：5 分钟均值
+constexpr qint64 kReferenceWindowMs = 5 * 60 * 1000;
 
 QWidget *makePage(NavId id, QWidget *parent)
 {
@@ -65,6 +70,12 @@ MainWindow::MainWindow(QWidget *parent)
     setMinimumSize(1024, 640);
     resize(1280, 720);
     buildUi();
+
+    // 记住上次的窗口大小/位置；几何数据由 core 存储，UI 不直接碰文件
+    const QByteArray geometry = core::AppSettingsStore::loadWindowGeometry();
+    if (!geometry.isEmpty()) {
+        restoreGeometry(geometry);
+    }
 
     // 任务栏监控条：独立顶层窗口（任务栏未就绪时自动隐藏，定时重试定位）
     m_taskbarMonitor = new TaskbarMonitor();
@@ -243,6 +254,38 @@ void MainWindow::setHistory(const core::HistorySnapshot &history)
     m_lastHistory = history;
     m_hasHistory = true;
 
+    // 5 分钟均值对照：与曲线同一份历史，避免再算一遍数据
+    const qint64 nowMs = history.cpuUsage.timestampsMs.empty()
+                             ? 0
+                             : history.cpuUsage.timestampsMs.back();
+    std::optional<double> gpuDelta;
+    if (nowMs > 0) {
+        const core::GpuInfo *gpu = nullptr;
+        if (m_hasSnapshot) {
+            for (const auto &candidate : m_lastSnapshot.gpus) {
+                if (candidate.isPrimary) {
+                    gpu = &candidate;
+                    break;
+                }
+            }
+            if (gpu == nullptr && !m_lastSnapshot.gpus.empty()) {
+                gpu = &m_lastSnapshot.gpus.front();
+            }
+        }
+        if (gpu != nullptr) {
+            if (const auto *entry = history.gpu(core::gpuDeviceKey(*gpu))) {
+                gpuDelta = core::percentChangeFromMean(entry->usage, nowMs, kReferenceWindowMs);
+            }
+        }
+    }
+
+    m_overview->setUsageReferences(
+        nowMs > 0 ? core::percentChangeFromMean(history.cpuUsage, nowMs, kReferenceWindowMs)
+                  : std::nullopt,
+        gpuDelta,
+        nowMs > 0 ? core::percentChangeFromMean(history.memoryUsage, nowMs, kReferenceWindowMs)
+                  : std::nullopt);
+
     if (Page *page = visiblePage()) {
         page->applyHistory(history);
         if (page == m_overview && m_overview != nullptr) {
@@ -258,6 +301,9 @@ void MainWindow::setTrayModeEnabled(bool enabled)
 
 void MainWindow::closeEvent(QCloseEvent *event)
 {
+    // 隐藏到托盘也保存：下次从托盘恢复时保持同样的位置
+    core::AppSettingsStore::saveWindowGeometry(saveGeometry());
+
     if (m_trayModeEnabled && m_closeToTray) {
         hide();
         event->ignore();

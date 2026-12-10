@@ -1,5 +1,7 @@
 #pragma once
 
+#include <deque>
+
 #include <QDialog>
 
 #include "core/speedtest/SpeedTestTypes.h"
@@ -33,6 +35,7 @@ public:
     QString statusText() const;
     QString liveText() const;
     QString actionText() const;
+    QString historyText() const;
     bool isRunning() const { return m_running; }
 
 protected:
@@ -44,6 +47,8 @@ private:
     void applyReport(const core::SpeedTestReport &report);
     void setRunning(bool running);
     void resetResults();
+    void appendHistory(const core::SpeedTestReport &report);
+    void refreshHistoryLabel();
 
     core::SpeedTestController *m_controller = nullptr;
     MetricTile *m_latency = nullptr;
@@ -54,7 +59,9 @@ private:
     QLabel *m_status = nullptr;
     QLabel *m_live = nullptr;
     QLabel *m_server = nullptr;
+    QLabel *m_history = nullptr;
     QPushButton *m_action = nullptr;
+    std::deque<QString> m_recentLines;   ///< 本次会话最近 5 次结果（已格式化）
     bool m_running = false;
 };
 

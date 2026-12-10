@@ -1,9 +1,11 @@
 #include "ui/widgets/LineChart.h"
 
 #include <algorithm>
+#include <cmath>
 #include <vector>
 
 #include <QFontMetrics>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
 
@@ -22,11 +24,14 @@ LineChart::LineChart(QWidget *parent)
 {
     setMinimumHeight(120);
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    setMouseTracking(true);
 }
 
 void LineChart::setMode(ChartMode mode)
 {
     m_mode = mode;
+    m_hoverActive = false;
+    m_hoverIndex = -1;
     update();
 }
 
@@ -34,6 +39,24 @@ void LineChart::setSeries(std::vector<Series> series)
 {
     m_series = std::move(series);
     update();
+}
+
+int LineChart::indexAtX(double x, double plotLeft, double plotWidth, int count)
+{
+    if (count < 2 || plotWidth <= 0.0) {
+        return -1;
+    }
+    double fraction = (x - plotLeft) / plotWidth;
+    fraction = fraction < 0.0 ? 0.0 : (fraction > 1.0 ? 1.0 : fraction);
+    const int index = static_cast<int>(std::lround(fraction * (count - 1)));
+    return std::clamp(index, 0, count - 1);
+}
+
+QString LineChart::formatHoverValue(double value)
+{
+    const double magnitude = std::fabs(value);
+    const int decimals = magnitude >= 100.0 ? 0 : (magnitude >= 10.0 ? 1 : 2);
+    return QString::number(value, 'f', decimals);
 }
 
 void LineChart::setRange(double min, double max)
@@ -142,6 +165,179 @@ bool LineChart::hasData() const
     return false;
 }
 
+QRectF LineChart::plotRect(int &axisWidth) const
+{
+    QRectF plot = rect().adjusted(0, 4, 0, -4);
+    axisWidth = 0;
+
+    if (m_mode != ChartMode::Axis) {
+        return plot;
+    }
+
+    // 轴标签宽度必须按真实文本量出来：固定宽度会把 "100 %" 左裁成 "00 %"。
+    int width = kAxisWidth;
+    const QFontMetrics fm(font());
+    for (int i = 0; i < kTickCount; ++i) {
+        const double t = static_cast<double>(i) / (kTickCount - 1);
+        const double value = m_min + (m_max - m_min) * t;
+        QString text = QString::asprintf("%.0f", value);
+        if (!m_unitSuffix.isEmpty() && i == kTickCount - 1) {
+            text += QStringLiteral(" ") + m_unitSuffix;
+        }
+        width = std::max(width, fm.horizontalAdvance(text) + kAxisLabelGap);
+    }
+
+    axisWidth = width;
+    plot.setLeft(plot.left() + width);
+    if (m_timeSpanSeconds > 0) {
+        plot.setBottom(plot.bottom() - 18);
+    }
+    return plot;
+}
+
+void LineChart::mouseMoveEvent(QMouseEvent *event)
+{
+    if (m_mode != ChartMode::Axis || !hasData()) {
+        QWidget::mouseMoveEvent(event);
+        return;
+    }
+
+    int axisWidth = 0;
+    const QRectF plot = plotRect(axisWidth);
+
+    int count = 0;
+    for (const auto &series : m_series) {
+        count = std::max(count, static_cast<int>(series.points.size()));
+    }
+
+    const int index = indexAtX(event->position().x(), plot.left(), plot.width(), count);
+    m_hoverActive = index >= 0;
+    m_hoverIndex = index;
+    m_hoverPos = event->position();
+    update();
+    QWidget::mouseMoveEvent(event);
+}
+
+void LineChart::leaveEvent(QEvent *event)
+{
+    if (m_hoverActive) {
+        m_hoverActive = false;
+        m_hoverIndex = -1;
+        update();
+    }
+    QWidget::leaveEvent(event);
+}
+
+void LineChart::drawHoverReadout(QPainter &painter, const QRectF &plot) const
+{
+    if (!m_hoverActive || m_hoverIndex < 0) {
+        return;
+    }
+
+    int count = 0;
+    for (const auto &series : m_series) {
+        count = std::max(count, static_cast<int>(series.points.size()));
+    }
+    if (count < 2 || m_hoverIndex >= count) {
+        return;
+    }
+
+    const auto &c = theme::colors();
+    const double x = plot.left() + plot.width() * (static_cast<double>(m_hoverIndex) / (count - 1));
+
+    painter.setPen(QPen(QColor(c.secondaryText), 1.0, Qt::DashLine));
+    painter.drawLine(QPointF(x, plot.top()), QPointF(x, plot.bottom()));
+
+    struct Row {
+        QColor color;
+        QString text;
+    };
+    std::vector<Row> rows;
+    for (const auto &series : m_series) {
+        if (m_hoverIndex >= static_cast<int>(series.points.size())) {
+            continue;
+        }
+        const auto &value = series.points[static_cast<std::size_t>(m_hoverIndex)];
+        if (!value.has_value()) {
+            continue;
+        }
+        QString label = series.name.isEmpty() ? QStringLiteral("值") : series.name;
+        QString text = QStringLiteral("%1  %2").arg(label, formatHoverValue(*value));
+        if (!m_unitSuffix.isEmpty()) {
+            text += QStringLiteral(" ") + m_unitSuffix;
+        }
+        rows.push_back({series.color, text});
+    }
+    if (rows.empty()) {
+        return;
+    }
+
+    // 高亮当前点
+    for (const auto &series : m_series) {
+        if (m_hoverIndex >= static_cast<int>(series.points.size())) {
+            continue;
+        }
+        const auto &value = series.points[static_cast<std::size_t>(m_hoverIndex)];
+        if (!value.has_value()) {
+            continue;
+        }
+        const double t = (*value - m_min) / (m_max - m_min);
+        const double clamped = t < 0.0 ? 0.0 : (t > 1.0 ? 1.0 : t);
+        const double y = plot.bottom() - plot.height() * clamped;
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(series.color);
+        painter.drawEllipse(QPointF(x, y), 3.5, 3.5);
+    }
+
+    const QFontMetrics fm(font());
+    int textWidth = 0;
+    for (const auto &row : rows) {
+        textWidth = std::max(textWidth, fm.horizontalAdvance(row.text));
+    }
+
+    const int padding = 8;
+    const int swatch = 10;
+    const int rowHeight = fm.height() + 2;
+    const QString timeText =
+        m_timeSpanSeconds > 0
+            ? QStringLiteral("-%1s").arg(std::lround(static_cast<double>(count - 1 - m_hoverIndex)
+                                                     * m_timeSpanSeconds / (count - 1)))
+            : QStringLiteral("#%1").arg(m_hoverIndex + 1);
+
+    const int boxWidth = std::max(textWidth + swatch + padding * 2, fm.horizontalAdvance(timeText) + padding * 2);
+    const int boxHeight = padding * 2 + fm.height() + static_cast<int>(rows.size()) * rowHeight + 2;
+
+    double boxX = x + 12.0;
+    if (boxX + boxWidth > plot.right()) {
+        boxX = x - 12.0 - boxWidth;
+    }
+    boxX = std::clamp(boxX, plot.left(), std::max(plot.left(), plot.right() - boxWidth));
+
+    double boxY = m_hoverPos.y() - boxHeight / 2.0;
+    boxY = std::clamp(boxY, plot.top(), std::max(plot.top(), plot.bottom() - boxHeight));
+
+    const QRectF box(boxX, boxY, boxWidth, boxHeight);
+    painter.setPen(QPen(QColor(c.border), 1.0));
+    painter.setBrush(QColor(c.surface));
+    painter.drawRoundedRect(box, 6.0, 6.0);
+
+    painter.setPen(QColor(c.secondaryText));
+    painter.drawText(QRectF(box.left() + padding, box.top() + padding - 2,
+                            boxWidth - padding * 2, fm.height()),
+                     Qt::AlignLeft | Qt::AlignVCenter, timeText);
+
+    double rowY = box.top() + padding + fm.height();
+    for (const auto &row : rows) {
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(row.color);
+        painter.drawEllipse(QPointF(box.left() + padding + 3.0, rowY + rowHeight / 2.0), 3.0, 3.0);
+        painter.setPen(QColor(c.text));
+        painter.drawText(QRectF(box.left() + padding + swatch, rowY, textWidth + 4, rowHeight),
+                         Qt::AlignLeft | Qt::AlignVCenter, row.text);
+        rowY += rowHeight;
+    }
+}
+
 void LineChart::paintEvent(QPaintEvent *event)
 {
     Q_UNUSED(event);
@@ -151,14 +347,12 @@ void LineChart::paintEvent(QPaintEvent *event)
     painter.setRenderHint(QPainter::Antialiasing, true);
     painter.fillRect(rect(), Qt::transparent);
 
-    QRectF plot = rect().adjusted(0, 4, 0, -4);
+    int axisWidth = 0;
+    const QRectF plot = plotRect(axisWidth);
 
-    // 轴标签宽度必须按真实文本量出来：固定宽度会把 "100 %" 左裁成 "00 %"。
-    int axisWidth = kAxisWidth;
     std::vector<QString> tickTexts;
     if (m_mode == ChartMode::Axis) {
         tickTexts.resize(static_cast<std::size_t>(kTickCount));
-        const QFontMetrics fm(font());
         for (int i = 0; i < kTickCount; ++i) {
             const double t = static_cast<double>(i) / (kTickCount - 1);
             const double value = m_min + (m_max - m_min) * t;
@@ -167,12 +361,6 @@ void LineChart::paintEvent(QPaintEvent *event)
                 text += QStringLiteral(" ") + m_unitSuffix;
             }
             tickTexts[static_cast<std::size_t>(i)] = text;
-            axisWidth = std::max(axisWidth, fm.horizontalAdvance(text) + kAxisLabelGap);
-        }
-
-        plot.setLeft(plot.left() + axisWidth);
-        if (m_timeSpanSeconds > 0) {
-            plot.setBottom(plot.bottom() - 18);
         }
     }
 
@@ -217,7 +405,10 @@ void LineChart::paintEvent(QPaintEvent *event)
     if (!hasData()) {
         painter.setPen(c.secondaryText);
         painter.drawText(plot, Qt::AlignCenter, QStringLiteral("暂无历史数据"));
+        return;
     }
+
+    drawHoverReadout(painter, plot);
 }
 
 } // namespace pulse::ui

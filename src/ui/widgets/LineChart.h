@@ -1,10 +1,12 @@
-﻿#pragma once
+#pragma once
 
 #include <optional>
 #include <utility>
 #include <vector>
 
 #include <QColor>
+#include <QPointF>
+#include <QString>
 #include <QWidget>
 
 namespace pulse::ui {
@@ -13,6 +15,7 @@ enum class ChartMode { Spark, Axis };
 
 struct Series {
     QColor color;
+    QString name;   ///< 悬停读数里的名字（空则显示"值"）
     std::vector<std::optional<double>> points;
 };
 
@@ -51,11 +54,23 @@ public:
     static std::vector<std::pair<int, int>> segments(
         const std::vector<std::optional<double>> &points);
 
+    /// 光标 x（相对控件）落在哪个数据点；无数据时返回 -1。纯函数，便于测试。
+    static int indexAtX(double x, double plotLeft, double plotWidth, int count);
+
+    /// 悬停时数值的文字形式（小数位按量级选），供读数框使用。
+    static QString formatHoverValue(double value);
+
 protected:
     void paintEvent(QPaintEvent *event) override;
+    void mouseMoveEvent(QMouseEvent *event) override;
+    void leaveEvent(QEvent *event) override;
 
 private:
     void drawSeries(QPainter &painter, const QRectF &plot, const Series &series) const;
+    void drawHoverReadout(QPainter &painter, const QRectF &plot) const;
+
+    /// 绘图区（扣除 Y 轴标签与 X 轴时间标签）。paintEvent 与鼠标事件共用，保证坐标一致。
+    QRectF plotRect(int &axisWidth) const;
 
     ChartMode m_mode = ChartMode::Spark;
     std::vector<Series> m_series;
@@ -63,6 +78,10 @@ private:
     double m_max = 100.0;
     int m_timeSpanSeconds = 0;
     QString m_unitSuffix;
+
+    bool m_hoverActive = false;
+    int m_hoverIndex = -1;
+    QPointF m_hoverPos;
 };
 
 } // namespace pulse::ui

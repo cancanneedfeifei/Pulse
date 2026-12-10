@@ -5,6 +5,7 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
+#include <QTime>
 #include <QVBoxLayout>
 
 #include "core/format/UnitFormat.h"
@@ -122,6 +123,13 @@ SpeedTestDialog::SpeedTestDialog(core::SpeedTestController *controller, QWidget 
     m_server->setWordWrap(true);
     outer->addWidget(m_server);
 
+    // 本次会话最近 5 次结果：用来判断"是不是一次比一次慢"
+    m_history = new QLabel(this);
+    m_history->setObjectName(QStringLiteral("speedTestHistory"));
+    m_history->setWordWrap(true);
+    m_history->hide();
+    outer->addWidget(m_history);
+
     outer->addStretch(1);
 
     auto *buttons = new QHBoxLayout();
@@ -235,6 +243,58 @@ void SpeedTestDialog::applyReport(const core::SpeedTestReport &report)
                          || !report.uploadBytesPerSec.value.has_value();
     m_status->setText(partial ? QStringLiteral("完成（部分指标不可用，悬停 N/A 看原因）")
                               : QStringLiteral("完成"));
+    appendHistory(report);
+}
+
+void SpeedTestDialog::appendHistory(const core::SpeedTestReport &report)
+{
+    // 只保留有效结果：取消与整体失败不进历史，否则"一次比一次慢"无从比较
+    const bool hasAny = report.latencyMs.value.has_value()
+                        || report.downloadBytesPerSec.value.has_value()
+                        || report.parallelDownloadBytesPerSec.value.has_value()
+                        || report.uploadBytesPerSec.value.has_value();
+    if (report.isCancelled || !hasAny) {
+        return;
+    }
+
+    QStringList parts;
+    if (const auto &down = report.downloadBytesPerSec.value) {
+        parts << QStringLiteral("↓ %1").arg(rateText(*down));
+    }
+    if (const auto &up = report.uploadBytesPerSec.value) {
+        parts << QStringLiteral("↑ %1").arg(rateText(*up));
+    }
+    if (const auto &latency = report.latencyMs.value) {
+        parts << QStringLiteral("%1 ms").arg(QString::number(*latency, 'f', 0));
+    }
+
+    m_recentLines.push_back(
+        QStringLiteral("%1   %2").arg(QTime::currentTime().toString(QStringLiteral("HH:mm")),
+                                      parts.join(QStringLiteral(" · "))));
+    while (m_recentLines.size() > 5) {
+        m_recentLines.pop_front();
+    }
+    refreshHistoryLabel();
+}
+
+void SpeedTestDialog::refreshHistoryLabel()
+{
+    if (m_recentLines.empty()) {
+        m_history->clear();
+        m_history->hide();
+        return;
+    }
+
+    QStringList lines;
+    lines.reserve(static_cast<int>(m_recentLines.size()));
+    for (const auto &line : m_recentLines) {
+        lines << line;
+    }
+
+    m_history->setText(QStringLiteral("本次会话最近 %1 次\n%2")
+                           .arg(m_recentLines.size())
+                           .arg(lines.join(QStringLiteral("\n"))));
+    m_history->show();
 }
 
 void SpeedTestDialog::setRunning(bool running)
@@ -286,6 +346,11 @@ QString SpeedTestDialog::liveText() const
 QString SpeedTestDialog::actionText() const
 {
     return m_action->text();
+}
+
+QString SpeedTestDialog::historyText() const
+{
+    return m_history->text();
 }
 
 } // namespace pulse::ui

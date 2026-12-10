@@ -1,4 +1,4 @@
-﻿#include "ui/pages/OverviewPage.h"
+#include "ui/pages/OverviewPage.h"
 
 #include <cmath>
 
@@ -19,6 +19,25 @@ QString formatRate(double bytesPerSecond)
 {
     const double mb = bytesPerSecond / (1024.0 * 1024.0);
     return QStringLiteral("%1 MB/s").arg(QString::number(mb, 'f', mb >= 100 ? 0 : 1));
+}
+
+/// "较 5 分钟均值 ↑ 12%"；跌幅大于 25% 用警示色，避免把正常波动标成异常。
+QString referenceText(const std::optional<double> &delta)
+{
+    if (!delta.has_value()) {
+        return QString();
+    }
+    if (std::fabs(*delta) < 0.5) {
+        return QStringLiteral("与 5 分钟均值持平");
+    }
+    return QStringLiteral("较 5 分钟均值 %1 %2%")
+        .arg(*delta > 0 ? QStringLiteral("↑") : QStringLiteral("↓"),
+             QString::number(std::fabs(*delta), 'f', 0));
+}
+
+bool referenceIsWarn(const std::optional<double> &delta)
+{
+    return delta.has_value() && std::fabs(*delta) >= 25.0;
 }
 
 } // namespace
@@ -245,7 +264,24 @@ void OverviewPage::setHistory(const std::vector<std::optional<double>> &cpuUsage
         m_cpu->setSpark({});
         return;
     }
-    m_cpu->setSpark({Series{theme::colors().primary, cpuUsage}});
+    m_cpu->setSpark({Series{theme::colors().primary, QStringLiteral("使用率"), cpuUsage}});
+}
+
+void OverviewPage::setUsageReferences(const std::optional<double> &cpuDelta,
+                                      const std::optional<double> &gpuDelta,
+                                      const std::optional<double> &memoryDelta)
+{
+    m_cpuDelta = cpuDelta;
+    m_gpuDelta = gpuDelta;
+    m_memoryDelta = memoryDelta;
+    refreshReferences();
+}
+
+void OverviewPage::refreshReferences()
+{
+    m_cpu->setReference(referenceText(m_cpuDelta), referenceIsWarn(m_cpuDelta));
+    m_gpu->setReference(referenceText(m_gpuDelta), referenceIsWarn(m_gpuDelta));
+    m_memory->setReference(referenceText(m_memoryDelta), referenceIsWarn(m_memoryDelta));
 }
 
 } // namespace pulse::ui

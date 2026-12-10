@@ -363,7 +363,7 @@ void GpuPage::renderCharts()
     }
 
     const auto usage = entry->usage.window(now, static_cast<qint64>(m_rangeSeconds) * 1000);
-    m_chart->setSeries({Series{theme::colors().primary, usage.values}});
+    m_chart->setSeries({Series{theme::colors().primary, QStringLiteral("使用率"), usage.values}});
 }
 
 void GpuPage::updateMemorySection(const core::GpuInfo &gpu)

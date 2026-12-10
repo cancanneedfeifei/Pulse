@@ -54,6 +54,9 @@ private slots:
     void dialogStartsAndShowsProgress();
     void dialogShowsResults();
     void dialogCancelAndCancelledReport();
+    void dialogKeepsRecentRunHistory();
+    void dialogHistoryCapsAtFive();
+    void dialogHistorySkipsCancelledRuns();
     void networkPageHasSpeedTestEntry();
 };
 
@@ -178,6 +181,65 @@ void TestSpeedTest::dialogCancelAndCancelledReport()
     QCOMPARE(dialog.statusText(), QStringLiteral("已取消"));
     QCOMPARE(dialog.downloadText(), QStringLiteral("N/A"));
     QCOMPARE(dialog.actionText(), QStringLiteral("再次测速"));
+}
+
+void TestSpeedTest::dialogKeepsRecentRunHistory()
+{
+    FakeSpeedTestController fake;
+    pulse::ui::SpeedTestDialog dialog(&fake);
+
+    auto *action = dialog.findChild<QPushButton *>(QStringLiteral("speedTestActionButton"));
+    auto *history = dialog.findChild<QLabel *>(QStringLiteral("speedTestHistory"));
+    QVERIFY2(history != nullptr, "测速窗口应有历史记录标签");
+    QVERIFY2(history->isHidden(), "没有结果时历史标签不显示");
+
+    for (int run = 0; run < 3; ++run) {
+        action->click();
+        pulse::core::SpeedTestReport report;
+        report.latencyMs = pulse::core::Metric<double>::available(10.0 + run);
+        report.downloadBytesPerSec = pulse::core::Metric<double>::available(10.0 * 1024.0 * 1024.0);
+        report.uploadBytesPerSec = pulse::core::Metric<double>::available(1.0 * 1024.0 * 1024.0);
+        report.latencyHost = QStringLiteral("cdn.npmmirror.com");
+        fake.sendReport(report);
+    }
+
+    QVERIFY(!history->isHidden());
+    const QString text = dialog.historyText();
+    QVERIFY2(text.contains(QStringLiteral("最近 3 次")), qPrintable(text));
+    QVERIFY2(text.contains(QStringLiteral("10.00 MB/s")), qPrintable(text));
+}
+
+void TestSpeedTest::dialogHistoryCapsAtFive()
+{
+    FakeSpeedTestController fake;
+    pulse::ui::SpeedTestDialog dialog(&fake);
+    auto *action = dialog.findChild<QPushButton *>(QStringLiteral("speedTestActionButton"));
+
+    for (int run = 0; run < 7; ++run) {
+        action->click();
+        pulse::core::SpeedTestReport report;
+        report.latencyMs = pulse::core::Metric<double>::available(10.0);
+        report.downloadBytesPerSec = pulse::core::Metric<double>::available(1.0 * 1024.0 * 1024.0);
+        fake.sendReport(report);
+    }
+
+    const QString text = dialog.historyText();
+    QVERIFY2(text.contains(QStringLiteral("最近 5 次")), qPrintable(text));
+    QCOMPARE(text.count(QStringLiteral("↓")), 5);
+}
+
+void TestSpeedTest::dialogHistorySkipsCancelledRuns()
+{
+    FakeSpeedTestController fake;
+    pulse::ui::SpeedTestDialog dialog(&fake);
+    auto *action = dialog.findChild<QPushButton *>(QStringLiteral("speedTestActionButton"));
+
+    action->click();
+    pulse::core::SpeedTestReport cancelled;
+    cancelled.isCancelled = true;
+    fake.sendReport(cancelled);
+
+    QCOMPARE(dialog.historyText(), QString());
 }
 
 void TestSpeedTest::networkPageHasSpeedTestEntry()

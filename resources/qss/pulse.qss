@@ -65,6 +65,8 @@ QWidget {
 }
 #cardUnit { color: @secondaryText; font-size: 11px; background: transparent; }
 #cardSecondary { color: @text; font-size: 12px; background: transparent; }
+#cardReference { color: @secondaryText; font-size: 11px; background: transparent; }
+#cardReference[warn="true"] { color: @warning; }
 #cardFooter { color: @secondaryText; font-size: 10px; background: transparent; }
 #cardHint { color: @primary; font-size: 9px; font-weight: 700; letter-spacing: 1px; background: transparent; }
 #hardwareHero {
@@ -374,6 +376,12 @@ QListWidget#settingsNav::item:selected {
     background: transparent;
 }
 #speedTestServer { color: @secondaryText; font-size: 11px; background: transparent; }
+#speedTestHistory {
+    color: @secondaryText;
+    font-family: "Cascadia Mono", "Consolas", monospace;
+    font-size: 11px;
+    background: transparent;
+}
 #speedTestActionButton {
     background: @primary;
     color: @background;
