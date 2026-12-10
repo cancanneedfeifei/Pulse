@@ -2,7 +2,9 @@
 
 #include <QHBoxLayout>
 #include <QCloseEvent>
+#include <QGuiApplication>
 #include <QLabel>
+#include <QScreen>
 #include <QScrollArea>
 #include <QShortcut>
 #include <QStackedWidget>
@@ -68,7 +70,19 @@ MainWindow::MainWindow(QWidget *parent)
 {
     setWindowTitle(QStringLiteral("Pulse"));
     setMinimumSize(1024, 640);
-    resize(1280, 720);
+
+    // 默认开窗给足空间（1600x900）；屏幕装不下时按可用区域的九折收敛，再居中
+    if (const QScreen *screen = QGuiApplication::primaryScreen()) {
+        const QSize available = screen->availableGeometry().size();
+        const QSize preferred = QSize(1600, 900)
+                                    .boundedTo(QSize(available.width() * 9 / 10,
+                                                     available.height() * 9 / 10));
+        resize(preferred);
+        move(screen->availableGeometry().center() - QPoint(preferred.width() / 2 + 1,
+                                                           preferred.height() / 2 + 1));
+    } else {
+        resize(1600, 900);
+    }
     buildUi();
 
     // 记住上次的窗口大小/位置；几何数据由 core 存储，UI 不直接碰文件
