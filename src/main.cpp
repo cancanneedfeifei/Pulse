@@ -98,6 +98,10 @@ int main(int argc, char *argv[])
         config.temperatureEnabled = settings.temperatureAlertEnabled;
         config.temperatureThresholdC = settings.temperatureThresholdC;
         config.temperatureCooldownSeconds = settings.alertCooldownSeconds;
+        config.networkEnabled = settings.networkAlertEnabled;
+        config.diskEnabled = settings.diskAlertEnabled;
+        config.diskFreePercent = settings.diskAlertThresholdPercent;
+        config.cpuSustainedEnabled = settings.cpuAlertEnabled;
         return config;
     };
     alertEngine.configure(alertConfig(initialSettings));

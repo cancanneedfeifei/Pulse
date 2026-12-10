@@ -232,6 +232,44 @@ void SettingsPage::buildPages()
         temperatureBody));
     temperaturePanel->setContent(temperatureBody);
     alertLayout->addWidget(temperaturePanel);
+
+    auto *systemPanel = new SectionPanel(QStringLiteral("系统提醒"), alertPage);
+    auto *systemBody = new QWidget(systemPanel);
+    auto *systemLayout = new QVBoxLayout(systemBody);
+    systemLayout->setContentsMargins(0, 0, 0, 0);
+    systemLayout->setSpacing(8);
+
+    m_networkAlert = new QCheckBox(QStringLiteral("网络不可用或系统代理不通时提醒"), systemBody);
+    m_networkAlert->setObjectName(QStringLiteral("networkAlertCheck"));
+    systemLayout->addWidget(m_networkAlert);
+
+    m_diskAlert = new QCheckBox(QStringLiteral("磁盘剩余空间不足时提醒"), systemBody);
+    m_diskAlert->setObjectName(QStringLiteral("diskAlertCheck"));
+    systemLayout->addWidget(m_diskAlert);
+
+    auto *diskForm = new QFormLayout();
+    diskForm->setContentsMargins(0, 0, 0, 0);
+    diskForm->setSpacing(8);
+    diskForm->setFieldGrowthPolicy(QFormLayout::FieldsStayAtSizeHint);
+
+    m_diskThreshold = new QDoubleSpinBox(systemBody);
+    m_diskThreshold->setObjectName(QStringLiteral("diskAlertThreshold"));
+    m_diskThreshold->setRange(1.0, 50.0);
+    m_diskThreshold->setDecimals(0);
+    m_diskThreshold->setSuffix(QStringLiteral(" %"));
+    diskForm->addRow(QStringLiteral("剩余低于"), m_diskThreshold);
+    systemLayout->addLayout(diskForm);
+
+    m_cpuAlert = new QCheckBox(QStringLiteral("CPU 持续 90% 以上时提醒"), systemBody);
+    m_cpuAlert->setObjectName(QStringLiteral("cpuAlertCheck"));
+    systemLayout->addWidget(m_cpuAlert);
+
+    systemLayout->addWidget(makeHint(
+        QStringLiteral("这些提醒只在托盘气泡里出现，不弹窗、不打断全屏程序；同类提醒有冷却时间，不会重复刷屏。"),
+        systemBody));
+    systemPanel->setContent(systemBody);
+    alertLayout->addWidget(systemPanel);
+
     alertLayout->addStretch(1);
     m_content->addWidget(alertPage);
 
@@ -268,7 +306,7 @@ void SettingsPage::buildPages()
         });
     };
     for (QCheckBox *box : {m_closeToTray, m_taskbarEnabled, m_showCpu, m_showGpu, m_showMemory,
-                           m_showVram, m_alertEnabled}) {
+                           m_showVram, m_alertEnabled, m_networkAlert, m_diskAlert, m_cpuAlert}) {
         connectCheck(box);
     }
     connect(m_interval, &QComboBox::currentIndexChanged, this, [this]() {
@@ -284,6 +322,10 @@ void SettingsPage::buildPages()
         emitChanged();
     });
     connect(m_alertCooldown, &QSpinBox::valueChanged, this, [this]() {
+        syncFromWidgets();
+        emitChanged();
+    });
+    connect(m_diskThreshold, &QDoubleSpinBox::valueChanged, this, [this]() {
         syncFromWidgets();
         emitChanged();
     });
@@ -304,6 +346,10 @@ void SettingsPage::applySettings(const core::AppSettings &settings)
     const QSignalBlocker blockAlert(m_alertEnabled);
     const QSignalBlocker blockThreshold(m_alertThreshold);
     const QSignalBlocker blockCooldown(m_alertCooldown);
+    const QSignalBlocker blockNetwork(m_networkAlert);
+    const QSignalBlocker blockDisk(m_diskAlert);
+    const QSignalBlocker blockDiskPercent(m_diskThreshold);
+    const QSignalBlocker blockCpuAlert(m_cpuAlert);
 
     m_closeToTray->setChecked(m_settings.closeToTray);
     m_taskbarEnabled->setChecked(m_settings.taskbarMonitor);
@@ -320,6 +366,10 @@ void SettingsPage::applySettings(const core::AppSettings &settings)
     m_alertEnabled->setChecked(m_settings.temperatureAlertEnabled);
     m_alertThreshold->setValue(m_settings.temperatureThresholdC);
     m_alertCooldown->setValue(m_settings.alertCooldownSeconds);
+    m_networkAlert->setChecked(m_settings.networkAlertEnabled);
+    m_diskAlert->setChecked(m_settings.diskAlertEnabled);
+    m_diskThreshold->setValue(m_settings.diskAlertThresholdPercent);
+    m_cpuAlert->setChecked(m_settings.cpuAlertEnabled);
 }
 
 void SettingsPage::syncFromWidgets()
@@ -335,6 +385,10 @@ void SettingsPage::syncFromWidgets()
     m_settings.temperatureAlertEnabled = m_alertEnabled->isChecked();
     m_settings.temperatureThresholdC = m_alertThreshold->value();
     m_settings.alertCooldownSeconds = m_alertCooldown->value();
+    m_settings.networkAlertEnabled = m_networkAlert->isChecked();
+    m_settings.diskAlertEnabled = m_diskAlert->isChecked();
+    m_settings.diskAlertThresholdPercent = m_diskThreshold->value();
+    m_settings.cpuAlertEnabled = m_cpuAlert->isChecked();
 }
 
 void SettingsPage::emitChanged()

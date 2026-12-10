@@ -53,6 +53,10 @@ private:
     QCheckBox *m_alertEnabled = nullptr;
     QDoubleSpinBox *m_alertThreshold = nullptr;
     QSpinBox *m_alertCooldown = nullptr;
+    QCheckBox *m_networkAlert = nullptr;
+    QCheckBox *m_diskAlert = nullptr;
+    QDoubleSpinBox *m_diskThreshold = nullptr;
+    QCheckBox *m_cpuAlert = nullptr;
     QLabel *m_aboutVersion = nullptr;
     QLabel *m_aboutStorage = nullptr;
 };

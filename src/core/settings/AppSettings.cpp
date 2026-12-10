@@ -16,6 +16,10 @@ constexpr const char *kChartRange = "chart/rangeSeconds";
 constexpr const char *kAlertEnabled = "alert/temperatureEnabled";
 constexpr const char *kAlertThreshold = "alert/temperatureC";
 constexpr const char *kAlertCooldown = "alert/cooldownSeconds";
+constexpr const char *kAlertNetwork = "alert/networkEnabled";
+constexpr const char *kAlertDisk = "alert/diskEnabled";
+constexpr const char *kAlertDiskPercent = "alert/diskFreePercent";
+constexpr const char *kAlertCpu = "alert/cpuEnabled";
 constexpr const char *kWindowGeometry = "window/geometry";
 
 QSettings makeSettings()
@@ -45,6 +49,13 @@ AppSettings AppSettingsStore::load()
         settings.value(QLatin1String(kAlertThreshold), out.temperatureThresholdC).toDouble();
     out.alertCooldownSeconds =
         settings.value(QLatin1String(kAlertCooldown), out.alertCooldownSeconds).toInt();
+    out.networkAlertEnabled =
+        settings.value(QLatin1String(kAlertNetwork), out.networkAlertEnabled).toBool();
+    out.diskAlertEnabled =
+        settings.value(QLatin1String(kAlertDisk), out.diskAlertEnabled).toBool();
+    out.diskAlertThresholdPercent =
+        settings.value(QLatin1String(kAlertDiskPercent), out.diskAlertThresholdPercent).toDouble();
+    out.cpuAlertEnabled = settings.value(QLatin1String(kAlertCpu), out.cpuAlertEnabled).toBool();
 
     // 防御：非法值回落到默认
     if (out.samplingIntervalMs < 500 || out.samplingIntervalMs > 5000) {
@@ -59,6 +70,9 @@ AppSettings AppSettingsStore::load()
     }
     if (out.alertCooldownSeconds < 10 || out.alertCooldownSeconds > 3600) {
         out.alertCooldownSeconds = 60;
+    }
+    if (out.diskAlertThresholdPercent < 1.0 || out.diskAlertThresholdPercent > 50.0) {
+        out.diskAlertThresholdPercent = 10.0;
     }
     return out;
 }
@@ -77,6 +91,10 @@ void AppSettingsStore::save(const AppSettings &settings)
     out.setValue(QLatin1String(kAlertEnabled), settings.temperatureAlertEnabled);
     out.setValue(QLatin1String(kAlertThreshold), settings.temperatureThresholdC);
     out.setValue(QLatin1String(kAlertCooldown), settings.alertCooldownSeconds);
+    out.setValue(QLatin1String(kAlertNetwork), settings.networkAlertEnabled);
+    out.setValue(QLatin1String(kAlertDisk), settings.diskAlertEnabled);
+    out.setValue(QLatin1String(kAlertDiskPercent), settings.diskAlertThresholdPercent);
+    out.setValue(QLatin1String(kAlertCpu), settings.cpuAlertEnabled);
 }
 
 void AppSettingsStore::reset()

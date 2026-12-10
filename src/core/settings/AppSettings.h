@@ -25,6 +25,12 @@ struct AppSettings {
     bool temperatureAlertEnabled = true;
     double temperatureThresholdC = 85.0;
     int alertCooldownSeconds = 60;
+
+    // 其他系统提醒（与温度共用托盘气泡出口）
+    bool networkAlertEnabled = true;            ///< 网络不可用 / 系统代理端口不通
+    bool diskAlertEnabled = true;               ///< 磁盘剩余空间不足
+    double diskAlertThresholdPercent = 10.0;    ///< 剩余百分比低于该值时提醒
+    bool cpuAlertEnabled = true;                ///< CPU 持续高负载
 };
 
 /// 设置读写（QSettings，注册表/ini 由平台决定）。

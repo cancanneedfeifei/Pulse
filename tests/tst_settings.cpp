@@ -1,6 +1,8 @@
 #include <QtTest>
 
+#include <QCheckBox>
 #include <QComboBox>
+#include <QDoubleSpinBox>
 #include <QListWidget>
 #include <QStackedWidget>
 #include <QPushButton>
@@ -19,6 +21,8 @@ private slots:
     void resetRestoresDefaults();
     void sectionSwitchUpdatesContent();
     void settingsRoundTripThroughStorage();
+    void systemAlertTogglesAreExposed();
+    void systemAlertSettingsRoundTrip();
 };
 
 void TestSettings::defaultsMatchSpec()
@@ -126,6 +130,54 @@ void TestSettings::settingsRoundTripThroughStorage()
     pulse::core::AppSettingsStore::save(original);
     const pulse::core::AppSettings after = pulse::core::AppSettingsStore::load();
     QCOMPARE(after.samplingIntervalMs, original.samplingIntervalMs);
+}
+
+void TestSettings::systemAlertTogglesAreExposed()
+{
+    pulse::ui::SettingsPage page;
+    pulse::core::AppSettings settings;
+    settings.networkAlertEnabled = false;
+    settings.diskAlertEnabled = false;
+    settings.diskAlertThresholdPercent = 15.0;
+    settings.cpuAlertEnabled = false;
+    page.applySettings(settings);
+
+    auto *network = page.findChild<QCheckBox *>(QStringLiteral("networkAlertCheck"));
+    auto *disk = page.findChild<QCheckBox *>(QStringLiteral("diskAlertCheck"));
+    auto *diskPercent = page.findChild<QDoubleSpinBox *>(QStringLiteral("diskAlertThreshold"));
+    auto *cpu = page.findChild<QCheckBox *>(QStringLiteral("cpuAlertCheck"));
+    QVERIFY2(network != nullptr, "设置页应能单独关闭网络提醒");
+    QVERIFY2(disk != nullptr, "设置页应能单独关闭磁盘提醒");
+    QVERIFY2(diskPercent != nullptr, "设置页应能调整磁盘剩余阈值");
+    QVERIFY2(cpu != nullptr, "设置页应能单独关闭 CPU 持续负载提醒");
+
+    QVERIFY(!network->isChecked());
+    QVERIFY(!disk->isChecked());
+    QCOMPARE(diskPercent->value(), 15.0);
+    QVERIFY(!cpu->isChecked());
+    QVERIFY(!page.settings().networkAlertEnabled);
+    QVERIFY(!page.settings().diskAlertEnabled);
+    QVERIFY(!page.settings().cpuAlertEnabled);
+}
+
+void TestSettings::systemAlertSettingsRoundTrip()
+{
+    const pulse::core::AppSettings original = pulse::core::AppSettingsStore::load();
+
+    pulse::core::AppSettings custom = original;
+    custom.networkAlertEnabled = false;
+    custom.diskAlertEnabled = false;
+    custom.diskAlertThresholdPercent = 20.0;
+    custom.cpuAlertEnabled = false;
+    pulse::core::AppSettingsStore::save(custom);
+
+    const pulse::core::AppSettings restored = pulse::core::AppSettingsStore::load();
+    QCOMPARE(restored.networkAlertEnabled, false);
+    QCOMPARE(restored.diskAlertEnabled, false);
+    QCOMPARE(restored.diskAlertThresholdPercent, 20.0);
+    QCOMPARE(restored.cpuAlertEnabled, false);
+
+    pulse::core::AppSettingsStore::save(original);
 }
 
 QTEST_MAIN(TestSettings)
