@@ -766,6 +766,11 @@ SamplerWorker（采样线程，1 Hz）
   `window/geometry`），`MainWindow` 构造时 `restoreGeometry`、`closeEvent` 保存；UI 不直接读注册表。
 - `core::UsageStatistics::percentChangeFromMean` 计算「当前值 vs 窗口均值」的百分比，供 Overview 卡片
   显示参照；样本不足、均值为 0 时返回 `nullopt`，界面不显示该行，而不是显示 0%。
+- 开机自启：`core::IAutoStart` 定义契约，`platform::AutoStart` 读写
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 的 `Pulse` 值（命令行带 `--autostart`）。
+  `SettingsPage` 只显示状态并发 `autoStartRequested(bool)`，`main.cpp` 装配注册表写入并在失败时回滚勾选；
+  启动项指向当前 exe 才算已启用。带 `--autostart` 启动时静默到托盘（托盘不可用则照常显示主窗口），
+  重复启动不弹提示框。命令行拼装与匹配逻辑在 `core/startup/StartupCommand`，可离线单测。
 ---
 
 ## 附录 H：网络测速（F4）

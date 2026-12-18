@@ -29,8 +29,14 @@ public:
     /// 外部（托盘菜单 / 启动加载）同步设置到界面，不触发 settingsChanged。
     void applySettings(const core::AppSettings &settings);
 
+    /// 同步开机自启的真实状态（来自平台注册表），不触发 autoStartRequested。
+    void setAutoStartEnabled(bool enabled);
+
 signals:
     void settingsChanged(const pulse::core::AppSettings &settings);
+
+    /// 用户勾选/取消「开机自启」；由装配点执行注册表写入并在失败时回滚。
+    void autoStartRequested(bool enabled);
 
 private:
     void buildPages();
@@ -43,6 +49,7 @@ private:
     QStackedWidget *m_content = nullptr;
 
     QCheckBox *m_closeToTray = nullptr;
+    QCheckBox *m_autoStart = nullptr;
     QCheckBox *m_taskbarEnabled = nullptr;
     QCheckBox *m_showCpu = nullptr;
     QCheckBox *m_showGpu = nullptr;

@@ -110,6 +110,22 @@ void SettingsPage::buildPages()
     windowLayout->addWidget(makeHint(QStringLiteral("托盘模式下关闭按钮只隐藏窗口；关闭本项后关闭窗口会直接退出。"), windowBody));
     windowPanel->setContent(windowBody);
     mainLayout->addWidget(windowPanel);
+
+    auto *startupPanel = new SectionPanel(QStringLiteral("启动"), mainPage);
+    auto *startupBody = new QWidget(startupPanel);
+    auto *startupLayout = new QVBoxLayout(startupBody);
+    startupLayout->setContentsMargins(0, 0, 0, 0);
+    startupLayout->setSpacing(8);
+
+    m_autoStart = new QCheckBox(QStringLiteral("开机时自动启动 Pulse"), startupBody);
+    m_autoStart->setObjectName(QStringLiteral("autoStartCheck"));
+    startupLayout->addWidget(m_autoStart);
+    startupLayout->addWidget(makeHint(
+        QStringLiteral("登录 Windows 后自动在托盘启动，不弹出主窗口。"
+                       "写入当前用户启动项，无需管理员权限。"),
+        startupBody));
+    startupPanel->setContent(startupBody);
+    mainLayout->addWidget(startupPanel);
     mainLayout->addStretch(1);
     m_content->addWidget(mainPage);
 
@@ -309,6 +325,10 @@ void SettingsPage::buildPages()
                            m_showVram, m_alertEnabled, m_networkAlert, m_diskAlert, m_cpuAlert}) {
         connectCheck(box);
     }
+    // 开机自启不在 AppSettings 里：真实状态由平台注册表持有，这里只转发用户意图
+    connect(m_autoStart, &QCheckBox::toggled, this, [this](bool enabled) {
+        emit autoStartRequested(enabled);
+    });
     connect(m_interval, &QComboBox::currentIndexChanged, this, [this]() {
         syncFromWidgets();
         emitChanged();
@@ -370,6 +390,15 @@ void SettingsPage::applySettings(const core::AppSettings &settings)
     m_diskAlert->setChecked(m_settings.diskAlertEnabled);
     m_diskThreshold->setValue(m_settings.diskAlertThresholdPercent);
     m_cpuAlert->setChecked(m_settings.cpuAlertEnabled);
+}
+
+void SettingsPage::setAutoStartEnabled(bool enabled)
+{
+    if (m_autoStart == nullptr) {
+        return;
+    }
+    const QSignalBlocker blocker(m_autoStart);
+    m_autoStart->setChecked(enabled);
 }
 
 void SettingsPage::syncFromWidgets()

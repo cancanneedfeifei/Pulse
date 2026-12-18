@@ -64,6 +64,9 @@ pulse_add_test(tst_diagnosis_probe)
 target_link_libraries(tst_diagnosis_probe PRIVATE pulse_platform)
 pulse_add_test(tst_alert_engine)
 pulse_add_test(tst_usage_statistics)
+pulse_add_test(tst_startup_command)
+pulse_add_test(tst_autostart)
+target_link_libraries(tst_autostart PRIVATE pulse_platform)
 
 
 

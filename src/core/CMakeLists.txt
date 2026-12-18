@@ -11,6 +11,9 @@ add_library(pulse_core STATIC
     format/UnitFormat.cpp
     settings/AppSettings.h
     settings/AppSettings.cpp
+    startup/IAutoStart.h
+    startup/StartupCommand.h
+    startup/StartupCommand.cpp
     analysis/UsageStatistics.h
     analysis/UsageStatistics.cpp
     alerts/TemperatureAlert.h

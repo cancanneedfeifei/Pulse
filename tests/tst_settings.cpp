@@ -23,6 +23,8 @@ private slots:
     void settingsRoundTripThroughStorage();
     void systemAlertTogglesAreExposed();
     void systemAlertSettingsRoundTrip();
+    void autoStartCheckEmitsRequest();
+    void setAutoStartEnabledDoesNotEmit();
 };
 
 void TestSettings::defaultsMatchSpec()
@@ -178,6 +180,35 @@ void TestSettings::systemAlertSettingsRoundTrip()
     QCOMPARE(restored.cpuAlertEnabled, false);
 
     pulse::core::AppSettingsStore::save(original);
+}
+
+void TestSettings::autoStartCheckEmitsRequest()
+{
+    pulse::ui::SettingsPage page;
+    auto *box = page.findChild<QCheckBox *>(QStringLiteral("autoStartCheck"));
+    QVERIFY2(box != nullptr, "设置页应提供开机自启勾选框");
+    QVERIFY(!box->isChecked());
+
+    QSignalSpy requestSpy(&page, &pulse::ui::SettingsPage::autoStartRequested);
+    QSignalSpy settingsSpy(&page, &pulse::ui::SettingsPage::settingsChanged);
+    box->setChecked(true);
+    QCOMPARE(requestSpy.count(), 1);
+    QCOMPARE(requestSpy.at(0).at(0).toBool(), true);
+    QVERIFY2(settingsSpy.isEmpty(), "开机自启由注册表持有，不应进入 AppSettings");
+}
+
+void TestSettings::setAutoStartEnabledDoesNotEmit()
+{
+    pulse::ui::SettingsPage page;
+    auto *box = page.findChild<QCheckBox *>(QStringLiteral("autoStartCheck"));
+    QVERIFY(box != nullptr);
+
+    QSignalSpy requestSpy(&page, &pulse::ui::SettingsPage::autoStartRequested);
+    page.setAutoStartEnabled(true);
+    QVERIFY(box->isChecked());
+    page.setAutoStartEnabled(false);
+    QVERIFY(!box->isChecked());
+    QCOMPARE(requestSpy.count(), 0);
 }
 
 QTEST_MAIN(TestSettings)

@@ -14,8 +14,10 @@
 #include "app/DiagnosisService.h"
 #include "core/alerts/AlertEngine.h"
 #include "core/settings/AppSettings.h"
+#include "core/startup/StartupCommand.h"
 #include "core/store/SnapshotStore.h"
 #include "hardware/NvmlBackend.h"
+#include "platform/win/AutoStart.h"
 #include "platform/win/CpuProvider.h"
 #include "platform/win/GpuProvider.h"
 #include "platform/win/NetworkProvider.h"
@@ -34,6 +36,10 @@ int main(int argc, char *argv[])
     QApplication::setApplicationName(QStringLiteral("Pulse"));
     QApplication::setApplicationVersion(QStringLiteral("0.1.0"));
 
+    // 由登录启动项触发时带这个参数：静默到托盘，重复启动也不弹提示框
+    const bool autoStarted =
+        QCoreApplication::arguments().contains(QString::fromLatin1(pulse::core::kAutoStartArgument));
+
     app.setStyleSheet(pulse::ui::theme::loadStyleSheet());
 
     // 单实例保护：托盘应用重复启动会产生多个图标与多条采样线程
@@ -43,11 +49,13 @@ int main(int argc, char *argv[])
     QLockFile instanceLock(lockPath);
     instanceLock.setStaleLockTime(0);
     if (!instanceLock.tryLock(100)) {
-        QMessageBox duplicateBox(QMessageBox::Information, QStringLiteral("Pulse"),
-                                 QStringLiteral("Pulse 已在运行，请查看系统托盘。"),
-                                 QMessageBox::Ok);
-        duplicateBox.setObjectName(QStringLiteral("duplicateInstanceBox"));
-        duplicateBox.exec();
+        if (!autoStarted) {
+            QMessageBox duplicateBox(QMessageBox::Information, QStringLiteral("Pulse"),
+                                     QStringLiteral("Pulse 已在运行，请查看系统托盘。"),
+                                     QMessageBox::Ok);
+            duplicateBox.setObjectName(QStringLiteral("duplicateInstanceBox"));
+            duplicateBox.exec();
+        }
         return 0;
     }
 
@@ -55,6 +63,24 @@ int main(int argc, char *argv[])
 
     pulse::ui::MainWindow window;
     pulse::ui::TrayController trayController(&window);
+
+    // 开机自启：注册表读写只在 platform，界面只发意图；装配点负责失败回滚与提示
+    pulse::platform::AutoStart autoStart;
+    if (auto *page = window.settingsPage()) {
+        page->setAutoStartEnabled(autoStart.isEnabled());
+        QObject::connect(page, &pulse::ui::SettingsPage::autoStartRequested, &window,
+                         [&window, &autoStart](bool enabled) {
+                             QString error;
+                             const bool ok = autoStart.setEnabled(enabled, &error);
+                             if (auto *settingsPage = window.settingsPage()) {
+                                 settingsPage->setAutoStartEnabled(autoStart.isEnabled());
+                             }
+                             if (!ok) {
+                                 QMessageBox::warning(&window, QStringLiteral("Pulse"),
+                                                      QStringLiteral("无法更新开机自启：%1").arg(error));
+                             }
+                         });
+    }
 
     // 网络测速：接口在 core，WinHTTP 实现在 platform，线程与信号桥接在 app
     auto *speedTest =
@@ -143,7 +169,10 @@ int main(int argc, char *argv[])
                      &app, &QCoreApplication::quit);
 
 
-    window.show();
+    // 开机自启时静默进托盘；托盘不可用则仍显示主窗口，避免用户找不到入口
+    if (!autoStarted || !trayController.isAvailable()) {
+        window.show();
+    }
     service->start();
 
     return QApplication::exec();
