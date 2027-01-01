@@ -61,6 +61,7 @@ private:
     QDoubleSpinBox *m_alertThreshold = nullptr;
     QSpinBox *m_alertCooldown = nullptr;
     QCheckBox *m_networkAlert = nullptr;
+    QCheckBox *m_wifiBandAlert = nullptr;
     QCheckBox *m_diskAlert = nullptr;
     QDoubleSpinBox *m_diskThreshold = nullptr;
     QCheckBox *m_cpuAlert = nullptr;

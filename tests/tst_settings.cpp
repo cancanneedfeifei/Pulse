@@ -139,25 +139,30 @@ void TestSettings::systemAlertTogglesAreExposed()
     pulse::ui::SettingsPage page;
     pulse::core::AppSettings settings;
     settings.networkAlertEnabled = false;
+    settings.wifiBandAlertEnabled = false;
     settings.diskAlertEnabled = false;
     settings.diskAlertThresholdPercent = 15.0;
     settings.cpuAlertEnabled = false;
     page.applySettings(settings);
 
     auto *network = page.findChild<QCheckBox *>(QStringLiteral("networkAlertCheck"));
+    auto *wifiBand = page.findChild<QCheckBox *>(QStringLiteral("wifiBandAlertCheck"));
     auto *disk = page.findChild<QCheckBox *>(QStringLiteral("diskAlertCheck"));
     auto *diskPercent = page.findChild<QDoubleSpinBox *>(QStringLiteral("diskAlertThreshold"));
     auto *cpu = page.findChild<QCheckBox *>(QStringLiteral("cpuAlertCheck"));
     QVERIFY2(network != nullptr, "设置页应能单独关闭网络提醒");
+    QVERIFY2(wifiBand != nullptr, "设置页应能单独关闭 Wi-Fi 频段提醒");
     QVERIFY2(disk != nullptr, "设置页应能单独关闭磁盘提醒");
     QVERIFY2(diskPercent != nullptr, "设置页应能调整磁盘剩余阈值");
     QVERIFY2(cpu != nullptr, "设置页应能单独关闭 CPU 持续负载提醒");
 
     QVERIFY(!network->isChecked());
+    QVERIFY(!wifiBand->isChecked());
     QVERIFY(!disk->isChecked());
     QCOMPARE(diskPercent->value(), 15.0);
     QVERIFY(!cpu->isChecked());
     QVERIFY(!page.settings().networkAlertEnabled);
+    QVERIFY(!page.settings().wifiBandAlertEnabled);
     QVERIFY(!page.settings().diskAlertEnabled);
     QVERIFY(!page.settings().cpuAlertEnabled);
 }
@@ -168,6 +173,7 @@ void TestSettings::systemAlertSettingsRoundTrip()
 
     pulse::core::AppSettings custom = original;
     custom.networkAlertEnabled = false;
+    custom.wifiBandAlertEnabled = false;
     custom.diskAlertEnabled = false;
     custom.diskAlertThresholdPercent = 20.0;
     custom.cpuAlertEnabled = false;
@@ -175,6 +181,7 @@ void TestSettings::systemAlertSettingsRoundTrip()
 
     const pulse::core::AppSettings restored = pulse::core::AppSettingsStore::load();
     QCOMPARE(restored.networkAlertEnabled, false);
+    QCOMPARE(restored.wifiBandAlertEnabled, false);
     QCOMPARE(restored.diskAlertEnabled, false);
     QCOMPARE(restored.diskAlertThresholdPercent, 20.0);
     QCOMPARE(restored.cpuAlertEnabled, false);

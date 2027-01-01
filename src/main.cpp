@@ -116,7 +116,7 @@ int main(int argc, char *argv[])
                      service, &pulse::app::MonitorService::setConnectivityInfo);
     connectivity->start();
 
-    // F3：设置与告警（温度 / 网络 / 磁盘 / CPU 持续高负载）
+    // F3：设置与告警（温度 / 网络 / Wi-Fi 频段 / 磁盘 / CPU 持续高负载）
     pulse::core::AlertEngine alertEngine;
     const pulse::core::AppSettings initialSettings = pulse::core::AppSettingsStore::load();
     auto alertConfig = [](const pulse::core::AppSettings &settings) {
@@ -125,6 +125,7 @@ int main(int argc, char *argv[])
         config.temperatureThresholdC = settings.temperatureThresholdC;
         config.temperatureCooldownSeconds = settings.alertCooldownSeconds;
         config.networkEnabled = settings.networkAlertEnabled;
+        config.wifiBandEnabled = settings.wifiBandAlertEnabled;
         config.diskEnabled = settings.diskAlertEnabled;
         config.diskFreePercent = settings.diskAlertThresholdPercent;
         config.cpuSustainedEnabled = settings.cpuAlertEnabled;

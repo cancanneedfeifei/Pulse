@@ -28,6 +28,7 @@ struct AppSettings {
 
     // 其他系统提醒（与温度共用托盘气泡出口）
     bool networkAlertEnabled = true;            ///< 网络不可用 / 系统代理端口不通
+    bool wifiBandAlertEnabled = true;           ///< Wi-Fi 连到了 2.4 GHz
     bool diskAlertEnabled = true;               ///< 磁盘剩余空间不足
     double diskAlertThresholdPercent = 10.0;    ///< 剩余百分比低于该值时提醒
     bool cpuAlertEnabled = true;                ///< CPU 持续高负载

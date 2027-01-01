@@ -40,6 +40,9 @@ void AlertEngine::resetCooldowns()
     m_networkLastFiredMs = -1;
     m_networkWasBad = false;
     m_networkInitialised = false;
+    m_wifiBandWasBad = false;
+    m_wifiBandInitialised = false;
+    m_wifiBandLastFiredMs = -1;
     m_diskLastFiredMs.clear();
     m_cpuSamples.clear();
     m_cpuLastFiredMs = -1;
@@ -52,6 +55,9 @@ std::vector<AlertEngine::Event> AlertEngine::check(const SystemSnapshot &snapsho
         events.push_back(*event);
     }
     if (const auto event = checkNetwork(snapshot, nowMs)) {
+        events.push_back(*event);
+    }
+    if (const auto event = checkWifiBand(snapshot, nowMs)) {
         events.push_back(*event);
     }
     if (const auto event = checkDisks(snapshot, nowMs)) {
@@ -111,6 +117,49 @@ std::optional<AlertEngine::Event> AlertEngine::checkNetwork(const SystemSnapshot
 
     m_networkLastFiredMs = nowMs;
     return Event{QStringLiteral("网络连接异常"), problem};
+}
+
+std::optional<AlertEngine::Event> AlertEngine::checkWifiBand(const SystemSnapshot &snapshot,
+                                                             qint64 nowMs)
+{
+    if (!m_config.wifiBandEnabled) {
+        return std::nullopt;
+    }
+
+    // 快照里只有已连接的无线网卡才会带 band；这里只看 2.4 GHz
+    const NetworkInfo *wifi = nullptr;
+    for (const auto &nic : snapshot.network) {
+        if (nic.isWireless && nic.band == WifiBand::Band2_4GHz) {
+            wifi = &nic;
+            break;
+        }
+    }
+
+    const bool bad = wifi != nullptr;
+    const bool wasBad = m_wifiBandWasBad;
+    const bool initialised = m_wifiBandInitialised;
+    m_wifiBandWasBad = bad;
+    m_wifiBandInitialised = true;
+
+    if (!bad || (initialised && wasBad)) {
+        return std::nullopt;
+    }
+    if (m_wifiBandLastFiredMs >= 0
+        && nowMs - m_wifiBandLastFiredMs
+               < static_cast<qint64>(m_config.wifiBandCooldownSeconds) * 1000) {
+        return std::nullopt;
+    }
+
+    m_wifiBandLastFiredMs = nowMs;
+    const QString channel =
+        wifi->channel > 0 ? QStringLiteral("（信道 %1）").arg(wifi->channel) : QString();
+    const QString networkName = wifi->ssid.isEmpty()
+                                    ? QStringLiteral("当前 Wi-Fi")
+                                    : QStringLiteral("当前 Wi-Fi「%1」").arg(wifi->ssid);
+    return Event{QStringLiteral("Wi-Fi 频段异常"),
+                 QStringLiteral("%1在 2.4 GHz%2，易受干扰和掉速；建议切到 5 GHz，"
+                                "可在「网络」页一键切换。")
+                     .arg(networkName, channel)};
 }
 
 std::optional<AlertEngine::Event> AlertEngine::checkDisks(const SystemSnapshot &snapshot,

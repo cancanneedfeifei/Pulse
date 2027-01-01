@@ -21,6 +21,7 @@ pulse::core::AlertEngine::Config defaultConfig()
     config.temperatureThresholdC = 85.0;
     config.temperatureCooldownSeconds = 60;
     config.networkEnabled = true;
+    config.wifiBandEnabled = true;
     config.diskEnabled = true;
     config.cpuSustainedEnabled = true;
     return config;
@@ -37,6 +38,9 @@ private slots:
     void networkOutageFiresOncePerEdge();
     void networkStaleProbeIsIgnored();
     void networkProxyUnreachableIsReported();
+    void wifiBand24GHzFiresOncePerEntry();
+    void wifiBandPreferredOrUnknownStaysQuiet();
+    void wifiBandAlertCanBeDisabled();
     void diskBelowThresholdFiresWithCooldown();
     void diskAboveThresholdStaysQuiet();
     void cpuSustainedFiresAfterWindow();
@@ -113,6 +117,89 @@ void TestAlertEngine::networkProxyUnreachableIsReported()
     const auto events = engine.check(snapshot, 1000);
     QCOMPARE(events.size(), std::size_t(1));
     QVERIFY(events.front().body.contains(QStringLiteral("7897")));
+}
+
+void TestAlertEngine::wifiBand24GHzFiresOncePerEntry()
+{
+    pulse::core::AlertEngine engine;
+    engine.configure(defaultConfig());
+
+    auto snapshot = baseSnapshot();
+    pulse::core::NetworkInfo wifi;
+    wifi.isWireless = true;
+    wifi.ssid = QStringLiteral("Home");
+    wifi.channel = 6;
+    wifi.band = pulse::core::WifiBand::Band2_4GHz;
+    snapshot.network.push_back(wifi);
+
+    const auto first = engine.check(snapshot, 1000);
+    QCOMPARE(first.size(), std::size_t(1));
+    QVERIFY(first.front().title.contains(QStringLiteral("频段")));
+    QVERIFY(first.front().body.contains(QStringLiteral("2.4 GHz")));
+    QVERIFY(first.front().body.contains(QStringLiteral("Home")));
+
+    // 持续停在 2.4 GHz：不重复弹
+    QVERIFY(engine.check(snapshot, 2000).empty());
+
+    // 切到 5 GHz：不提醒，并重置边沿
+    snapshot.network[0].band = pulse::core::WifiBand::Band5GHz;
+    QVERIFY(engine.check(snapshot, 3000).empty());
+
+    // 很快又掉回 2.4 GHz：仍在冷却期内，不重复弹
+    snapshot.network[0].band = pulse::core::WifiBand::Band2_4GHz;
+    QVERIFY(engine.check(snapshot, 4000).empty());
+
+    snapshot.network[0].band = pulse::core::WifiBand::Band5GHz;
+    QVERIFY(engine.check(snapshot, 5000).empty());
+
+    // 冷却期过后再进入 2.4 GHz：重新提醒
+    snapshot.network[0].band = pulse::core::WifiBand::Band2_4GHz;
+    snapshot.timestampMs = 400000;
+    snapshot.connectivity.checkedAtMs = 400000;
+    const auto again = engine.check(snapshot, 400000);
+    QCOMPARE(again.size(), std::size_t(1));
+    QVERIFY(again.front().body.contains(QStringLiteral("2.4 GHz")));
+}
+
+void TestAlertEngine::wifiBandPreferredOrUnknownStaysQuiet()
+{
+    pulse::core::AlertEngine engine;
+    engine.configure(defaultConfig());
+
+    auto snapshot = baseSnapshot();
+    pulse::core::NetworkInfo wifi;
+    wifi.isWireless = true;
+    wifi.ssid = QStringLiteral("Home");
+    wifi.band = pulse::core::WifiBand::Band5GHz;
+    snapshot.network.push_back(wifi);
+    QVERIFY(engine.check(snapshot, 1000).empty());
+
+    snapshot.network[0].band = pulse::core::WifiBand::Band6GHz;
+    QVERIFY(engine.check(snapshot, 2000).empty());
+
+    snapshot.network[0].band = pulse::core::WifiBand::Unknown;
+    QVERIFY(engine.check(snapshot, 3000).empty());
+
+    // 未连接 Wi-Fi 时也不应提醒
+    snapshot.network.clear();
+    QVERIFY(engine.check(snapshot, 4000).empty());
+}
+
+void TestAlertEngine::wifiBandAlertCanBeDisabled()
+{
+    pulse::core::AlertEngine engine;
+    auto config = defaultConfig();
+    config.wifiBandEnabled = false;
+    engine.configure(config);
+
+    auto snapshot = baseSnapshot();
+    pulse::core::NetworkInfo wifi;
+    wifi.isWireless = true;
+    wifi.ssid = QStringLiteral("Home");
+    wifi.band = pulse::core::WifiBand::Band2_4GHz;
+    snapshot.network.push_back(wifi);
+
+    QVERIFY(engine.check(snapshot, 1000).empty());
 }
 
 void TestAlertEngine::diskBelowThresholdFiresWithCooldown()

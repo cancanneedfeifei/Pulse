@@ -259,6 +259,10 @@ void SettingsPage::buildPages()
     m_networkAlert->setObjectName(QStringLiteral("networkAlertCheck"));
     systemLayout->addWidget(m_networkAlert);
 
+    m_wifiBandAlert = new QCheckBox(QStringLiteral("Wi-Fi 频段为 2.4 GHz 时提醒"), systemBody);
+    m_wifiBandAlert->setObjectName(QStringLiteral("wifiBandAlertCheck"));
+    systemLayout->addWidget(m_wifiBandAlert);
+
     m_diskAlert = new QCheckBox(QStringLiteral("磁盘剩余空间不足时提醒"), systemBody);
     m_diskAlert->setObjectName(QStringLiteral("diskAlertCheck"));
     systemLayout->addWidget(m_diskAlert);
@@ -322,7 +326,8 @@ void SettingsPage::buildPages()
         });
     };
     for (QCheckBox *box : {m_closeToTray, m_taskbarEnabled, m_showCpu, m_showGpu, m_showMemory,
-                           m_showVram, m_alertEnabled, m_networkAlert, m_diskAlert, m_cpuAlert}) {
+                           m_showVram, m_alertEnabled, m_networkAlert, m_wifiBandAlert, m_diskAlert,
+                           m_cpuAlert}) {
         connectCheck(box);
     }
     // 开机自启不在 AppSettings 里：真实状态由平台注册表持有，这里只转发用户意图
@@ -367,6 +372,7 @@ void SettingsPage::applySettings(const core::AppSettings &settings)
     const QSignalBlocker blockThreshold(m_alertThreshold);
     const QSignalBlocker blockCooldown(m_alertCooldown);
     const QSignalBlocker blockNetwork(m_networkAlert);
+    const QSignalBlocker blockWifiBand(m_wifiBandAlert);
     const QSignalBlocker blockDisk(m_diskAlert);
     const QSignalBlocker blockDiskPercent(m_diskThreshold);
     const QSignalBlocker blockCpuAlert(m_cpuAlert);
@@ -387,6 +393,7 @@ void SettingsPage::applySettings(const core::AppSettings &settings)
     m_alertThreshold->setValue(m_settings.temperatureThresholdC);
     m_alertCooldown->setValue(m_settings.alertCooldownSeconds);
     m_networkAlert->setChecked(m_settings.networkAlertEnabled);
+    m_wifiBandAlert->setChecked(m_settings.wifiBandAlertEnabled);
     m_diskAlert->setChecked(m_settings.diskAlertEnabled);
     m_diskThreshold->setValue(m_settings.diskAlertThresholdPercent);
     m_cpuAlert->setChecked(m_settings.cpuAlertEnabled);
@@ -415,6 +422,7 @@ void SettingsPage::syncFromWidgets()
     m_settings.temperatureThresholdC = m_alertThreshold->value();
     m_settings.alertCooldownSeconds = m_alertCooldown->value();
     m_settings.networkAlertEnabled = m_networkAlert->isChecked();
+    m_settings.wifiBandAlertEnabled = m_wifiBandAlert->isChecked();
     m_settings.diskAlertEnabled = m_diskAlert->isChecked();
     m_settings.diskAlertThresholdPercent = m_diskThreshold->value();
     m_settings.cpuAlertEnabled = m_cpuAlert->isChecked();

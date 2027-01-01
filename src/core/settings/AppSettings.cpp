@@ -17,6 +17,7 @@ constexpr const char *kAlertEnabled = "alert/temperatureEnabled";
 constexpr const char *kAlertThreshold = "alert/temperatureC";
 constexpr const char *kAlertCooldown = "alert/cooldownSeconds";
 constexpr const char *kAlertNetwork = "alert/networkEnabled";
+constexpr const char *kAlertWifiBand = "alert/wifiBandEnabled";
 constexpr const char *kAlertDisk = "alert/diskEnabled";
 constexpr const char *kAlertDiskPercent = "alert/diskFreePercent";
 constexpr const char *kAlertCpu = "alert/cpuEnabled";
@@ -51,6 +52,8 @@ AppSettings AppSettingsStore::load()
         settings.value(QLatin1String(kAlertCooldown), out.alertCooldownSeconds).toInt();
     out.networkAlertEnabled =
         settings.value(QLatin1String(kAlertNetwork), out.networkAlertEnabled).toBool();
+    out.wifiBandAlertEnabled =
+        settings.value(QLatin1String(kAlertWifiBand), out.wifiBandAlertEnabled).toBool();
     out.diskAlertEnabled =
         settings.value(QLatin1String(kAlertDisk), out.diskAlertEnabled).toBool();
     out.diskAlertThresholdPercent =
@@ -92,6 +95,7 @@ void AppSettingsStore::save(const AppSettings &settings)
     out.setValue(QLatin1String(kAlertThreshold), settings.temperatureThresholdC);
     out.setValue(QLatin1String(kAlertCooldown), settings.alertCooldownSeconds);
     out.setValue(QLatin1String(kAlertNetwork), settings.networkAlertEnabled);
+    out.setValue(QLatin1String(kAlertWifiBand), settings.wifiBandAlertEnabled);
     out.setValue(QLatin1String(kAlertDisk), settings.diskAlertEnabled);
     out.setValue(QLatin1String(kAlertDiskPercent), settings.diskAlertThresholdPercent);
     out.setValue(QLatin1String(kAlertCpu), settings.cpuAlertEnabled);
